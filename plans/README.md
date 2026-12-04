@@ -10,6 +10,7 @@ To make a plan, run `/quiz-plan`. To run a plan, run `/quiz-plan-execute`.
 | Plan | State | What it does |
 |---|---|---|
 | [tidy-up.plan.md](tidy-up.plan.md) | open | Gives the repository one front door, one place for plans, and smaller eval and bench data. |
+| [workflow-schema.plan.md](workflow-schema.plan.md) | draft | Gives pdlc and slice one workflow schema and engine, and adds the best-practice changes as policies. |
 
 ## Archive
 
