@@ -14,6 +14,11 @@
       "name": "slice",
       "source": "./plugins/slice",
       "description": "A light harness: a specification becomes vertical slices, each with red acceptance tests against an agreed interface, built by an implementer who never sees the tests."
+    },
+    {
+      "name": "a2h",
+      "source": "./plugins/a2h",
+      "description": "Agent-to-human communication: typed turns, a router that picks short chat or an HTML artifact, trace IDs that you quote back, and learned preferences."
     }
   ]
 }

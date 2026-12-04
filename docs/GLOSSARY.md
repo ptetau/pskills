@@ -46,3 +46,13 @@ words are in two groups: the general words, then the words of this repository.
 - **Bench**: the pdlc benchmark in `bench/`. It runs pdlc end to end on small fixture
   projects, and records the cost and the quality of each run.
 - **Fixture**: a small sample project that the bench uses as input.
+
+## a2h words
+
+- **A2H**: agent to human. The protocol that sets how an agent writes to you.
+- **Turn type**: the label at the start of an A2H reply, for example `[DECIDE]`. The label
+  tells you what the agent needs from you.
+- **Trace ID**: a short code that names one block of an A2H reply, for example `O01` (the
+  first decision option). Quote the code to give feedback on the block.
+- **Override**: a learned preference in `~/.a2h/overrides.md`. Each session obeys the
+  overrides together with the protocol.

@@ -1,9 +1,10 @@
 # pskills
 
-pskills is a collection of Claude Code skills and two plugins. The skills clarify a
+pskills is a collection of Claude Code skills and three plugins. The skills clarify a
 request, design a system, check a text, and test a skill. The plugin `pdlc` runs a full
 development lifecycle. The plugin `slice` is a lighter harness that builds a specification
-one slice at a time.
+one slice at a time. The plugin `a2h` sets how an agent talks to you: typed turns, HTML
+pages for large work, and trace IDs that you quote back.
 
 All text in the repository follows `WRITING-GUIDELINES.md`. Short sentences, active voice,
 and the answer first.
@@ -23,6 +24,7 @@ and the answer first.
 | Rewrite a text to the writing guidelines | `/improve-writing` | [improve-writing/README.md](improve-writing/README.md) |
 | Hunt for bugs in a running app | `/probe` | [probe/README.md](probe/README.md) |
 | Check a skill for quality and stability | `/vet` | [vet/README.md](vet/README.md) |
+| Make agents talk to you in a fixed, quick-to-check form | `a2h` | [plugins/a2h/README.md](plugins/a2h/README.md) (for persons), [plugins/a2h/PROTOCOL.md](plugins/a2h/PROTOCOL.md) (for agents) |
 
 Words that you do not know are in [docs/GLOSSARY.md](docs/GLOSSARY.md).
 
@@ -42,10 +44,13 @@ A plugin installs from the marketplace of this repository
 /plugin marketplace add ptetau/pskills
 claude plugin install pdlc@pskills --scope project
 claude plugin install slice@pskills --scope project
+claude plugin install a2h@pskills
 ```
 
 Install only the plugin that you want. `plugins/pdlc/INSTALL.md` gives the full steps for
-`pdlc`.
+`pdlc`. The `a2h` plugin applies to each session, so install it in the user scope.
+`plugins/a2h/README.md` gives the steps for one repository, for Claude Cowork, and for
+other agents.
 
 ## pdlc or slice?
 
@@ -103,6 +108,7 @@ echo '@~/.claude/WRITING-GUIDELINES.md' >> ~/.claude/CLAUDE.md
 | `argue/`, `blueprint/`, `decompose/`, `improve-writing/`, `probe/`, `quiz/`, `quiz-plan/`, `quiz-plan-execute/`, `quiz-visual/`, `vet/` | One skill each, with its own `README.md` |
 | `plugins/pdlc/` | The pdlc plugin |
 | `plugins/slice/` | The slice plugin |
+| `plugins/a2h/` | The a2h plugin: the agent-to-human protocol |
 | `.claude-plugin/` | The marketplace file |
 | `docs/` | The glossary, and the notes on the chain |
 | `plans/` | Plans for changes to this repository. See `plans/README.md` |
