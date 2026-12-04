@@ -36,7 +36,7 @@ them with a new run.
 ## Compare two runs
 
 ```
-python3 improve-writing/scripts/compare_vet.py BASELINE/results.json CANDIDATE/results.json
+python3 skills/improve-writing/scripts/compare_vet.py BASELINE/results.json CANDIDATE/results.json
 ```
 
 For example, replace `BASELINE` with `evals/pdlc-tests/runs/plugin-M-20261102T134321Z`, and

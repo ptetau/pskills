@@ -10,9 +10,9 @@ import subprocess
 import tempfile
 import unittest
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SCHEMA = os.path.join(ROOT, "vet", "references", "suite.schema.json")
-WORKFLOW = os.path.join(ROOT, "vet", "references", "vet.workflow.js")
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+SCHEMA = os.path.join(ROOT, "skills", "vet", "references", "suite.schema.json")
+WORKFLOW = os.path.join(ROOT, "skills", "vet", "references", "vet.workflow.js")
 PLACEHOLDERS = {"{run}", "{bench}"}
 
 
@@ -79,7 +79,7 @@ class WorkflowTest(unittest.TestCase):
             self.assertIn(text, self.js)
 
     def test_runner_is_documented_in_the_skill(self):
-        skill = read(os.path.join(ROOT, "vet", "SKILL.md"))
+        skill = read(os.path.join(ROOT, "skills", "vet", "SKILL.md"))
         self.assertIn('"runner"', skill)
         self.assertIn('"pluginDir"', skill)
 

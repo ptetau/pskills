@@ -1,6 +1,6 @@
 {
   "skill": "decompose",
-  "skillPath": "decompose/SKILL.md",
+  "skillPath": "skills/decompose/SKILL.md",
   "skillSha256": "778d1feb19a313f0e1277949a38f2ab99eb7fd97f131ae4e31995ea1c0d523e8",
   "createdAt": "2026-10-16T20:48:24Z",
   "structure": {

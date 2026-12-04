@@ -9,11 +9,11 @@ Master file                          Copies
 WRITING-GUIDELINES.md                <skill>/references/writing-guidelines.md, for each skill
                                      plugins/pdlc/skills/init/references/defaults/DES-writing-style.md
                                      (the rules under a pdlc design-spec header)
-improve-writing/scripts/check_writing.py
-                                     decompose/scripts/check_writing.py
-                                     blueprint/scripts/check_writing.py
-                                     quiz-visual/scripts/check_writing.py
-decompose/references/c4.md           blueprint/references/c4.md
+skills/improve-writing/scripts/check_writing.py
+                                     skills/decompose/scripts/check_writing.py
+                                     skills/blueprint/scripts/check_writing.py
+                                     skills/quiz-visual/scripts/check_writing.py
+skills/decompose/references/c4.md    skills/blueprint/references/c4.md
 
 Usage:
   python scripts/sync_shared.py           write each copy
@@ -51,7 +51,7 @@ This rule is a copy of `WRITING-GUIDELINES.md` from the pskills repository.
 
 
 def skills():
-    return sorted(p.parent for p in ROOT.glob("*/SKILL.md"))
+    return sorted(p.parent for p in ROOT.glob("skills/*/SKILL.md"))
 
 
 def des_text():
@@ -68,11 +68,11 @@ def copies():
     for skill in skills():
         out.append((skill / "references" / "writing-guidelines.md", text))
     out.append((DES, des_text()))
-    linter = (ROOT / "improve-writing/scripts/check_writing.py").read_text(encoding="utf-8")
+    linter = (ROOT / "skills/improve-writing/scripts/check_writing.py").read_text(encoding="utf-8")
     for skill in ("decompose", "blueprint", "quiz-visual"):
-        out.append((ROOT / skill / "scripts" / "check_writing.py", linter))
-    c4 = (ROOT / "decompose/references/c4.md").read_text(encoding="utf-8")
-    out.append((ROOT / "blueprint/references/c4.md", c4))
+        out.append((ROOT / "skills" / skill / "scripts" / "check_writing.py", linter))
+    c4 = (ROOT / "skills/decompose/references/c4.md").read_text(encoding="utf-8")
+    out.append((ROOT / "skills/blueprint/references/c4.md", c4))
     return out
 
 

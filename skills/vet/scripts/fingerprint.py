@@ -43,7 +43,7 @@ def tree_root(skill_file):
     skills_dir = os.path.dirname(skill_dir)
     plugin_dir = os.path.dirname(skills_dir)
     if (os.path.basename(skills_dir) == "skills"
-            and os.path.isdir(os.path.join(plugin_dir, ".claude-plugin"))):
+            and os.path.isfile(os.path.join(plugin_dir, ".claude-plugin", "plugin.json"))):
         return plugin_dir
     return skill_dir
 

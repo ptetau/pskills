@@ -1,6 +1,6 @@
 {
   "skill": "quiz-plan-execute",
-  "skillPath": "quiz-plan-execute/SKILL.md",
+  "skillPath": "skills/quiz-plan-execute/SKILL.md",
   "skillSha256": "2daf720c8ccce0952c7dacb822d73cb64c8112026e5c20b02fadd219d861a25b",
   "createdAt": "2026-10-16T20:47:01Z",
   "structure": {

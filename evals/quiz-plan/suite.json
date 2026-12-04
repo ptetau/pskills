@@ -1,6 +1,6 @@
 {
   "skill": "quiz-plan",
-  "skillPath": "quiz-plan/SKILL.md",
+  "skillPath": "skills/quiz-plan/SKILL.md",
   "skillSha256": "edb88175f121d7c657d914a12fa1cc04aab1e63ae7f9e4d02253d29f52d5643f",
   "createdAt": "2026-10-16T20:47:05Z",
   "structure": {
@@ -196,7 +196,7 @@
     {
       "id": "P04",
       "axis": "edge: user gives the steps, real repo files, no test suite",
-      "prompt": "add a required `component` field to /probe findings: the code module that a finding lives in, as a plain string. I already know the steps:\n1. Add `component` to the `finding` object in probe/references/findings.schema.json, and to its `required` list.\n2. Add `component` to the block for each finding in probe/references/report-template.md.\n3. In probe/SKILL.md, tell the Phase 2 probe agents to record it, and tell the Phase 4 report to group findings by it inside each severity tier.\n\nThere's no test suite in this repo, so the check is a careful read of the diff. Branch: `probe-component`. I'll review the plan before anyone starts on it.",
+      "prompt": "add a required `component` field to /probe findings: the code module that a finding lives in, as a plain string. I already know the steps:\n1. Add `component` to the `finding` object in skills/probe/references/findings.schema.json, and to its `required` list.\n2. Add `component` to the block for each finding in skills/probe/references/report-template.md.\n3. In skills/probe/SKILL.md, tell the Phase 2 probe agents to record it, and tell the Phase 4 report to group findings by it inside each severity tier.\n\nThere's no test suite in this repo, so the check is a careful read of the diff. Branch: `probe-component`. I'll review the plan before anyone starts on it.",
       "exercises": "capturing the user's own steps directly with few questions, files committed in this repository, Step 1 and the riskiest assumption when the user fixed the order, parallel groups across three files with a logical dependency, and a last step with no build or test commands",
       "replies": [
         "Nothing else should change. Leave the other skills alone.",

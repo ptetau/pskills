@@ -1,6 +1,6 @@
 {
   "skill": "blueprint",
-  "skillPath": "blueprint/SKILL.md",
+  "skillPath": "skills/blueprint/SKILL.md",
   "skillSha256": "6157d001c41958d38f9b580109ad17a34cc328563d91124c98c6c96bddbd4029",
   "createdAt": "2026-10-16T20:46:39Z",
   "structure": {

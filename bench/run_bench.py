@@ -1143,8 +1143,8 @@ def set_tracker(project):
 
 
 def vet_snapshot():
-    """The module vet/scripts/snapshot.py, which lists the commits and the git status of a worktree."""
-    spec = importlib.util.spec_from_file_location("vet_snapshot", REPO / "vet" / "scripts" / "snapshot.py")
+    """The module skills/vet/scripts/snapshot.py, which lists the commits and the git status of a worktree."""
+    spec = importlib.util.spec_from_file_location("vet_snapshot", REPO / "skills" / "vet" / "scripts" / "snapshot.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

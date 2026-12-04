@@ -86,13 +86,13 @@ pattern becomes one general rule in the protocol, so that no skill must restate 
 
 - **Key files:** `plugins/a2h/PROTOCOL.md`, `plugins/a2h/overrides.md`,
   `WRITING-GUIDELINES.md`, `AGENTS.md`, `scripts/sync_shared.py`,
-  `improve-writing/scripts/check_writing.py`, the `SKILL.md` of each root skill,
+  `skills/improve-writing/scripts/check_writing.py`, the `SKILL.md` of each root skill,
   `plugins/pdlc/skills/*/SKILL.md`, `plugins/pdlc/skills/dashboard/references/*`,
   `plugins/pdlc/skills/init/references/templates/README.md`,
   `plugins/pdlc/skills/init/references/defaults/DES-*.md`, and
   `plugins/slice/skills/*/SKILL.md` and `plugins/slice/README.md`.
 - **Build / test / lint:** the test list in `AGENTS.md`. `python3
-  improve-writing/scripts/check_writing.py FILE` for each changed Markdown file.
+  skills/improve-writing/scripts/check_writing.py FILE` for each changed Markdown file.
   `python3 scripts/check_skill_form.py` for the word budgets.
 - **Conventions:** `AGENTS.md` "Write a skill" (the declarative form and the budget of 200
   words), and "Rewrite a skill" (run `/improve-writing`, and do not merge on
@@ -164,16 +164,16 @@ incorrect, the grouping does the wrong thing, and nothing shows the error.
 - **Done when:** `test_check_writing.py` has a test for each new linter rule, and the test
   passes. `sync_shared.py --check` passes.
 - **Out of scope here:** the text of any skill.
-- **Touches:** `WRITING-GUIDELINES.md`, `AGENTS.md`, `improve-writing/scripts/*`,
-  `decompose/scripts/check_writing.py`, `blueprint/scripts/check_writing.py`,
-  `quiz-visual/scripts/check_writing.py`, `scripts/sync_shared.py`, `*/references/*`,
+- **Touches:** `WRITING-GUIDELINES.md`, `AGENTS.md`, `skills/improve-writing/scripts/*`,
+  `skills/decompose/scripts/check_writing.py`, `skills/blueprint/scripts/check_writing.py`,
+  `skills/quiz-visual/scripts/check_writing.py`, `scripts/sync_shared.py`, `*/references/*`,
   `plugins/pdlc/skills/init/references/defaults/DES-writing-style.md`
 - **Depends on:** Step 1
 
 ### Step 3: pilot on decompose, with a vet · `[ ]` AUTO · Parallel group: none
 
 - **Do:**
-  - In `decompose/SKILL.md`, remove the summary card in a code block (the verdict is last
+  - In `skills/decompose/SKILL.md`, remove the summary card in a code block (the verdict is last
     today) and the list of four next steps. A2H gives the chat summary and the `[DECIDE]`.
   - Change "ask the questions one at a time as [[quiz]] cards" to "as /quiz questions".
   - Keep `<name>.design.md` (rule G1).
@@ -182,7 +182,7 @@ incorrect, the grouping does the wrong thing, and nothing shows the error.
 - **Done when:** `compare_vet.py` does not show "REGRESSION". The chat summary of a vet run
   has five lines or fewer, with the verdict first.
 - **Out of scope here:** the sections of the design document.
-- **Touches:** `decompose/SKILL.md`, `evals/decompose/**`
+- **Touches:** `skills/decompose/SKILL.md`, `evals/decompose/**`
 - **Depends on:** Step 2
 
 ### Step 4: the root skills · `[ ]` AUTO · Parallel group: P1
@@ -206,7 +206,7 @@ incorrect, the grouping does the wrong thing, and nothing shows the error.
   not "REGRESSION", or the pull request says "not measured" for that skill.
 - **Out of scope here:** decompose (Step 3), and the claim IDs of argue (G4 keeps them).
 - **Touches:** `quiz/**`, `quiz-plan/**`, `quiz-plan-execute/**`, `argue/**`,
-  `blueprint/**`, `vet/**`, `probe/**`, `improve-writing/SKILL.md`, `quiz-visual/SKILL.md`,
+  `blueprint/**`, `vet/**`, `probe/**`, `skills/improve-writing/SKILL.md`, `skills/quiz-visual/SKILL.md`,
   `evals/{quiz,quiz-plan,quiz-plan-execute,argue,blueprint,vet,probe,improve-writing,quiz-visual}/**`
 - **Depends on:** Step 3
 

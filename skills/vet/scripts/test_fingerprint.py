@@ -132,10 +132,17 @@ class FingerprintTest(unittest.TestCase):
         write(os.path.join(plug, "skills", "one", ".git"), "gitdir: x")
         self.assertEqual(before, fingerprint.fingerprint(skill)["skillTreeSha256"])
 
+    def test_a_marketplace_folder_is_not_a_plugin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(os.path.join(tmp, ".claude-plugin", "marketplace.json"), "{}")
+            skill = os.path.join(tmp, "skills", "one", "SKILL.md")
+            write(skill, "x")
+            self.assertEqual(fingerprint.tree_root(skill), os.path.realpath(os.path.dirname(skill)))
+
     def test_skill_tree_is_relative_inside_a_repo(self):
         here = os.path.dirname(os.path.abspath(__file__))
         fp = fingerprint.fingerprint(os.path.join(here, "..", "SKILL.md"))
-        self.assertEqual(fp["skillTree"], "vet")
+        self.assertEqual(fp["skillTree"], "skills/vet")
 
 
 if __name__ == "__main__":

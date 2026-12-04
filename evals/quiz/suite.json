@@ -1,6 +1,6 @@
 {
   "skill": "quiz",
-  "skillPath": "quiz/SKILL.md",
+  "skillPath": "skills/quiz/SKILL.md",
   "skillSha256": "3997cb74f1bdcd14168e117b754cf5dcacd1ff1b99bcb924490e81468c875437",
   "createdAt": "2026-09-27T11:11:06Z",
   "structure": {

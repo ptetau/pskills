@@ -42,7 +42,7 @@ const WAVES = Math.ceil(R / W)
 const VET_SCRIPTS = args && args.vetScripts
 if (!VET_SCRIPTS) throw new Error('vet: args.vetScripts is required (the absolute path of vet/scripts)')
 // The folder of the scripted checks (a rubric item's `check`). The default is the bench folder next to vet.
-const BENCH_DIR = args.benchDir || `${VET_SCRIPTS}/../../bench`
+const BENCH_DIR = args.benchDir || `${VET_SCRIPTS}/../../../bench`
 const RUNNER = args.runner || 'agent'
 if (RUNNER !== 'agent' && RUNNER !== 'plugin') throw new Error('vet: args.runner must be "agent" or "plugin"')
 const PLUGIN_DIR = args.pluginDir
