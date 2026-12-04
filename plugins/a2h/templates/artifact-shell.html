@@ -7,7 +7,8 @@
   <script type="module">
     try {
       const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
-      mermaid.initialize({ startOnLoad: true, theme: 'neutral', securityLevel: 'loose' });
+      mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'loose' });
+      await mermaid.run();  // the import ends after the load event, so startOnLoad would never draw
     } catch (err) {
       document.documentElement.classList.add('mermaid-offline');
     }
@@ -75,6 +76,7 @@
     h2 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
     .action-box { background: rgba(91, 156, 246, 0.1); border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; }
     .action-box strong { color: var(--accent); display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+    .mermaid { white-space: pre; }
     .diagram-wrap { background: #ffffff; color: #111827; border-radius: 8px; padding: 16px; overflow-x: auto; }
     html.mermaid-offline .diagram-wrap { background: var(--surface-2); color: var(--text); font-family: var(--mono); white-space: pre; font-size: 13px; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }

@@ -10,6 +10,7 @@ To make a plan, run `/quiz-plan`. To run a plan, run `/quiz-plan-execute`.
 | Plan | State | What it does |
 |---|---|---|
 | [tidy-up.plan.md](tidy-up.plan.md) | open | Gives the repository one front door, one place for plans, and smaller eval and bench data. |
+| [a2h-congruence.plan.md](a2h-congruence.plan.md) | open | Moves the generic rules for how an agent talks to a person into the A2H protocol, and keeps only the overrides in each skill. |
 
 ## Archive
 

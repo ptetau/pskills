@@ -58,6 +58,11 @@ class Layout(unittest.TestCase):
         for tid in ("H01", "D01", "C01", "R01", "O01", "X01"):
             self.assertIn("data-id=\"%s\"" % tid, html)
 
+    def test_template_draws_mermaid_after_the_import(self):
+        html = (PLUGIN / "templates/artifact-shell.html").read_text()
+        self.assertIn("startOnLoad: false", html)   # the import ends after the load event
+        self.assertIn("await mermaid.run()", html)
+
 
 class Hook(unittest.TestCase):
     def test_hook_gives_the_protocol_with_the_real_plugin_path(self):
