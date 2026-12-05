@@ -11,10 +11,14 @@ Python 3.9 or later, standard library only.
 
 Usage:
   python3 workflow.py validate WORKFLOW_JSON [--override OVERRIDE_JSON]
+  python3 workflow.py render WORKFLOW_JSON --out WORKFLOW_MD [--override OVERRIDE_JSON] [--check]
+  python3 workflow.py explain WORKFLOW_JSON [STAGE] [--facts FACTS_JSON] [--override OVERRIDE_JSON] [--json]
 """
 import argparse
 import copy
+import fnmatch
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -304,6 +308,196 @@ def route(data, entity, facts, each=None):
 
 
 # ---------------------------------------------------------------------------------------------
+# Effective policy
+
+def risk_tier(data, facts):
+    """(tier, rule id) of the facts. The first risk rule whose match holds gives the tier, else the
+    default. A reviewer can raise the tier (the fact "reviewer_risk") when the workflow permits it, and
+    nothing lowers a tier."""
+    risk = data.get("risk")
+    if not risk:
+        return None, None
+    tier, rule_id = risk["default"], "default"
+    for rule in risk.get("rules", []):
+        if risk_match(rule.get("match", {}), facts):
+            tier, rule_id = rule["tier"], rule["id"]
+            break
+    raised = facts.get("reviewer_risk")
+    tiers = risk["tiers"]
+    if risk.get("reviewer_can_raise") and raised in tiers and tiers.index(raised) > tiers.index(tier):
+        tier, rule_id = raised, "reviewer"
+    return tier, rule_id
+
+
+def risk_match(match, facts):
+    files = facts.get("changed_files") or []
+    for key, want in match.items():
+        if key == "paths" and not any(fnmatch.fnmatch(f, glob) for f in files for glob in want):
+            return False
+        if key == "dependency_files" and bool(facts.get("dependency_files")) != bool(want):
+            return False
+        if key == "diff_lines_over" and not (facts.get("diff_lines") or 0) > want:
+            return False
+        if key == "tags" and not set(facts.get("tags") or []) & set(want):
+            return False
+    return True
+
+
+def effective(data, entity=None, facts=None, stage=None):
+    """The effective policy for one stage, as a dictionary. With `entity` and `facts`, the route
+    chooses the stage. With `stage`, that stage. Gates, reviews, and checkpoints whose `when` does not
+    match the facts are left out. The fact "risk" holds the risk tier for those `when` rules."""
+    facts = dict(facts or {})
+    tier, tier_rule = risk_tier(data, facts)
+    facts["risk"] = tier
+    out = {"stage": stage, "rule": None, "target": None}
+    if entity and stage is None:
+        for rule in data.get("routes", {}).get(entity, []):
+            if applies(rule.get("when"), facts):
+                result = result_of(data, rule, facts, lambda child: ("each", child, None))
+                out["rule"] = rule.get("id")
+                if result:
+                    out["stage"] = result[1] if result[0] == "stage" else result[0]
+                    out["target"] = result[2]
+                break
+    found = next((s for s in data.get("stages", []) if s["id"] == out["stage"]), {})
+    role = data.get("roles", {}).get(found.get("role"), {})
+    out.update({
+        "skill": found.get("skill"),
+        "role": found.get("role"),
+        "read": role.get("read", []),
+        "write": role.get("write", []),
+        "barriers": [b["id"] for b in data.get("barriers", []) if b.get("role") == found.get("role")],
+        "gates": [g["id"] for g in data.get("gates", []) if applies(g.get("when"), facts)],
+        "reviews": [r["id"] for r in data.get("reviews", []) if applies(r.get("when"), facts)],
+        "checkpoints": [c["id"] for c in data.get("checkpoints", [])
+                        if applies(c.get("when"), facts) and c.get("stage") in (None, out["stage"])],
+        "risk": {"tier": tier, "rule": tier_rule} if tier else None,
+        "policy": data.get("policy", {}),
+        "presets": data.get("applied_presets", []),
+    })
+    return out
+
+
+def explain_text(found):
+    lines = ["stage: %s%s" % (found["stage"] or "none", " (rule %s)" % found["rule"] if found["rule"] else "")]
+    if found.get("target"):
+        lines.append("acts on: the %s" % found["target"])
+    lines.append("skill: %s · role: %s" % (found["skill"] or "none", found["role"] or "none"))
+    lines.append("can read: %s · can write: %s" % (", ".join(found["read"]) or "nothing",
+                                                    ", ".join(found["write"]) or "nothing"))
+    for key in ("barriers", "gates", "reviews", "checkpoints"):
+        lines.append("%s: %s" % (key, ", ".join(found[key]) or "none"))
+    if found["risk"]:
+        lines.append("risk: %s (rule %s)" % (found["risk"]["tier"], found["risk"]["rule"]))
+    lines.append("policy: %s" % ", ".join("%s=%s" % kv for kv in sorted(found["policy"].items())))
+    lines.append("presets: %s" % (", ".join(found["presets"]) or "none"))
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------------------------
+# The view: WORKFLOW.md
+
+def cell(value):
+    if value is None or value == "" or value == []:
+        return "-"
+    if isinstance(value, (dict, list)):
+        value = json.dumps(value, sort_keys=True)
+    return str(value).replace("|", "\\|").replace("\n", " ")
+
+
+def table(headings, rows):
+    out = ["| " + " | ".join(headings) + " |", "|" + "---|" * len(headings)]
+    out += ["| " + " | ".join(cell(v) for v in row) + " |" for row in rows]
+    return out if rows else ["None."]
+
+
+def node(name):
+    return "n_" + "".join(c if c.isalnum() else "_" for c in name)
+
+
+def diagram(data):
+    stages = data.get("stages", [])
+    lines = ["```mermaid", "flowchart LR"]
+    for stage in stages:
+        lines.append('  %s["%s<br/>%s"]' % (node(stage["id"]), stage["id"], stage.get("role") or stage.get("skill") or ""))
+    for i, stage in enumerate(stages):
+        following = stage.get("next")
+        if following is None and i + 1 < len(stages):
+            following = stages[i + 1]["id"]
+        if following:
+            lines.append("  %s --> %s" % (node(stage["id"]), node(following)))
+    for checkpoint in data.get("checkpoints", []):
+        lines.append('  %s{{"person: %s"}}' % (node("cp_" + checkpoint["id"]), checkpoint["kind"]))
+        at = checkpoint.get("stage") or (stages[-1]["id"] if stages else None)
+        if at:
+            lines.append("  %s -.-> %s" % (node(at), node("cp_" + checkpoint["id"])))
+    gates = [g for g in data.get("gates", []) if g.get("at") == "merge"]
+    if gates and stages:
+        lines.append('  n__merge(("merge: %d gates"))' % len(gates))
+        lines.append("  %s --> n__merge" % node(stages[-1]["id"]))
+    lines.append("```")
+    return lines
+
+
+def render(data, source):
+    out = ["# Workflow: %s" % data.get("harness", "unknown"), "",
+           "<!-- Generated by workflow.py render from %s. Do not edit: edit the JSON, then render. -->" % source, ""]
+    if data.get("note"):
+        out += [data["note"], ""]
+    out += ["## Stages", ""] + diagram(data) + [""]
+    out += table(["Stage", "Entity", "Skill", "Role", "Note"],
+                 [(s["id"], s.get("entity"), s.get("skill"), s.get("role"), s.get("note")) for s in data.get("stages", [])])
+    for entity, rules in data.get("routes", {}).items():
+        out += ["", "### The route of each %s" % entity, "",
+                "The first rule whose facts match gives the next step.", ""]
+        out += table(["Rule", "When", "Then", "Note"],
+                     [(r.get("id"), r.get("when") or "always", r.get("then"), r.get("note")) for r in rules])
+    out += ["", "## Roles and barriers", ""]
+    out += table(["Role", "Agent", "Reads", "Writes", "Note"],
+                 [(name, r.get("agent"), r.get("read"), r.get("write"), r.get("note"))
+                  for name, r in data.get("roles", {}).items()])
+    out += [""] + table(["Barrier", "Role", "Denies", "Paths", "Note"],
+                        [(b["id"], b.get("role"), b.get("deny"), b.get("paths"), b.get("note"))
+                         for b in data.get("barriers", [])])
+    out += [""] + table(["Path set", "From", "Note"],
+                        [(name, p.get("config") and "config: " + p["config"] or p.get("globs"), p.get("note"))
+                         for name, p in data.get("paths", {}).items()])
+    out += ["", "## Gates", ""]
+    out += table(["Gate", "Kind", "At", "When", "Note"],
+                 [(g["id"], g.get("kind"), g.get("at"), g.get("when") or "always", g.get("note") or GATE_KINDS.get(g.get("kind")))
+                  for g in data.get("gates", [])])
+    out += ["", "## Reviews", ""]
+    out += table(["Remit", "When", "Raises risk", "Note"],
+                 [(r["id"], r.get("when") or "always", r.get("raises_risk", False), r.get("note"))
+                  for r in data.get("reviews", [])])
+    out += ["", "## Checkpoints", ""]
+    out += table(["Checkpoint", "Kind", "Stage", "When", "Note"],
+                 [(c["id"], c.get("kind"), c.get("stage") or "any", c.get("when") or "always",
+                   c.get("note") or CHECKPOINT_KINDS.get(c.get("kind"))) for c in data.get("checkpoints", [])])
+    out += ["", "## Risk", ""]
+    risk = data.get("risk")
+    if risk:
+        out += ["Tiers: %s. Default: %s. A reviewer can raise the tier: %s." % (
+            ", ".join(risk["tiers"]), risk["default"], "yes" if risk.get("reviewer_can_raise") else "no"), ""]
+        out += table(["Rule", "Tier", "Match", "Note"],
+                     [(r["id"], r.get("tier"), r.get("match"), r.get("note")) for r in risk.get("rules", [])])
+    else:
+        out += ["None."]
+    out += ["", "## Policy", ""]
+    types = data.get("policy_types", {})
+    out += table(["Key", "Value", "Type", "Note"],
+                 [(k, v, types.get(k, {}).get("values") or types.get(k, {}).get("type"), types.get(k, {}).get("note"))
+                  for k, v in data.get("policy", {}).items()])
+    out += ["", "## Presets", "",
+            "A project applies a preset with `\"presets\": [\"<name>\"]` in its override file.", ""]
+    out += table(["Preset", "Note", "Changes"],
+                 [(name, p.get("note"), {k: v for k, v in p.items() if k != "note"})
+                  for name, p in data.get("presets", {}).items()])
+    return "\n".join(out) + "\n"
+
+
+# ---------------------------------------------------------------------------------------------
 # Command line
 
 def main(argv=None):
@@ -312,14 +506,43 @@ def main(argv=None):
     check = sub.add_parser("validate", help="exit 1 and list each problem when the workflow is not valid")
     check.add_argument("workflow")
     check.add_argument("--override")
+    view = sub.add_parser("render", help="write the WORKFLOW.md view of the workflow")
+    view.add_argument("workflow")
+    view.add_argument("--out", required=True)
+    view.add_argument("--override")
+    view.add_argument("--check", action="store_true", help="write nothing; exit 1 when the view is out of date")
+    tell = sub.add_parser("explain", help="print the effective policy for one stage, or for the facts")
+    tell.add_argument("workflow")
+    tell.add_argument("stage", nargs="?")
+    tell.add_argument("--facts", help='a JSON file: {"entity": name, "facts": {...}}')
+    tell.add_argument("--override")
+    tell.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     try:
-        load(args.workflow, args.override)
+        data = load(args.workflow, args.override)
     except WorkflowError as error:
         for problem in str(error).split("; "):
             print(problem)
         return 1
-    print("valid")
+    if args.command == "validate":
+        print("valid")
+        return 0
+    if args.command == "render":
+        out = Path(args.out)
+        source = Path(os.path.relpath(Path(args.workflow).resolve(), out.resolve().parent)).as_posix()
+        text = render(data, source)
+        if args.check:
+            if not out.exists() or out.read_text(encoding="utf-8") != text:
+                print("%s is out of date: run workflow.py render %s --out %s" % (out, source, out))
+                return 1
+            print("%s is current" % out)
+            return 0
+        out.write_text(text, encoding="utf-8")
+        print("wrote %s" % out)
+        return 0
+    given = read_json(args.facts) if args.facts else {}
+    found = effective(data, given.get("entity"), given.get("facts"), args.stage)
+    print(json.dumps(found, indent=2, sort_keys=True) if args.json else explain_text(found))
     return 0
 
 

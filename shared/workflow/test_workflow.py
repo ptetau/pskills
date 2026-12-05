@@ -198,5 +198,77 @@ class Cli(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 
+def run(*args):
+    return subprocess.run([sys.executable, str(HERE / "workflow.py"), *map(str, args)], capture_output=True, text=True)
+
+
+class Render(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = write(self.tmp.name, "workflow.json", BASE)
+        self.out = Path(self.tmp.name) / "WORKFLOW.md"
+
+    def test_render_writes_a_diagram_and_tables(self):
+        done = run("render", self.path, "--out", self.out)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        text = self.out.read_text()
+        self.assertIn("```mermaid", text)
+        self.assertIn("make", text)
+        self.assertIn("The builder cannot change the checks.", text)
+        for heading in ("## Stages", "## Roles and barriers", "## Gates", "## Reviews", "## Checkpoints",
+                        "## Risk", "## Policy", "## Presets"):
+            self.assertIn(heading, text)
+
+    def test_check_passes_when_the_view_is_current_and_fails_after_a_change(self):
+        run("render", self.path, "--out", self.out)
+        self.assertEqual(run("render", self.path, "--out", self.out, "--check").returncode, 0)
+        changed = copy.deepcopy(BASE)
+        changed["stages"].append({"id": "ship", "entity": "item"})
+        write(self.tmp.name, "workflow.json", changed)
+        done = run("render", self.path, "--out", self.out, "--check")
+        self.assertEqual(done.returncode, 1, done.stdout)
+
+
+class Explain(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = write(self.tmp.name, "workflow.json", BASE)
+
+    def explain(self, facts, *extra):
+        facts_path = write(self.tmp.name, "facts.json", facts)
+        done = run("explain", self.path, "--facts", facts_path, "--json", *extra)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout)
+
+    def test_explain_gives_the_stage_and_the_rule_that_chose_it(self):
+        found = self.explain({"entity": "item", "facts": {"status": "new"}})
+        self.assertEqual((found["stage"], found["rule"]), ("check", "new"))
+        self.assertEqual(found["role"], "test-writer")
+        self.assertEqual(found["gates"], ["pass"])
+
+    def test_a_review_with_a_when_runs_only_when_its_facts_match(self):
+        self.assertEqual(self.explain({"entity": "item", "facts": {}})["reviews"], ["security"])
+        found = self.explain({"entity": "item", "facts": {"touches_personal_data": True}})
+        self.assertEqual(found["reviews"], ["security", "privacy"])
+
+    def test_the_risk_tier_names_its_rule(self):
+        found = self.explain({"entity": "item", "facts": {"changed_files": ["auth/login.py"]}})
+        self.assertEqual(found["risk"], {"tier": "high", "rule": "auth"})
+        found = self.explain({"entity": "item", "facts": {"changed_files": ["docs/x.md"]}})
+        self.assertEqual(found["risk"], {"tier": "standard", "rule": "default"})
+
+    def test_a_named_stage_needs_no_facts(self):
+        done = run("explain", self.path, "make", "--json")
+        self.assertEqual(json.loads(done.stdout)["role"], "builder", done.stderr)
+
+    def test_the_text_form_names_the_stage(self):
+        facts_path = write(self.tmp.name, "facts.json", {"entity": "item", "facts": {"status": "new"}})
+        done = run("explain", self.path, "--facts", facts_path)
+        self.assertIn("check", done.stdout)
+        self.assertIn("new", done.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

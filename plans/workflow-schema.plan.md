@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** ██░░░░░░░░░░ 2/16 steps completed (13%)
+**Progress:** ██░░░░░░░░░░ 3/16 steps completed (19%)
 
 ## How to use this document (read this first, every session)
 
@@ -243,7 +243,7 @@ parallel group.
   `plugins/pdlc/skills/init/references/bin/workflow.py`, `plugins/slice/bin/workflow.py`
 - **Depends on:** Step 1
 
-### Step 3: Generate WORKFLOW.md and add the explain command · `[ ]` AUTO · Parallel group: none
+### Step 3: Generate WORKFLOW.md and add the explain command · `[x]` AUTO · Parallel group: none
 
 - **Do:**
   1. Add `workflow.py render WORKFLOW_JSON`. It writes a markdown file with a Mermaid state diagram of the stages. The file also has
@@ -585,5 +585,21 @@ Decided: the validator also treats a role that can write a path set as able to r
 Decided: an override cannot remove or change a barrier of the default: load() compares each
   default barrier with the effective one.
 Decided: the policy types are enum, bool, int, and delivery (a known delivery mode).
+Surprises: none.
+```
+
+```
+[2026-12-05] Step 3: done
+Changed: shared/workflow/workflow.py, shared/workflow/test_workflow.py, the two engine copies,
+  plugins/pdlc/WORKFLOW.md (new), plugins/pdlc/skills/upgrade/references/known.json
+Decided: render needs --out. The command for pdlc is
+  `python3 shared/workflow/workflow.py render plugins/pdlc/skills/init/references/bin/workflow.json
+  --out plugins/pdlc/WORKFLOW.md [--check]`. The "Generated from" line holds the path relative to
+  the output file, so --check gives the same result from any folder.
+Decided: the diagram follows each stage's optional "next", else the order of the stages list.
+  Checkpoints show as person nodes, and the merge gates as one merge node.
+Decided: explain takes --facts {"entity", "facts"}. The fact "risk" holds the computed tier, so a
+  gate, review, or checkpoint can use "when": {"risk": ...}. Risk evaluation (risk_tier) is in the
+  engine now, with the reviewer raise. Step 11 adds the policy and the presets on top of it.
 Surprises: none.
 ```
