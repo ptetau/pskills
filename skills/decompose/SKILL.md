@@ -195,7 +195,7 @@ Goal: know the mode, the scope, and the inputs before you design anything.
    volatility rests only on your own proposals, treat it as weak evidence.
 3. **Ask only what changes the design.** Usually, ask who uses the system, what is likely
    to change, and what must not change. If you need more than one question, ask the
-   questions one at a time as [[quiz]] cards. If the user wants speed, state your
+   questions one at a time as [[quiz]] questions. If the user wants speed, state your
    assumptions and continue.
 4. **Subsystem mode: read the host.** Read its structure, entry points, data stores, and
    conventions. Then measure volatility:
@@ -411,34 +411,21 @@ pass. As an alternative, record why you accept a failure.
    Make sure that each diagram renders. Use `mmdc` if it is installed, or paste the
    diagram into <https://mermaid.live>. Give each diagram a title that names its type, and
    a `Key:` line under it.
-3. Show a compact summary in chat, in a code block:
-
-   ```
-   DECOMPOSE: <name> · <inception | subsystem of X>
-   ══════════════════════════════════════════════════
-   VOLATILITIES  <n> contained · <n> rejected
-   WALLS         <n> components: <n> Clients · <n> Managers · <n> Engines · <n> ResourceAccess · plus <n> Utilities
-   BRICKS        <n> across <n> components · contracts: <names>
-   ──────────────────────────────────────────────────
-   USE CASES     <passed>/<total> walk through cleanly
-   CHANGE SIM    <passed>/<total> simulations across <n> volatilities touch one component
-   FEATURES      <n> current assembled · <n> future with ≤1 new brick
-   ASSUMPTIONS   <n> (carried into /blueprint's decisions)
-   VERDICT       ready | ready, <n> accepted leaks: <list> | <n> leaks to resolve: <list>
-   ```
-
-4. Offer these next steps:
-   - `/argue` the design document, to find contradictions.
-   - [[blueprint]], to turn the design into an agent-ready spec (typed contracts, state
-     machines, signatures, and Gherkin scenarios).
-   - `/quiz-plan`, to turn the walls (and, in subsystem mode, the migration steps) into
-     an executable change plan.
-   - `/pdlc:intake <name>.blueprint.md`, to build the blueprint when the `pdlc` plugin is
-     installed. Run [[blueprint]] first. The blueprint, not the design, holds the types,
-     codes, and signatures that `pdlc` needs.
+3. Reply as an A2H `[INFORM]` of five lines or fewer (rule G1, contract files). Give the
+   verdict first: ready, ready with accepted leaks, or leaks to resolve. Then give the
+   path of `<name>.design.md`, and these counts:
+   - the volatilities contained and rejected, and the components of each type.
+   - the use cases that pass, and the change simulations that touch one component.
+   - the assumptions.
+4. Ask the next step as an A2H `[DECIDE]`. The options are [[blueprint]] (an agent-ready
+   spec), `/argue` (find contradictions in the design), and `/quiz-plan` (a change plan
+   from the walls). After [[blueprint]], `/pdlc:intake <name>.blueprint.md` builds the
+   blueprint when the `pdlc` plugin is installed.
 
 ## Rules
 
+- **Replies.** Talk to the user by the A2H protocol. If the protocol is not in your
+  context, read `references/a2h-protocol.md`.
 - **Writing.** Write all text to `references/writing-guidelines.md`: the replies to the
   user and the design document. Write the design for a bright 10-year-old, at a reading
   grade of 7 or lower. Give each technical word one time in a "Words used here" list in §1.
