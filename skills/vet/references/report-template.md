@@ -18,6 +18,14 @@ rebuilds it.")*
 
 ---
 
+## Verdict
+
+*(Write 2-4 plain sentences. Does the skill do what it says, and does the skill do it the
+same way each time? Name the single biggest issue. Do not add more doubt than the
+numbers support.)*
+
+[verdict]
+
 ## Scores
 
 | | Score | Meaning |
@@ -43,14 +51,6 @@ scores, which add the cross-prompt check.)*
 [One sentence: "Settled at wave N (M runs per prompt)" or "Not settled: the grade was
 still moving by X points at the last wave; more runs would help." If `settle.stopWhenSettled`
 stopped the eval early, tell how many runs the early stop saved.]
-
-## Verdict
-
-*(Write 2-4 plain sentences. Does the skill do what it says, and does the skill do it the
-same way each time? Name the single biggest issue. Do not add more doubt than the
-numbers support.)*
-
-[verdict]
 
 ---
 

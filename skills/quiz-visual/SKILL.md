@@ -113,7 +113,9 @@ say its cost after "but". Do this for every option, the first question included.
 
 ## Step 5: Give the page to the user
 
-Always write the file. Also publish a live page when the session can.
+Always write the file. Also publish a live page when the session can. The page is an A2H
+override (rule G1, contract files): do not use the A2H template or `.a2h-artifacts/`. If
+the A2H protocol is not in your context, read `references/a2h-protocol.md`.
 
 1. **The file.** Tell the user the path of `<name>.quiz.html`. The page opens in any
    browser. The user answers, presses **Copy answers**, and pastes the result into the chat.

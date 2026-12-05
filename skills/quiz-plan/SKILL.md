@@ -190,7 +190,7 @@ with four differences:
    drill continues until each item in "Signs you're done asking" is true.
 
 **Recommendations** follow the rule of /quiz, and the codebase also counts as evidence.
-Tag an option `(recommended)` only when a fact from the ground truth, a constraint, or a
+Tag an option `[RECOMMENDED]` only when a fact from the ground truth, a constraint, or a
 risk points to the option. Name that fact in the sentence of the option. If the options
 are equally good, do not recommend an option.
 
@@ -201,7 +201,7 @@ code block:
 **Question 3 · Location**
 Where does the rate-limit middleware live?
 
-- **A · internal/api/middleware/ (recommended)**: sits next to the existing logging
+- **A · internal/api/middleware/ [RECOMMENDED]**: sits next to the existing logging
   middleware, so reviewers recognise the pattern and no new package is necessary, but it
   ties the limiter to that folder's conventions.
 - **B · a new top-level package**: for example `pkg/ratelimit/`, which is good if the
@@ -494,12 +494,16 @@ this line, because the red-team pass is not a silent internal step.
 
 #### Output
 
-After you write the plan and complete the red-team pass, show these items to the user:
+After you write the plan and complete the red-team pass, reply by the A2H protocol. If
+the protocol is not in your context, read `references/a2h-protocol.md`. The plan file is
+the deliverable (rule G1), so the chat gets five lines or fewer:
 
-1. The file path of the plan.
-2. A summary of one line for each step.
-3. One line about what the red-team pass found (or "no issues found").
-4. Ask: *"Do you want to execute this plan now?"*
+1. The file path of the plan, and the number of steps.
+2. One line about what the red-team pass found (or "no issues found").
+3. An `[AUTHORIZE]` question: run `/quiz-plan-execute <path>` now? Give the number of
+   commits, and say if the executor makes a new branch.
+
+To show the steps as a page, use `/a2h:plan` on the plan file.
 
 If the user says yes, give the plan to [[quiz-plan-execute]]: run
 `/quiz-plan-execute <path>`. That skill moves each step through a strict 6-stage TDD gate
@@ -546,7 +550,7 @@ questions show as options that the user clicks.
 > **Question 3 · Location**
 > Where does the rate-limit middleware live?
 >
-> - **A · internal/api/middleware/ (recommended)**: sits next to the existing logging
+> - **A · internal/api/middleware/ [RECOMMENDED]**: sits next to the existing logging
 >   middleware, so reviewers recognise the pattern, but it ties the limiter to that
 >   folder's conventions.
 > - **B · a new package**: for example `pkg/ratelimit/`, which you can use again later,

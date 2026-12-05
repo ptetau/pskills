@@ -362,17 +362,14 @@ When all steps are done (the tracker is at 100%), do these actions:
    `plans/<name>.plan.md` becomes `plans/completed/<name>.plan.md`. If git tracks the
    plan file, use `git mv` for the move, so that the history follows the move.
 4. Update the **Plan location** header field of the plan to the new path.
-5. Ask the user:
+5. Ask the user an A2H `[DECIDE]`: all `<N>` steps are complete on `<branch>`. If the
+   protocol is not in your context, read `references/a2h-protocol.md`. The options are:
+   - **A · Squash-merge locally**: one commit on `<base>`, then delete `<branch>`.
+   - **B · Open a PR**: push `<branch>`, and open a pull request with `gh`.
+   Mark an option `[RECOMMENDED]` only on evidence (rule G2), for example a remote that
+   takes pull requests.
 
-```
-All <N> steps are complete on <branch>. How do you want to finish?
-
-  1. Squash-merge locally  — squash the per-step commits into one on <base>,
-                             then delete <branch>.
-  2. Open a PR             — push <branch> and open a pull request through gh.
-```
-
-**Option 1 — squash-merge locally:**
+**Option A — squash-merge locally:**
 ```bash
 git checkout <base>
 git merge --squash <branch>
@@ -382,14 +379,15 @@ git branch -D <branch>
 Show the squash message that you composed. Get a confirmation from the user before you
 commit.
 
-**Option 2 — open a PR:**
+**Option B — open a PR:**
 ```bash
 git push -u origin <branch>
 gh pr create --fill   # title from plan Intent; body = Intent + step summary + plan link
 ```
 If `gh` is missing, push the branch only. Then give the user the compare URL.
 
-Do not merge or push until the user explicitly selects an option. At the end, report the
+Each option is an A2H `[AUTHORIZE]` action. Do not merge or push until the user selects
+an option. Before `git branch -D`, say that the command deletes the branch. At the end, report the
 last commit or the PR URL.
 
 ---

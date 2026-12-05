@@ -5,6 +5,8 @@
 **App:** `[app — name or path of the application that was probed]`
 **Generated:** `[generatedAt — ISO-8601 timestamp of when this run completed]`
 
+**Verdict:** `[n] critical · [n] high · [n] medium · [n] low`. The worst finding: [F-xxx (short title)].
+
 ---
 
 ## App Summary

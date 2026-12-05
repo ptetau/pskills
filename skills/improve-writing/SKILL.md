@@ -260,6 +260,8 @@ user gives.
 
 ## Rules
 
+- Talk to the user by the A2H protocol. If the protocol is not in your context, read
+  `references/a2h-protocol.md`.
 - Obey `references/writing-guidelines.md` in your replies and in the report.
 - Do not change code, commands, paths, identifiers, error codes, or quoted text.
 - Do not change the name of a skill or its trigger phrases.

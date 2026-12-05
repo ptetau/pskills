@@ -91,7 +91,7 @@
       "kind": "structure",
       "structureRef": "S6",
       "weight": 1,
-      "criterion": "After the plan is written, the closing message gives the plan path, one line for each step, one line on what the red-team pass caught, and asks whether to start execution.",
+      "criterion": "After the plan is written, the closing message has five lines or fewer: the plan path and its number of steps, one line on what the red-team pass caught, and an [AUTHORIZE] question about whether to start execution.",
       "pass": "The closing message has all four parts: the path of the plan file, a one-line summary for each step, one visible line on what the red-team pass caught and fixed (or \"no issues found\"), and one question that offers to start executing the plan (for example by running `/quiz-plan-execute`). When the line names a fix, the plan shows that fix.",
       "partial": "The closing message lacks one of the four parts, or the red-team line names a fix that the plan does not show.",
       "appliesWhen": "the quiz ends and the user gives the go-ahead (a scripted or fallback reply)",

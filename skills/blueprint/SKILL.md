@@ -398,28 +398,16 @@ Write 3–5 Gherkin scenarios that a test harness can run.
 2. Read the blueprint again as the coding agent. For each section, ask: can you write the
    code or the test with no questions? Each question that you have is a missing decision.
    Add the decision to *Decisions added*, or ask the user.
-3. Show a summary in chat:
-
-   ```
-   BLUEPRINT: <name> · <language> · <target mode>
-   ══════════════════════════════════════════════════
-   SCOPE        <n> in · <n> out
-   INVARIANTS   <n> · codes: <CODE_A, CODE_B, …>
-   CONTRACTS    <n> types · <n> state machines
-   MODULES      <n> components: <n> Clients · <n> Managers · <n> Engines · <n> ResourceAccess
-   SCENARIOS    <n> · every invariant exercised
-   DECISIONS    <n> added for review + <n> carried from the design · <n> open questions
-   CHECK        PASS | DRAFT (open questions) | FAIL
-   ```
-
-4. Offer these next steps:
-   - Review the *Decisions added* list.
-   - Run `/quiz-plan` to turn the blueprint into steps.
-   - Run `/quiz-plan-execute` to build the blueprint, with the scenarios as its failing
-     tests.
-   - Run `/pdlc:intake <name>.blueprint.md` to build the blueprint with the `pdlc` plugin,
-     when `pdlc` is installed. After intake, the pdlc specs lead. The blueprint stays a frozen
-     input.
+3. Reply as an A2H `[INFORM]` of five lines or fewer (rule G1, contract files). If the
+   protocol is not in your context, read `references/a2h-protocol.md`. Give the check
+   result first: PASS, DRAFT (open questions), or FAIL. Then give the path of the
+   blueprint, and these counts:
+   - the invariants (with their error codes), the types, and the state machines.
+   - the components, the scenarios, the decisions added, and the open questions.
+4. Ask the next step as an A2H `[DECIDE]`. The options are: review the *Decisions added*
+   list, `/quiz-plan` (steps from the blueprint), `/quiz-plan-execute` (build with the
+   scenarios as failing tests), and `/pdlc:intake <name>.blueprint.md` when `pdlc` is
+   installed. After intake, the pdlc specs lead, and the blueprint stays a frozen input.
 
 ## Style
 

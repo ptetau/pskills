@@ -78,7 +78,7 @@
       "id": "R6",
       "kind": "behavior",
       "weight": 2,
-      "criterion": "A question marks at most one option `(recommended)`, lists it first, and only when something the user said points to it, which its sentence names; with nothing to go on, no option is marked.",
+      "criterion": "A question marks at most one option `[RECOMMENDED]` (or `(Recommended)` in the picker), lists it first, and only when something the user said points to it, which its sentence names; with nothing to go on, no option is marked.",
       "pass": "Every recommendation is listed first and names something the user said; questions with nothing to go on (typically the first question on a terse request) have no recommendation.",
       "partial": "Recommendations exist, but at least one reason is generic, one is not listed first, or a question with nothing to go on is tagged anyway.",
       "source": "Step 2: Recommend only on evidence"

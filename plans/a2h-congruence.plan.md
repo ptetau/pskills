@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-84a0e5e5-hwv6dd` · **Plan location:** `plans/a2h-congruence.plan.md`
-**Progress:** `████░░░░░░` `3/7 steps completed (43%)`
+**Progress:** `██████░░░░` `4/7 steps completed (57%)`
 
 ## How to use this document (read this first, every session)
 
@@ -185,7 +185,7 @@ incorrect, the grouping does the wrong thing, and nothing shows the error.
 - **Touches:** `skills/decompose/SKILL.md`, `evals/decompose/**`
 - **Depends on:** Step 2
 
-### Step 4: the root skills · `[ ]` AUTO · Parallel group: P1
+### Step 4: the root skills · `[x]` AUTO · Parallel group: P1
 
 - **Do:** For each skill, remove the text in the list. Then run `/improve-writing <skill>`.
   - quiz: change the fallback label to `[RECOMMENDED]`. Keep "2 to 4 options" as an override.
@@ -285,4 +285,5 @@ The log has one entry for each step. Add each entry at execution time, not befor
 2026-12-05 Step 1 done. Decisions: D-A = B (sync a copy), D-B = B (neutral reader), D-C = B (rule G2). PROTOCOL.md 1.3.0 has G1 to G8 and obeys the linter after Step 2. The seed overrides follow G2.
 2026-12-05 Step 2 done. The layering order is in WRITING-GUIDELINES.md. The linter accepts a described trace badge and flags the five vague A2H phrases (5 new cases). sync_shared.py copies the protocol to references/a2h-protocol.md of each skill. known.json has the new hash of DES-writing-style.
 2026-12-05 Step 3 edits done: the summary card and the next-steps list became an [INFORM] and a [DECIDE] that keep the skill's own counts and options. Deviation: /vet did not run. evals/decompose has no baseline run, and a measure needs two full vet runs (4 design prompts each). Status: not measured. The owner decides on the vet run.
+2026-12-05 Step 4 done. quiz and quiz-plan use [RECOMMENDED]. quiz-plan closes with five lines and an [AUTHORIZE]. quiz-plan-execute finishes with a lettered [DECIDE] (A squash, B PR). argue and probe and vet give the verdict first. blueprint uses [INFORM] and [DECIDE] as decompose does. quiz-visual and the vet review gate are labelled overrides. Six rubric items (argue R6, blueprint R6, decompose R6, quiz R6, quiz-plan R6, quiz-plan-execute R9) now test the new forms. /vet did not run: not measured.
 ```

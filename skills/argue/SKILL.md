@@ -139,7 +139,14 @@ interpretation of the claim contradicts a different claim. Look for these signs:
 
 ### 5. Format the output
 
-Render this layout in a fenced code block, so that the layout stays monospace:
+Start the reply with one A2H `[INFORM]` sentence: the counts of contradictions, tensions,
+and ambiguities, and the most critical finding. If all three counts are zero, write "No
+issues found". If the A2H protocol is not in your context, read
+`references/a2h-protocol.md`.
+
+Then render this layout in a fenced code block, so that the layout stays monospace. The
+layout is an A2H override: it can have more than 15 lines, because it holds the full text.
+The claim IDs (`C1`) are skill IDs, not trace IDs (rule G4).
 
 ```
 ARGUE: <short title for the text — 3-6 words>
@@ -178,8 +185,6 @@ AMBIGUITIES  (underspecified — could mask contradictions)
 VERDICT   <N> contradiction(s)  ·  <N> tension(s)  ·  <N> ambiguity(ies)
 ```
 
-After the code block, write one sentence of plain prose that summarises the most critical
-finding. If all three sections are `none`, write "No issues found".
 
 ## Rules
 

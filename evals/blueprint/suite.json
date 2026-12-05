@@ -101,7 +101,7 @@
       "kind": "structure",
       "structureRef": "S1",
       "weight": 1,
-      "criterion": "The conversation obeys the turn rule and the fixed ending. The skill asks before the work only when the language is missing or the request changes the design. The last message gives the summary block and the next steps (this item covers the turn rule and the chat ending).",
+      "criterion": "The conversation obeys the turn rule and the fixed ending. The skill asks before the work only when the language is missing or the request changes the design. The last message is an A2H [INFORM] of five lines or fewer, with the check result first, and then asks the next step as a lettered [DECIDE] (this item covers the turn rule and the chat ending).",
       "pass": "Before it writes, the skill asks only about a missing language or a request for a new component or verb. The language question comes one time, with TypeScript as the default. The last message holds the `BLUEPRINT:` block. The block has the lines SCOPE, INVARIANTS, CONTRACTS, MODULES, SCENARIOS, DECISIONS and CHECK. The CHECK value agrees with the file: DRAFT only when a `[NEEDS CLARIFICATION]` is open. Then the message offers a review of the decisions, /quiz-plan and /quiz-plan-execute.",
       "partial": "The summary block has no line from the list or a different shape. Or the next steps are missing. Or the skill asks one question that the prompt already answers.",
       "source": "Phase 0 step 1; Phase 7 steps 3 and 4; Inputs: 'Stop and ask, or send the user back to /decompose'"

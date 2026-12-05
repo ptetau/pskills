@@ -205,7 +205,8 @@ Write N prompts (default 10), P01, P02, …. Each prompt is what a user types af
 ## Phase 3: Review gate (new suite only)
 
 Write `evals/<skill>/suite.json`, and check it against `references/suite.schema.json`.
-Then show the user these items, in a compact form:
+Then show the user these items, in a compact form. This gate is an A2H override: the
+tables can have more than 15 lines, because the user reviews each row.
 
 - The structure summary and the S elements.
 - The rubric as a table: id, kind, weight, criterion, source.
@@ -391,7 +392,9 @@ run or a lost judgement as a pass or as a fail.
    worktrees and offer to remove them. Do not remove anything without a yes from the
    user. If `.claude/worktrees/` is not in `.gitignore`, recommend that the user adds
    the folder to `.gitignore`.
-6. Reply in a few lines. Give these items:
+6. Reply as an A2H `[INFORM]` of a few lines. If the protocol is not in your context, read
+   `references/a2h-protocol.md`. Give these items:
+   - The verdict in one sentence.
    - The three scores and the grade.
    - Whether the grade settled, and when it settled.
    - The weakest item and the least stable item, in plain words.

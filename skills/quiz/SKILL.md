@@ -63,7 +63,7 @@ Each question has these parts:
 - A **label** of one or two words, with a maximum of 12 characters, for example `Tone`
   or `Audience`.
 - The **question**: one sentence that ends with `?`, in the words of the user.
-- **2-4 options**. Each option has a short label of 1-5 words and one sentence. The
+- **2-4 options** (an A2H override: A2H gives 2 or 3). Each option has a short label of 1-5 words and one sentence. The
   sentence tells what the option does and why the option fits this request. The sentence
   **ends with the cost or the trade-off of the option**. Give this sentence to each
   option, also to the options of the first question.
@@ -77,6 +77,9 @@ recommend an option. That condition is typical for the first question on a short
 Do not recommend two options.
 
 ## Step 3: Ask the question
+
+Each question is an A2H `[DECIDE]` (rules G2 and G3). If the A2H protocol is not in
+your context, read `references/a2h-protocol.md`.
 
 **Picker.** If the session has the `AskUserQuestion` tool, ask each question with the
 tool. Ask one question in each call:
@@ -99,7 +102,7 @@ exactly this layout:
 **Question 1 of 3 · Tone**
 What tone should the welcome email have?
 
-- **A · Stoked (recommended)**: matches how climbers talk to each other, since this is
+- **A · Stoked [RECOMMENDED]**: matches how climbers talk to each other, since this is
   a climbing gym, but it can read as try-hard to a quieter crowd.
 - **B · Warm**: friendly and personal, a safe fit for a mixed membership, but it has
   less energy.
@@ -110,7 +113,7 @@ Reply A, B, or C. You can add a note, for example `B, keep it short`.
 ````
 
 The fence above only shows the layout. Show the question as markdown, not in a code
-block. If there is no recommendation, remove `(recommended)` from each option.
+block. If there is no recommendation, remove `[RECOMMENDED]` from each option.
 
 **Ask one question in each message, always.** Do not put two questions in one message or
 in one picker call.

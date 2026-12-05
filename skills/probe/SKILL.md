@@ -243,6 +243,10 @@ Goal: make one human report and one machine-readable file from the verified find
    sure that `probe-findings.json` validates against `references/findings.schema.json`.
    Each finding in the report must match an entry in `probe-findings.json`. Each entry
    in `probe-findings.json` must match a finding in the report.
+5. Reply as an A2H `[INFORM]` of five lines or fewer (rule G1, contract files). Give the
+   counts by severity and the worst finding. Also give the count that the verify pass
+   removed, and the path of `probe-report.md`. If the protocol is not in your context, read
+   `references/a2h-protocol.md`.
 
 ## References
 
