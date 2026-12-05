@@ -34,10 +34,10 @@ holds:
     nothing else. The acceptance files of an intent are
     checks, so no packet of a change holds them.
 A remit gets a result in place of a packet when the "when" of its review in the workflow
-does not match the facts of the change. The script gives the fact "compliance":
-{"rules_listed": ..., "dependency_files": ...}. "rules_listed" is false when the compliance
-remit file still says "Rules: none listed yet.", and "dependency_files" is true when the
-change touches a dependency file. The default workflow skips compliance when both are false.
+does not match the facts of the change. The script gives two facts. "rules_listed" is false
+when the compliance remit file still says "Rules: none listed yet.", and "dependency_files" is
+true when the change touches a dependency file. The default workflow skips compliance when both
+are false.
 Then the script writes result.md with "Result: pass" and the reason, and no reviewer is
 needed.
 The specification packet also holds the writing check. The writing check is the output of
@@ -170,12 +170,12 @@ def tests_lock(text):
 
 
 def review_facts(root, changed):
-    """The facts that the "when" of a review reads. "compliance": does the project list
-    compliance rules, and does the change touch a dependency file."""
+    """The facts that the "when" of a review reads: does the project list compliance rules
+    ("rules_listed"), and does the change touch a dependency file ("dependency_files")."""
     remit_file = root / "pdlc" / "reviews" / "compliance.md"
     remit_text = remit_file.read_text() if remit_file.exists() else ""
-    return {"compliance": {"rules_listed": NO_RULES not in remit_text,
-                           "dependency_files": any(DEPENDENCY_FILES.search(f) for f in changed)}}
+    return {"rules_listed": NO_RULES not in remit_text,
+            "dependency_files": any(DEPENDENCY_FILES.search(f) for f in changed)}
 
 
 def skipped_reviews(data, facts):

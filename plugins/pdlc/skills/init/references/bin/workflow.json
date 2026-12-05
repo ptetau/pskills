@@ -75,7 +75,7 @@
     {"id": "specification", "note": "Judges if the code does what the spec says, and the writing of the change."},
     {"id": "security", "note": "Judges if the change is safe."},
     {"id": "quality", "note": "Judges if the code is easy to read and change."},
-    {"id": "compliance", "when": {"compliance": {"not": [{"rules_listed": false, "dependency_files": false}]}},
+    {"id": "compliance", "when": {"unless": {"rules_listed": false, "dependency_files": false}},
      "note": "Judges the change against the rules of the project. Skipped when the project lists no rules and the change touches no dependency file: make_packets.py then writes a pass result."},
     {"id": "privacy", "note": "Judges how the change treats personal data."},
     {"id": "visual", "note": "Judges the frames of the recording, in /pdlc:show."}

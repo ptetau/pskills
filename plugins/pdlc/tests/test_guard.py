@@ -264,11 +264,13 @@ class LanesFromTheWorkflow(unittest.TestCase):
         self.override({"paths": {"checks": {"globs": ["nothing-here/**"]}}})
         self.assertFalse(self.ok("pdlc:builder", "Edit", file_path="test/cli.test.js"))
 
-    def test_an_override_can_widen_a_role_without_a_barrier(self):
+    def test_an_override_cannot_widen_a_protected_role(self):
+        # The engine protects each role that a barrier names, so the closed read list of the test
+        # writer holds: it never reads app code, also under an override.
         self.assertFalse(self.ok("pdlc:test-writer", "Read", file_path="docs/guide.md"))
         self.override({"paths": {"docs": {"globs": ["docs/**"]}},
                        "roles": {"test-writer": {"read": ["pdlc", "checks", "acceptance", "docs"]}}})
-        self.assertTrue(self.ok("pdlc:test-writer", "Read", file_path="docs/guide.md"))
+        self.assertFalse(self.ok("pdlc:test-writer", "Read", file_path="docs/guide.md"))
         self.assertFalse(self.ok("pdlc:test-writer", "Read", file_path="src/greet.js"))
 
     def test_a_broken_workflow_fails_closed_for_the_pdlc_agents(self):

@@ -121,6 +121,7 @@ def load(default, override=None):
     if data.get("schema") != SCHEMA:
         raise WorkflowError("%s: schema must be %r" % (default, SCHEMA))
     barriers = copy.deepcopy(data.get("barriers", []))
+    protected = protected_parts(data)
     if override and Path(override).exists():
         layer = read_json(override)
         for name in layer.get("presets", []):
@@ -129,7 +130,7 @@ def load(default, override=None):
             data = merge(data, data["presets"][name])
         data = merge(data, {k: v for k, v in layer.items() if k != "presets"})
         data["applied_presets"] = list(layer.get("presets", []))
-    found = problems(data)
+    found = problems(data) + weakened(protected, data)
     for barrier in barriers:
         now = next((b for b in data.get("barriers", []) if b.get("id") == barrier["id"]), None)
         if now != barrier:
@@ -137,6 +138,43 @@ def load(default, override=None):
     if found:
         raise WorkflowError("; ".join(found))
     return data
+
+
+def protected_parts(data):
+    """The parts of the default that no later layer can widen: each role that a barrier names, and
+    each path set that a barrier or such a role names. Without this, an override could weaken a
+    barrier by a side door: a new agent for the role, a wider read list, or a new glob for a set."""
+    roles = {}
+    for barrier in data.get("barriers", []):
+        role = data.get("roles", {}).get(barrier.get("role"))
+        if role is not None:
+            roles[barrier["role"]] = copy.deepcopy(role)
+    names = {b.get("paths") for b in data.get("barriers", [])}
+    for role in roles.values():
+        for access in ACCESS:
+            names.update(role.get(access, []))
+    paths = {n: copy.deepcopy(data.get("paths", {}).get(n)) for n in names if n in data.get("paths", {})}
+    return {"roles": roles, "paths": paths}
+
+
+def weakened(protected, data):
+    """The problems of a merged workflow that widens a protected part. Narrowing is permitted."""
+    found = []
+    for name, old in protected["roles"].items():
+        new = data.get("roles", {}).get(name)
+        if new is None:
+            found.append("role %s: an override cannot remove a role that a barrier names" % name)
+            continue
+        if new.get("agent") != old.get("agent"):
+            found.append("role %s: an override cannot change the agent of a role that a barrier names" % name)
+        for access in ACCESS:
+            extra = set(new.get(access, [])) - set(old.get(access, []))
+            if extra:
+                found.append("role %s: an override cannot widen %s to %s" % (name, access, ", ".join(sorted(extra))))
+    for name, old in protected["paths"].items():
+        if data.get("paths", {}).get(name) != old:
+            found.append("path set %s: an override cannot change a path set that a barrier relies on" % name)
+    return found
 
 
 # ---------------------------------------------------------------------------------------------
@@ -161,6 +199,8 @@ def problems(data):
                     found.append("role %s: %s names the unknown path set %s" % (name, access, path_set))
     for barrier in data.get("barriers", []):
         bid, role, deny = barrier.get("id"), barrier.get("role"), barrier.get("deny")
+        if barrier.get("paths") not in paths:
+            found.append("barrier %s: unknown path set %s" % (bid, barrier.get("paths")))
         if role not in roles:
             found.append("barrier %s: unknown role %s" % (bid, role))
         elif deny not in ACCESS:
@@ -269,8 +309,20 @@ def matches(want, have):
 
 
 def applies(when, facts):
-    """True when each fact named in `when` meets its matcher. A fact that is missing is None."""
-    return all(matches(want, facts.get(name)) for name, want in (when or {}).items())
+    """True when each fact named in `when` meets its matcher. A fact that is missing is None.
+
+    Two keys are conditions, not facts: "any" holds a list of conditions, and holds when one of them
+    holds. "unless" holds one condition, and holds when that condition does not hold."""
+    for name, want in (when or {}).items():
+        if name == "any":
+            if not any(applies(part, facts) for part in want):
+                return False
+        elif name == "unless":
+            if applies(want, facts):
+                return False
+        elif not matches(want, facts.get(name)):
+            return False
+    return True
 
 
 def stage_ids(data):

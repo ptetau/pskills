@@ -34,6 +34,15 @@ The merge has four rules:
 - Any other value replaces the old value.
 
 An override cannot remove or change a barrier of the default. The engine refuses such a workflow.
+A barrier also protects its side doors:
+
+- A role that a barrier names is protected. A later layer can narrow its `read` and `write` lists,
+  but cannot widen them, change its `agent`, or remove the role.
+- A path set that a barrier names, or that a protected role reads or writes, is protected. A
+  later layer cannot change it.
+
+Thus, a rule such as "the test writer never reads app code" holds, because the read list of the
+test writer cannot grow.
 
 ## The keys
 
@@ -71,6 +80,13 @@ A matcher in `when` is one of these:
 - `{"not": matcher}`: the fact does not match.
 
 A fact that the harness does not give is `null`.
+
+Two keys in `when` are conditions, not facts:
+
+- `"any": [condition, ...]` holds when one of the conditions holds.
+- `"unless": condition` holds when the condition does not hold. For example, `"unless":
+  {"rules_listed": false, "dependency_files": false}` skips an item only when both facts are
+  false. With no facts, the item applies.
 
 `then` is one of these:
 

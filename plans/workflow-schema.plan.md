@@ -665,3 +665,20 @@ Surprises: the existing contract test test_the_forms_of_next_are_the_ones_the_sc
 Surprises: the guard keeps slice-only conventions in code: the config field of each folder, "the
   longest glob owns a file", and the path set name test_findings.
 ```
+
+```
+[2026-12-05] Fix after group P1: harden the engine (not a plan step)
+Changed: shared/workflow/workflow.py, shared/workflow/test_workflow.py, shared/workflow/FORMAT.md,
+  the two engine copies, bin/workflow.json, bin/make_packets.py, tests/test_guard.py,
+  skills/upgrade/references/known.json
+Decided: a role that a default barrier names is protected. A later layer can narrow its read and
+  write lists, but cannot widen them, change its agent, or remove it. A path set that a barrier or a
+  protected role names cannot change. This closes the three side doors that step 5 found, and
+  makes "the test writer never reads app code" hold under an override.
+Decided: a barrier must name a known path set.
+Decided: "when" has two condition keys, "any" (a list) and "unless" (one condition). The compliance
+  review uses "unless": {"rules_listed": false, "dependency_files": false}, and make_packets.py gives
+  the two flat facts.
+Surprises: the step 5 test test_an_override_can_widen_a_role_without_a_barrier recorded the hole.
+  It is now test_an_override_cannot_widen_a_protected_role, and asserts the opposite.
+```

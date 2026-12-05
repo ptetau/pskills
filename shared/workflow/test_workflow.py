@@ -270,5 +270,58 @@ class Explain(unittest.TestCase):
         self.assertIn("new", done.stdout)
 
 
+class Hardening(unittest.TestCase):
+    """An override cannot weaken a barrier by a side door."""
+
+    def load_with(self, override):
+        with tempfile.TemporaryDirectory() as tmp:
+            default = write(tmp, "workflow.json", BASE)
+            return workflow.load(default, write(tmp, "override.json", override))
+
+    def test_a_barrier_must_name_a_known_path_set(self):
+        data = copy.deepcopy(BASE)
+        data["barriers"].append({"id": "x", "role": "builder", "deny": "write", "paths": "nowhere"})
+        self.assertTrue(any("nowhere" in p for p in workflow.problems(data)))
+
+    def test_an_override_cannot_redefine_a_protected_path_set(self):
+        with self.assertRaisesRegex(workflow.WorkflowError, "checks"):
+            self.load_with({"paths": {"checks": {"globs": ["nothing/**"]}}})
+
+    def test_an_override_cannot_move_a_protected_role_to_another_agent(self):
+        with self.assertRaisesRegex(workflow.WorkflowError, "builder"):
+            self.load_with({"roles": {"builder": {"agent": "t:someone-else"}}})
+
+    def test_an_override_cannot_widen_a_protected_role(self):
+        data = copy.deepcopy(BASE)
+        data["paths"]["docs"] = {"globs": ["docs/**"]}
+        with tempfile.TemporaryDirectory() as tmp:
+            default = write(tmp, "workflow.json", data)
+            override = write(tmp, "override.json", {"roles": {"test-writer": {"read": ["checks", "docs"]}}})
+            with self.assertRaisesRegex(workflow.WorkflowError, "test-writer"):
+                workflow.load(default, override)
+
+    def test_an_override_can_narrow_a_protected_role(self):
+        loaded = self.load_with({"roles": {"builder": {"read": ["app"]}}})
+        self.assertEqual(loaded["roles"]["builder"]["read"], ["app"])
+
+    def test_an_override_can_add_a_path_set_and_an_unprotected_role(self):
+        loaded = self.load_with({"paths": {"docs": {"globs": ["docs/**"]}},
+                                 "roles": {"writer": {"agent": "t:writer", "read": ["docs"], "write": ["docs"]}}})
+        self.assertIn("writer", loaded["roles"])
+
+
+class Conditions(unittest.TestCase):
+    def test_any_holds_when_one_part_holds(self):
+        when = {"any": [{"a": True}, {"b": True}]}
+        self.assertTrue(workflow.applies(when, {"b": True}))
+        self.assertFalse(workflow.applies(when, {}))
+
+    def test_unless_holds_when_its_part_does_not(self):
+        when = {"unless": {"rules_listed": False, "dependency_files": False}}
+        self.assertFalse(workflow.applies(when, {"rules_listed": False, "dependency_files": False}))
+        self.assertTrue(workflow.applies(when, {"rules_listed": True, "dependency_files": False}))
+        self.assertTrue(workflow.applies(when, {}), "with no facts, the item applies")
+
+
 if __name__ == "__main__":
     unittest.main()
