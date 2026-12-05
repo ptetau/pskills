@@ -138,17 +138,18 @@ def remits(root, data=None):
     return [r.strip() for r in line.group(1).split(",") if r.strip() and r.strip() != "none"]
 
 
-def mutation_gate(data):
-    """The mutation-score gate of the effective workflow, or None when the policy is off."""
-    on = engine().effective(data)["gates"]
+def mutation_gate(data, facts=None):
+    """The mutation-score gate of the effective workflow, or None when the policy is off or its
+    "when" does not match the facts of the change."""
+    on = engine().effective(data, facts=facts)["gates"]
     return next((g for g in data.get("gates", []) if g.get("kind") == "mutation-score" and g["id"] in on), None)
 
 
-def mutation_report(root, folder, data):
+def mutation_report(root, folder, data, facts=None):
     """With the mutation-score gate on, run the mutation command of config.md, write the result to
     review/tests/mutation.json, and return the section of the tests packet that lists each
     surviving mutant. With the gate off, return None and write nothing."""
-    gate = mutation_gate(data)
+    gate = mutation_gate(data, facts)
     if gate is None:
         return None
     config = root / "pdlc" / "config.md"
@@ -210,6 +211,13 @@ def review_facts(root, changed):
     remit_text = remit_file.read_text() if remit_file.exists() else ""
     return {"rules_listed": NO_RULES not in remit_text,
             "dependency_files": any(DEPENDENCY_FILES.search(f) for f in changed)}
+
+
+def change_facts(root, folder, data, changed):
+    """The facts of a change for the "when" of a review or a gate: the review facts, and the facts
+    that set its risk tier (from check_merge.py)."""
+    from check_merge import risk_facts
+    return dict(risk_facts(root, folder, data), **review_facts(root, changed))
 
 
 def skipped_reviews(data, facts):
@@ -559,14 +567,14 @@ def main(argv, root=Path(".")):
         chosen = [r for r in remits(root, data) if r not in ("tests", "visual")] + args[1:]
     else:
         chosen = args[1:] or remits(root, data)
-    facts = review_facts(root, changed)
+    facts = change_facts(root, folder, data, changed)
     skipped = skipped_reviews(data, facts)
     if tests_lock(change) == "acceptance" and "tests" in chosen:
         chosen = [r for r in chosen if r != "tests"]
         print("%s uses the acceptance checks of its intent (Tests-Locked: acceptance). Their packet "
               "comes from python3 pdlc/bin/make_packets.py %s."
               % (args[0], field(change, "Intent") or "IN-xxxx"))
-    if verify and mutation_report(root, folder, data) and (folder / "review/tests/mutation.json").exists():
+    if verify and mutation_report(root, folder, data, facts) and (folder / "review/tests/mutation.json").exists():
         print("wrote %s" % (folder / "review/tests/mutation.json").relative_to(root).as_posix())
     for remit in dict.fromkeys(chosen):
         remit_file = root / "pdlc" / "reviews" / (remit + ".md")
@@ -602,7 +610,7 @@ def main(argv, root=Path(".")):
             out += [remit_text.strip() + "\n", spec_for["specification" if remit == "specification" else "other"]]
         if remit == "tests":
             out.append(material(root, base, tests, "The checks"))
-            mutants = mutation_report(root, folder, data)
+            mutants = mutation_report(root, folder, data, facts)
             if mutants:
                 out.append(mutants)
         elif remit == "visual":

@@ -100,13 +100,13 @@ def read_json(path):
 def merge(base, layer):
     """`layer` merged onto `base`. An object merges by key. A list of objects with an "id" merges by
     id: an item with "remove": true removes the item, a new id goes at the end, and a known id merges.
-    Anything else replaces."""
+    Anything else replaces, so an empty list clears a list of items."""
     if isinstance(base, dict) and isinstance(layer, dict):
         out = dict(base)
         for key, value in layer.items():
             out[key] = merge(base[key], value) if key in base else copy.deepcopy(value)
         return out
-    if is_id_list(base) and is_id_list(layer):
+    if is_id_list(base) and is_id_list(layer) and layer:
         out = [copy.deepcopy(item) for item in base]
         for item in layer:
             at = next((i for i, old in enumerate(out) if old["id"] == item["id"]), None)
@@ -399,16 +399,25 @@ def read_commits(root, ref="HEAD"):
     return commits
 
 
-def outcomes(commits, unit, link):
+def scoped(trailers, name, within):
+    """The values of the trailer `name`. With `within`, each value is "<within value>/<value>", for
+    example 001-wordfreq/S1, so that two specs with a slice S1 stay apart."""
+    values = trailers.get(name, [])
+    scope = trailers.get(within, []) if within else []
+    return ["%s/%s" % (scope[0], v) for v in values] if scope else values
+
+
+def outcomes(commits, unit, link, within=None):
     """{unit value: {commits, reverts, fixes}} from commits, oldest first. A commit of a unit has the
     trailer `unit` (for example Change: CH-0002) and a subject that does not start with "Fix". A
     revert counts for the unit of the commit that it reverts. A fix commit (its subject starts with
-    "Fix") counts once for each unit with an earlier commit that has the same `link` trailer."""
+    "Fix") counts once for each unit with an earlier commit that has the same `link` trailer. With
+    `within`, the trailer of that name scopes each unit and link value (see scoped)."""
     found, by_sha, links = {}, {}, {}
     for commit in commits:
         trailers = commit.get("trailers", {})
         if FIX.match(commit["subject"]):
-            values = set(trailers.get(link, []))
+            values = set(scoped(trailers, link, within))
             for name, seen in links.items():
                 if values & seen:
                     found[name]["fixes"] += 1
@@ -420,25 +429,27 @@ def outcomes(commits, unit, link):
                     for name in names:
                         found[name]["reverts"] += 1
             continue
-        names = trailers.get(unit, [])
+        names = scoped(trailers, unit, within)
         by_sha[commit["sha"]] = names
         for name in names:
             found.setdefault(name, {"commits": 0, "reverts": 0, "fixes": 0})["commits"] += 1
-            links.setdefault(name, set()).update(trailers.get(link, []))
+            links.setdefault(name, set()).update(scoped(trailers, link, within))
     return found
 
 
 def outcome_counts(data, commits):
     """{name: outcomes} for each entry of the workflow's "outcomes": its unit trailer and its link
     trailer."""
-    return {name: outcomes(commits, spec["unit"], spec["link"]) for name, spec in data.get("outcomes", {}).items()}
+    return {name: outcomes(commits, spec["unit"], spec["link"], spec.get("within"))
+            for name, spec in data.get("outcomes", {}).items()}
 
 
 def outcome_problems(groups):
     """The problems of the "outcomes" key: each entry names a unit trailer and a link trailer."""
     return ["outcomes %s: give \"unit\" and \"link\", each a trailer name" % name
             for name, spec in groups.items()
-            if not isinstance(spec, dict) or not all(isinstance(spec.get(k), str) and spec[k] for k in ("unit", "link"))]
+            if not isinstance(spec, dict) or not all(isinstance(spec.get(k), str) and spec[k] for k in ("unit", "link"))
+            or not isinstance(spec.get("within", ""), str)]
 
 
 def policy_problems(types, policy):
@@ -804,7 +815,8 @@ def main(argv=None):
         text = render(data, source)
         if args.check:
             if not out.exists() or out.read_text(encoding="utf-8") != text:
-                print("%s is out of date: run workflow.py render %s --out %s" % (out, source, out))
+                again = " --override %s" % args.override if args.override else ""
+                print("%s is out of date: run workflow.py render %s --out %s%s" % (out, args.workflow, out, again))
                 return 1
             print("%s is current" % out)
             return 0

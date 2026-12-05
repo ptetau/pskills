@@ -20,7 +20,7 @@ One slice is built, passes its acceptance tests, has no open major finding, and 
 
 - Code and unit tests from `slice:implementer` in source folders, `source files`, and `unit tests folder`. Read by `slice.py` and `slice:reviewer`.
 - Acceptance tests from `slice:test-writer` in the tests folder, and reviews from `slice:reviewer`. Read by `slice.py` and agents.
-- `slice.py commit <Sn> [--summary TEXT]`: subject "Slice Sn: <title>", clear summary, trailer `Slice: Sn`.
+- `slice.py commit <Sn> [--summary TEXT]`: subject "Slice Sn: <title>", clear summary, trailers `Spec: NNN-name` and `Slice: Sn`.
 - A line that says what starts, and an `[INFORM]` recap with the test count and the commit.
 
 ## Constraints

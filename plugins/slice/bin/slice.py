@@ -42,7 +42,7 @@ longer than 300 seconds. The command is the one line of the config: no part of a
 "commit Sn [--summary TEXT]" commits the records, the source folders, the unit tests folder
 (if configured), the source files, and the tests folder of one slice as "Slice Sn: <title>"
 with a body describing the slice (from --summary or the slice's Story and Requirements) and
-trailer `Slice: Sn`. It refuses when the slice has no tests, a test fails, a regression fails,
+trailers `Spec: NNN-name` and `Slice: Sn`. It refuses when the slice has no tests, a test fails, a regression fails,
 an open major line is in review/Sn.md or review/Sn.tests.md, or the security scan fails. The config
 line `source files:` lists single paths and globs (`package.json, migrations/**`) that lie
 outside the source folders.
@@ -99,9 +99,9 @@ def limit(data, kind):
     return value
 
 
-def gates_at(data, at):
-    """The gates of the workflow that run at `at` (commit), in their order."""
-    on = set(workflow.effective(data, stage="build")["gates"])
+def gates_at(data, at, facts=None):
+    """The gates of the workflow that run at `at` (commit) and match the facts, in their order."""
+    on = set(workflow.effective(data, facts=facts, stage="build")["gates"])
     return [g for g in data.get("gates", []) if g["id"] in on and g.get("at") == at]
 
 
@@ -835,19 +835,20 @@ DELIVERIES = ("commit-on-branch", "pr-per-slice")
 RISK_LINE = re.compile(r"^Risk:\s*(\w+)\s*$", re.M)
 
 
-def check_commit(root, sid):
+def check_commit(root, sid, committed_ok=False):
     """The refusals of commit: the status of the slice, the delivery, and each gate at commit.
+    With committed_ok (the gate in CI), a done slice is checked again, not refused.
     Returns (workflow, slices.md text, the section of the slice)."""
     text, _ = load_slices(root)
     sec = find(text, sid)
     status, _ = status_of(text[sec[2]:sec[3]])
-    if status in ("done", "stopped"):
+    if status == "stopped" or (status == "done" and not committed_ok):
         raise Fail("%s is %s: it cannot be committed" % (sid, status))
     data = flow(root)
     if data["policy"].get("delivery") not in DELIVERIES:
         raise Fail("%s: slice delivers only with %s, not %s" % (sid, " or ".join(DELIVERIES), data["policy"].get("delivery")))
     results = []
-    for gate in gates_at(data, "commit"):
+    for gate in gates_at(data, "commit", slice_facts(root, sid, data)):
         check = GATES.get(gate["kind"])
         if check is None:
             raise Fail("%s: the gate %s has the kind %s, which slice does not run" % (sid, gate["id"], gate["kind"]))
@@ -855,22 +856,39 @@ def check_commit(root, sid):
     return data, text, sec
 
 
-def approval(root, sid, data):
-    """The approval line of a slice, or None when the workflow has no approve-merge checkpoint.
-    The facts are the changed files of the work tree and the "Risk:" lines of the review files."""
-    if not any(c.get("kind") == "approve-merge" for c in data.get("checkpoints", [])):
-        return None
+def slice_files(root, sid):
+    """The files of the slice: the changes of the work tree, and the files of the commits of the
+    slice (trailers Spec and Slice). So the gate in CI sees a committed slice too."""
     lines = git(root, "status", "--porcelain", "--untracked-files=all").splitlines()
-    files = [l[3:].split(" -> ")[-1] for l in lines if l[3:] and not l[3:].startswith("slice/")]
+    files = [l[3:].split(" -> ")[-1] for l in lines if l[3:]]
+    spec = spec_name(root)
+    for commit in workflow.read_commits(root):
+        trailers = commit["trailers"]
+        if sid in trailers.get("Slice", []) and spec in trailers.get("Spec", []):
+            shown = git(root, "show", "--name-only", "--format=", commit["sha"])
+            files += [f for f in shown.splitlines() if f]
+    return [f for f in dict.fromkeys(files) if not f.startswith("slice/")]
+
+
+def slice_facts(root, sid, data):
+    """The facts that set the risk tier of a slice: its files, if a dependency file changed, and
+    the highest "Risk:" line of its review files."""
+    files = slice_files(root, sid)
     tiers = data.get("risk", {}).get("tiers", [])
     raised = None
     for name in ("review/%s.md" % sid, "review/%s.tests.md" % sid):
         for tier in RISK_LINE.findall(read(root, name) or ""):
             if tier in tiers and (raised is None or tiers.index(tier) > tiers.index(raised)):
                 raised = tier
-    facts = {"changed_files": files, "reviewer_risk": raised,
-             "dependency_files": any(workflow.DEPENDENCY_FILES.search(f) for f in files)}
-    found = workflow.effective(data, facts=facts, stage="build")
+    return {"changed_files": files, "reviewer_risk": raised,
+            "dependency_files": any(workflow.DEPENDENCY_FILES.search(f) for f in files)}
+
+
+def approval(root, sid, data):
+    """The approval line of a slice, or None when the workflow has no approve-merge checkpoint."""
+    if not any(c.get("kind") == "approve-merge" for c in data.get("checkpoints", [])):
+        return None
+    found = workflow.effective(data, facts=slice_facts(root, sid, data), stage="build")
     needed = any(c.get("kind") == "approve-merge" and c["id"] in found["checkpoints"]
                  for c in data.get("checkpoints", []))
     return "approval: %s (risk %s, rule %s)" % ("a person approves the pull request" if needed else "not needed",
@@ -878,7 +896,7 @@ def approval(root, sid, data):
 
 
 def cmd_gate(root, sid):
-    data, _, _ = check_commit(root, sid)
+    data, _, _ = check_commit(root, sid, committed_ok=True)
     print("%s: each gate passes" % sid)
     line = approval(root, sid, data)
     if line:
@@ -891,8 +909,11 @@ def cmd_commit(root, sid, summary=""):
     block = text[sec[2]:sec[3]]
     title = sec[1]
     line = approval(root, sid, data)
-    branch = None
+    branch = base = None
     if data["policy"].get("delivery") == "pr-per-slice":
+        # Each slice builds on the slice before it, so its branch starts from the current branch,
+        # and its pull request targets that branch.
+        base = git(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
         branch = "slice/%s-%s" % (spec_name(root)[:3], sid)
         exists = subprocess.run(["git", "show-ref", "--verify", "--quiet", "refs/heads/" + branch], cwd=root).returncode == 0
         git(root, "switch", "-q", *([branch] if exists else ["-c", branch]))
@@ -906,15 +927,17 @@ def cmd_commit(root, sid, summary=""):
         args = ["commit", "-m", "Slice %s: %s" % (sid, title)]
         if body:
             args += ["-m", body]
-        args += ["-m", "Slice: %s" % sid]
+        args += ["-m", "Spec: %s\nSlice: %s" % (spec_name(root), sid)]
         git(root, *args)
     except Fail:
         write(root, "slices.md", old)
+        if base and base != branch:
+            subprocess.run(["git", "switch", "-q", base], cwd=root, capture_output=True)
         raise
     print("%s committed: Slice %s: %s" % (sid, sid, title))
     if branch:
-        print("%s is on the branch %s. Open its pull request: git push -u origin %s, then gh pr create --fill"
-              % (sid, branch, branch))
+        print("%s is on the branch %s. Open its pull request: git push -u origin %s, then gh pr create --fill --base %s"
+              % (sid, branch, branch, base))
     if line:
         print(line)
     return 0
@@ -922,9 +945,11 @@ def cmd_commit(root, sid, summary=""):
 
 def cmd_outcomes(root, as_json):
     """For each slice: its commits, the reverts of them, and the later fix commits that name the
-    same slice (a subject that starts with "Fix", and the trailer Slice: Sn). The "outcomes" key of
-    the workflow names the trailers."""
-    found = workflow.outcome_counts(flow(root), workflow.read_commits(root)).get("slices", {})
+    same slice of the same spec (a subject that starts with "Fix", and the trailers Spec and Slice).
+    The "outcomes" key of the workflow names the trailers."""
+    prefix = "%s/" % spec_name(root)
+    counts = workflow.outcome_counts(flow(root), workflow.read_commits(root)).get("slices", {})
+    found = {name[len(prefix):]: n for name, n in counts.items() if name.startswith(prefix)}
     if as_json:
         print(json.dumps(found, indent=2, sort_keys=True))
         return 0

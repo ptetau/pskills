@@ -411,6 +411,7 @@ class Render(unittest.TestCase):
         write(self.tmp.name, "workflow.json", changed)
         done = run("render", self.path, "--out", self.out, "--check")
         self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("run workflow.py render %s --out %s" % (self.path, self.out), done.stdout)
 
 
 class Explain(unittest.TestCase):
@@ -566,6 +567,22 @@ class LessonAsConfig(unittest.TestCase):
         gate = next(g for g in on["gates"] if g["id"] == "provenance")
         self.assertEqual(workflow.missing_trailers(gate, {}), ["Assisted-by: <agent>:<model>"])
         self.assertEqual(workflow.missing_trailers(gate, {"Assisted-by": ["claude-code:claude-x"]}), [])
+
+    def test_an_empty_list_clears_a_list_of_items(self):
+        self.assertEqual(workflow.merge({"checkpoints": [{"id": "approve"}]}, {"checkpoints": []}), {"checkpoints": []})
+        self.assertEqual(self.flow(PDLC, {"checkpoints": []})["checkpoints"], [])
+        with self.assertRaises(workflow.WorkflowError):
+            self.flow(PDLC, {"barriers": []})
+
+    def test_within_keeps_the_units_of_two_scopes_apart(self):
+        commits = [
+            {"sha": "a1", "subject": "Slice S1: a", "body": "", "trailers": {"Spec": ["001-a"], "Slice": ["S1"]}},
+            {"sha": "b2", "subject": "Slice S1: b", "body": "", "trailers": {"Spec": ["002-b"], "Slice": ["S1"]}},
+            {"sha": "c3", "subject": "Fix b", "body": "", "trailers": {"Spec": ["002-b"], "Slice": ["S1"]}},
+        ]
+        found = workflow.outcomes(commits, "Slice", "Slice", within="Spec")
+        self.assertEqual(found["001-a/S1"], {"commits": 1, "reverts": 0, "fixes": 0})
+        self.assertEqual(found["002-b/S1"], {"commits": 1, "reverts": 0, "fixes": 1})
 
     def test_an_outcome_entry_needs_a_unit_and_a_link(self):
         found = workflow.problems(dict(BASE, outcomes={"items": {"unit": "Item"}}))

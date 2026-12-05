@@ -950,6 +950,18 @@ class Team(Base):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("approval: a person approves the pull request (risk high, rule reviewer)", r.stdout)
 
+    def test_the_gate_in_ci_reads_the_files_of_the_slice_commit(self):
+        self.p.write("src/login.py", "def login():\n    return True\n")
+        self.assertEqual(self.p.slice("commit", "S1").returncode, 0)
+        r = self.p.slice("gate", "S1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("approval: a person approves the pull request (risk high, rule sensitive-paths)", r.stdout)
+
+    def test_the_pull_request_line_names_the_branch_below(self):
+        first = git(self.p.root, "rev-parse", "--abbrev-ref", "HEAD").strip()
+        r = self.p.slice("commit", "S1")
+        self.assertIn("gh pr create --fill --base %s" % first, r.stdout)
+
     def test_without_the_preset_there_is_no_approval_line(self):
         self.p.write("slice/workflow.json", json.dumps({"schema": "pskills-workflow/1"}))
         self.assertNotIn("approval", self.p.slice("gate", "S1").stdout)
@@ -971,6 +983,20 @@ class Outcomes(Base):
         r = self.p.slice("outcomes")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("S1 · commits 1 · reverts 1 · fixes 0", r.stdout)
+
+    def test_the_slice_commit_names_its_spec(self):
+        self.p.write("src/wordfreq.py", fixture.GOOD)
+        self.p.slice("set", "S1", "review")
+        self.assertEqual(self.p.slice("commit", "S1").returncode, 0)
+        body = git(self.p.root, "log", "-1", "--format=%B").strip().splitlines()
+        self.assertEqual(body[-2:], ["Spec: 001-wordfreq", "Slice: S1"])
+
+    def test_a_slice_of_another_spec_does_not_count(self):
+        git(self.p.root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty",
+            "-m", "Slice S1: other", "-m", "Spec: 002-other\nSlice: S1")
+        r = self.p.slice("outcomes")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("S1 ·", r.stdout)
 
 
 class TestFindings(Base):

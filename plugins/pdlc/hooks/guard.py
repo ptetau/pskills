@@ -26,7 +26,9 @@ folders) or "config", a field of pdlc/config.md:
   - "acceptance file": a file that matches the path of the line ("{intent}" stands for any
     intent ID), or whose name holds "acceptance" and an intent ID (acceptance_IN_0001.py,
     IN-0001.acceptance.js).
-A Glob counts as a read of each folder that its pattern can list.
+A Glob counts as a read of each folder that its pattern can list. A Grep reads each file under
+its folder, so a barrier that denies "read" also denies a Grep of a folder that could hold its
+files, for example a Grep of pdlc/changes for the test writer.
 Exit 2 blocks the call.
 Set PDLC_GUARD_LOG to a file path to log every decision.
 """
@@ -148,6 +150,12 @@ class Policy:
             return (deny_side or not outside) and self.in_config(spec["config"], path)
         return any(glob_match(glob, rel(path, self.root)) for glob in spec.get("globs", []))
 
+    def could_hold(self, sets, name, folder):
+        """True when a Grep of the folder could read a file of the path set `name`: the folder
+        matches the start of one of its globs."""
+        spec = sets.get(name) or {}
+        return any(glob_could_hold(glob, rel(folder, self.root)) for glob in spec.get("globs", []))
+
     def in_config(self, field, path):
         """True when the path is in the path set of a config field: a check folder, or an
         acceptance file."""
@@ -182,6 +190,19 @@ def glob_match(glob, name):
             out.append(re.escape(glob[i]))
             i += 1
     return re.fullmatch("".join(out), name) is not None
+
+
+def glob_could_hold(glob, folder):
+    """True when a file under the relative folder could match the glob."""
+    if folder in ("", "."):
+        return True
+    parts = glob.split("/")
+    for i, name in enumerate(folder.split("/")):
+        if i >= len(parts) or not (parts[i] == "**" or glob_match(parts[i], name)):
+            return False
+        if parts[i] == "**":
+            return True
+    return True
 
 
 def expand_braces(pattern):
@@ -264,7 +285,9 @@ def lane(lanes, role, tool, access, path):
     name = rel(path, lanes.root)
     for barrier in lanes.barriers:
         if barrier.get("role") == role and barrier.get("deny") in ("read", access) and \
-                lanes.has(lanes.barrier_paths, barrier.get("paths"), path, deny_side=True):
+                (lanes.has(lanes.barrier_paths, barrier.get("paths"), path, deny_side=True) or
+                 (tool == "Grep" and barrier.get("deny") == "read" and
+                  lanes.could_hold(lanes.barrier_paths, barrier.get("paths"), path))):
             return False, "the %s may not %s %s: barrier %s. %s" % (
                 role, access, name, barrier.get("id"), barrier.get("note", ""))
     if role in NO_SEARCH and tool in SEARCHES:

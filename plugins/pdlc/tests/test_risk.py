@@ -83,6 +83,28 @@ class Approval(CopiedBin):
         code, out = self.run_check()
         self.assertIn("(risk high, rule sensitive-paths)", out)
 
+    def test_a_high_risk_review_runs_only_on_a_high_risk_change(self):
+        self.put("pdlc/workflow.json", json.dumps({"reviews": [{"id": "security-deep", "when": {"risk": "high"}}]}))
+        self.change("auth/login.py")
+        code, out = self.run_check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("security-deep", out)
+
+    def test_a_high_risk_review_is_not_needed_on_a_low_risk_change(self):
+        self.put("pdlc/workflow.json", json.dumps({"reviews": [{"id": "security-deep", "when": {"risk": "high"}}]}))
+        self.change("docs/x.md")
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+
+    def test_make_packets_skips_a_high_risk_review_only_on_a_low_risk_change(self):
+        self.put("pdlc/workflow.json", json.dumps({"reviews": [{"id": "security-deep", "when": {"risk": "high"}}]}))
+        self.change("auth/login.py")
+        make_packets = self.script("make_packets")
+        data = make_packets.load_workflow(self.root)
+        folder = self.root / "pdlc/changes/CH-0001-email-templates"
+        facts = make_packets.change_facts(self.root, folder, data, ["auth/login.py"])
+        self.assertNotIn("security-deep", make_packets.skipped_reviews(data, facts))
+
 
 class Explain(unittest.TestCase):
     def test_explain_names_the_rule_of_the_tier(self):
