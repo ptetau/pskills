@@ -6,6 +6,7 @@
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
   --good: #0aac23; --good-ink: #006c10; --warn: #fbb315; --warn-ink: #8a5a00; --serious: #f18a59;
   --bad: #dc3c3d; --bad-ink: #b3261e; --info: #257de0; --info-ink: #1b5fb0; --neutral: #8a93a3;
+  --up: #2f9e5a; --down: #d9534f;
   --seq-hi: #0e3d7e; --div-lo: #dc3c3d; --div-hi: #1b64be;
   --add-bg: #e6f6ea; --add-hl: #c3ebcd; --del-bg: #fdecec; --del-hl: #f8cfcf;
   --font: "IBM Plex Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -18,7 +19,7 @@
     --bg: #111419; --surface: #181c23; --sunk: #1f242c; --fg: #e7eaf0; --muted: #a0a9b8; --faint: #6f7888;
     --line: #2a303a; --line-2: #3a414d; --accent: #8c9bf2; --accent-ink: #111419;
     --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
-    --good-ink: #4cd364; --warn-ink: #fbc54a; --bad-ink: #f07b7b; --info-ink: #6aabf1;
+    --good-ink: #4cd364; --warn-ink: #fbc54a; --bad-ink: #f07b7b; --info-ink: #6aabf1; --up: #3cad68; --down: #e0605c;
     --seq-hi: #84b9f3; --div-hi: #519ced;
     --add-bg: #15301d; --add-hl: #1f4a2b; --del-bg: #3a1a1b; --del-hl: #5a2526;
     --hl-kw: #d19af3; --hl-str: #7fd59b; --hl-num: #f2a86a; --hl-com: #7d8696; --hl-fn: #82b4ff; --hl-type: #e8b37a;
@@ -29,7 +30,7 @@
   --bg: #111419; --surface: #181c23; --sunk: #1f242c; --fg: #e7eaf0; --muted: #a0a9b8; --faint: #6f7888;
   --line: #2a303a; --line-2: #3a414d; --accent: #8c9bf2; --accent-ink: #111419;
   --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
-  --good-ink: #4cd364; --warn-ink: #fbc54a; --bad-ink: #f07b7b; --info-ink: #6aabf1;
+  --good-ink: #4cd364; --warn-ink: #fbc54a; --bad-ink: #f07b7b; --info-ink: #6aabf1; --up: #3cad68; --down: #e0605c;
   --seq-hi: #84b9f3; --div-hi: #519ced;
   --add-bg: #15301d; --add-hl: #1f4a2b; --del-bg: #3a1a1b; --del-hl: #5a2526;
   --hl-kw: #d19af3; --hl-str: #7fd59b; --hl-num: #f2a86a; --hl-com: #7d8696; --hl-fn: #82b4ff; --hl-type: #e8b37a;
@@ -203,6 +204,10 @@ table.su-table { border-collapse: collapse; width: 100%; font-size: 13px; }
 .su-chart { position: relative; width: 100%; height: var(--ch, 260px); }
 @media (max-width: 560px) { .su-chart { height: calc(var(--ch, 260px) * 0.85); } }
 .su-chart canvas { display: block; }
+/* In a row beside a taller item, a chart grows to fill its share, up to twice its set height. */
+.su-row > .su-c-chart { display: flex; flex-direction: column; }
+.su-row > .su-c-chart > .su-body { flex: 1 1 auto; display: flex; flex-direction: column; }
+.su-row > .su-c-chart .su-chart { flex: 1 1 auto; max-height: calc(var(--ch, 260px) * 2); }
 .su-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
 .su-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .su-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
@@ -320,7 +325,7 @@ tr.su-ntr td { background: var(--sunk); padding: 0; }
 /* svg plots */
 .su-svgplot, .su-fsvg { display: block; overflow: visible; }
 .su-svgplot .gr, .su-fsvg .gr { stroke: var(--line); }
-.su-svgplot .tk, .su-fsvg .tk { fill: var(--muted); font: 11px var(--mono); }
+.su-svgplot .tk, .su-fsvg .tk { fill: var(--muted); font: 11px var(--chart-font, var(--font)); font-variant-numeric: tabular-nums; }
 .su-svgplot .lb { fill: var(--fg); font: 12.5px var(--font); }
 .su-svgplot .wh { stroke: var(--muted); stroke-width: 1.4; }
 .su-svgplot .mn { fill: var(--fg); }
@@ -358,7 +363,7 @@ table.su-ftable { border-collapse: collapse; width: 100%; font-size: 13px; }
 
 /* diagram */
 .su-diagram { overflow-x: auto; text-align: center; }
-.su-diagram svg { max-width: 100%; height: auto; }
+.su-diagram svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }   /* auto margins: a wide diagram starts at the left edge, so all of it scrolls into view */
 .su-diagram.su-pending { min-height: 60px; color: var(--faint); font-size: 12px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -397,7 +402,7 @@ table.su-ftable { border-collapse: collapse; width: 100%; font-size: 13px; }
   .su-stmt tr.su-stmt-tot td, .su-stmt tr.su-stmt-sub td { border-top: 0; }
   .su-ftable th:nth-child(2), .su-ftable td:nth-child(2) { display: none; }
   .su-ftable th:last-child, .su-ftable td:last-child { display: none; }
-  .su-ftable td { white-space: normal; padding: 0 4px; font-size: 12px; }
+  .su-ftable td { white-space: normal; padding: 0 4px; font-size: 12px; } .su-ftable td.su-num { white-space: nowrap; }
   .su-dec th, .su-dec td, .su-truth th, .su-truth td { padding: 5px 6px; font-size: 12px; }
 }
 /* Kanban lanes stack in a narrow box. */

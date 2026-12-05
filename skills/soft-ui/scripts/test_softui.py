@@ -359,5 +359,86 @@ class Cli(unittest.TestCase):
         self.assertIn("line 3", out)
 
 
+
+class Robustness(unittest.TestCase):
+    """Odd specs that a fuzz of each component found. Each one is an error line, not a crash."""
+
+    def compiles(self, text):
+        ctx, plan = compile_yaml(text)
+        return ctx
+
+    def test_a_non_finite_number_prop_is_an_error_line(self):
+        for v in (".nan", ".inf", "-.inf"):
+            ctx = self.compiles(f"title: T\ndata: {{d: [{{a: 1}}]}}\nlayout: [{{table: d, h: {v}}}]")
+            self.assertTrue(any("h must be" in e for e in ctx.errors), ctx.errors)
+
+    def test_an_empty_sort_is_an_error_line(self):
+        for v in ("[]", '""'):
+            ctx = self.compiles(f"title: T\ndata: {{d: [{{a: 1}}]}}\nlayout: [{{table: {{data: d, sort: {v}}}}}]")
+            self.assertTrue(any("sort" in e for e in ctx.errors), ctx.errors)
+
+    def test_a_list_cell_in_a_graph_or_er_diagram_is_drawn_as_text(self):
+        ctx = self.compiles("title: T\ndata: {d: [{a: [1, 2], b: x}]}\nlayout: [{graph: {data: d, from: a, to: b}}]")
+        self.assertEqual(ctx.errors, [])
+        ctx = self.compiles("title: T\ndata: {d: [{t: [1, 2], c: x}]}\nlayout: [{er: {data: d, table: t, column: c}}]")
+        self.assertEqual(ctx.errors, [])
+
+    def test_graph_nodes_with_no_columns_are_ignored(self):
+        ctx = self.compiles("title: T\ndata: {d: [{a: x, b: y}]}\nlayout: [{graph: {data: d, from: a, to: b, nodes: [{}]}}]")
+        self.assertFalse(any("Traceback" in e for e in ctx.errors), ctx.errors)
+    def test_odd_data_steps_are_error_lines(self):
+        base = "title: T\ndata:\n  b: [{a: 1, c: x}, {a: .nan, c: y}, {a: 3, c: x}]\n"
+        ctx = self.compiles(base + "  d: {from: b, union: {}}\nlayout: [{table: d}]")
+        self.assertTrue(any("union" in e for e in ctx.errors), ctx.errors)
+        ctx = self.compiles(base + "  d: {from: b, describe: a}\nlayout: [{table: d}]")
+        self.assertEqual(ctx.errors, [])
+        for v in ("1", "[1, 2]", "{x: 1}"):
+            ctx = self.compiles(base + f"  d: {{from: b, rename: {{a: {v}}}}}\nlayout: [{{table: d, sort: c}}]")
+            self.assertFalse(any("Traceback" in e for e in ctx.errors), ctx.errors)
+
+    def test_a_number_as_a_column_name_is_read_as_text(self):
+        ctx = self.compiles("title: T\ndata: {d: [{1: x, b: 2}]}\nlayout: [{table: {data: d, sort: B}}]")
+        self.assertFalse(any("Traceback" in e for e in ctx.errors), ctx.errors)
+
+    def test_a_truth_table_reads_list_keys_as_text(self):
+        ctx = self.compiles("title: T\ndata: {d: [{key: [1], value: 2}, {key: {a: 1}, value: 3}]}\nlayout: [{truth: {data: d}}]")
+        self.assertFalse(any("Traceback" in e for e in ctx.errors), ctx.errors)
+
+    def test_the_cycle_check_takes_list_cells_and_long_chains(self):
+        self.assertIsNone(softui.find_cycle([([1], "b"), ("b", {"a": 1})]))
+        chain = [(i, i + 1) for i in range(5000)]
+        self.assertIsNone(softui.find_cycle(chain))
+        self.assertEqual(softui.find_cycle(chain + [(5000, 4998)]), [4998, 4999, 5000, 4998])
+
+    def test_no_component_crashes_on_odd_props_or_odd_cells(self):
+        import yaml
+        import registry
+        odd_props = [None, float("nan"), [], {"a": [1]}, ""]
+        odd_cells = [None, [1, 2], {"a": 1}, float("inf"), "é<b>"]
+        crashes = []
+        for name, c in registry.C.items():
+            try:
+                item = (yaml.safe_load(c["example"]) or [None])[0]
+            except yaml.YAMLError:
+                continue
+            if not isinstance(item, dict) or not isinstance(item.get(name), dict):
+                continue
+            props = dict(item[name])
+            cols = [v for v in props.values() if isinstance(v, str) and v.isidentifier()] or ["a"]
+            if c["props"].get("data"):
+                props["data"] = "d"
+            cases = [(k, v, [{x: i for x in cols} for i in range(3)]) for k in c["props"] for v in odd_props]
+            cases += [("cells", v, [{x: v for x in cols}] * 3) for v in odd_cells]
+            for key, v, rows in cases:
+                p = dict(props, **({key: v} if key != "cells" else {}))
+                try:
+                    softui.compile_spec({"title": "t", "data": {"d": rows}, "layout": [{name: p}]}, HERE)
+                except softui.SpecError:
+                    pass
+                except Exception as e:  # noqa: BLE001 - any other exception is the fault this test looks for
+                    crashes.append(f"{name}.{key}={v!r}: {type(e).__name__}: {e}")
+        self.assertEqual(crashes, [])
+
+
 if __name__ == "__main__":
     unittest.main()
