@@ -42,7 +42,10 @@ trailer `Slice: Sn`. It refuses when the slice has no tests, a test fails, a reg
 an open major line is in review/Sn.md or review/Sn.tests.md, or the security scan fails. The config
 line `source files:` lists single paths and globs (`package.json, migrations/**`) that lie
 outside the source folders.
-Exit 0: ok. Exit 1: a refusal or a failing check. Exit 2: usage or record error.
+workflow.json at the plugin root holds the order of "next", the gates of "commit", and the round
+limits (policy test_rounds and review_rounds); WORKFLOW.md shows it. This script collects the facts
+and runs the code of each gate kind.
+Exit 0: ok. Exit 1: a refusal or a failing check. Exit 2: usage, record, or workflow error.
 """
 import glob
 import os
@@ -51,9 +54,16 @@ import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
+sys.dont_write_bytecode = True  # leave no __pycache__ in the bin folder of the plugin
+PLUGIN_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PLUGIN_ROOT / "bin"))
+
+import workflow  # noqa: E402  (the shared engine; a synced copy of shared/workflow/workflow.py)
+
+WORKFLOW = PLUGIN_ROOT / "workflow.json"
 STATUSES = ["planned", "building", "review", "done", "stopped"]
-LIMITS = {"test": 5, "review": 3}
 FIELDS = {"test": "Test rounds", "review": "Review rounds"}
 USAGE = __doc__.split("\n\n")[0]
 TIMEOUT = 600
@@ -64,6 +74,29 @@ class Fail(Exception):
     def __init__(self, text, code=1):
         super().__init__(text)
         self.code = code
+
+
+def flow():
+    """The effective workflow: workflow.json at the plugin root. It holds the stage order, the gates,
+    and the policy (the round limits)."""
+    try:
+        return workflow.load(WORKFLOW)
+    except (OSError, workflow.WorkflowError) as e:
+        raise Fail("the workflow cannot load: %s" % e, 2)
+
+
+def limit(data, kind):
+    """The most rounds of this kind (test or review) for one slice: the policy test_rounds or review_rounds."""
+    value = data.get("policy", {}).get("%s_rounds" % kind)
+    if not isinstance(value, int):
+        raise Fail("the workflow has no policy %s_rounds" % kind, 2)
+    return value
+
+
+def gates_at(data, at):
+    """The gates of the workflow that run at `at` (commit), in their order."""
+    on = set(workflow.effective(data, stage="build")["gates"])
+    return [g for g in data.get("gates", []) if g["id"] in on and g.get("at") == at]
 
 
 # Records
@@ -332,31 +365,55 @@ def domain_problems(root):
     return machine_problems(text) if text is not None else []
 
 
-def next_step(root):
-    """The next stage, "build Sn", "stop Sn: reason", or "done". The one place that picks the order."""
+def spec_facts(root, rows):
+    """The facts of the current spec for the route of workflow.json."""
     if root is None or spec_name(root) is None:
-        return "spec"
+        return {"status": "missing"}
     text = read(root, "slices.md")
     slices = sections(text) if text else []
     reqs = requirement_ids(read(root, "spec.md"))
     covered = set(re.findall(r"R\d+", " ".join(get_field(text[s[2]:s[3]], "Requirements") for s in slices)))
-    uncovered = [r for r in reqs if r not in covered]
     gaps = domain_gaps(root, reqs)
-    rows = []
     for sid, _, start, end in slices:
         status, reason = status_of(text[start:end])
         rows.append((sid, status, reason))
-    if spec_status(root) != "ratified":
-        return "spec"
-    if not slices or uncovered:
-        return "plan"
-    if gaps is None or gaps or domain_problems(root):
-        return "domain"
-    stopped = [r for r in rows if r[1] == "stopped"]
-    if stopped:
-        return "stop %s: %s" % (stopped[0][0], stopped[0][2] or "no reason recorded")
-    open_ = [r for r in rows if r[1] != "done"]
-    return "build %s" % open_[0][0] if open_ else "done"
+    return {"status": spec_status(root), "has_slices": bool(slices),
+            "requirements_uncovered": any(r not in covered for r in reqs),
+            "domain_exists": gaps is not None, "domain_gaps": bool(gaps),
+            "domain_problems": bool(domain_problems(root))}
+
+
+def next_step(root):
+    """The next step: a stage of the spec, "<stage> Sn", "stop Sn: reason", or "done".
+
+    This function collects the facts. The routes of workflow.json pick the order. With the default
+    workflow, the routes give the same result as this code:
+        if the spec folder is missing or the spec is not ratified: return "spec"
+        if slices.md has no slice, or a requirement has no slice: return "plan"
+        if domain.md is missing, or has a gap or a state machine problem: return "domain"
+        if a slice is stopped: return "stop %s: %s" % (the first stopped slice, its reason)
+        return "build %s" % (the first slice that is not done), or "done"
+    """
+    data = flow()
+    rows = []
+    facts = spec_facts(root, rows)
+    any_stopped = any(r[1] == "stopped" for r in rows)
+
+    def each(entity):
+        for sid, status, reason in rows:
+            found = workflow.route(data, entity, {"status": status, "any_stopped": any_stopped})
+            if found:
+                return found[0], found[1], (sid, reason)
+        return None
+
+    found = workflow.route(data, "spec", facts, each)
+    if found is None:
+        return "done"
+    kind, stage, target = found
+    if kind == "stop":
+        return "stop %s: %s" % (target[0], target[1] or "no reason recorded")
+    return "%s %s" % (stage, target[0]) if target else stage
+
 
 def cmd_next(root):
     print(next_step(root))
@@ -366,7 +423,7 @@ def cmd_next(root):
 def cmd_status(root):
     if root is None or spec_name(root) is None:
         print("no spec folder in slice/" if root else "no slice/ folder")
-        print("next: spec")
+        print("next: %s" % next_step(root))
         return 0
     spec = spec_status(root)
     text = read(root, "slices.md")
@@ -375,6 +432,7 @@ def cmd_status(root):
     covered = set(re.findall(r"R\d+", " ".join(get_field(text[s[2]:s[3]], "Requirements") for s in slices)))
     uncovered = [r for r in reqs if r not in covered]
     gaps = domain_gaps(root, reqs)
+    data = flow()
     print("spec folder: %s" % spec_name(root))
     print("spec: %s" % spec)
     if reqs:
@@ -391,8 +449,8 @@ def cmd_status(root):
         rows.append((sid, status, reason))
         extra = " (%s)" % reason if reason else ""
         print("%s %s%s  %s  [test rounds %s/%d, review rounds %s/%d]" % (
-            sid, status, extra, title, get_field(block, "Test rounds") or 0, LIMITS["test"],
-            get_field(block, "Review rounds") or 0, LIMITS["review"]))
+            sid, status, extra, title, get_field(block, "Test rounds") or 0, limit(data, "test"),
+            get_field(block, "Review rounds") or 0, limit(data, "review")))
     print("next: %s" % next_step(root))
     return 0
 
@@ -408,17 +466,19 @@ def cmd_set(root, sid, status, reason):
 
 
 def cmd_round(root, sid, kind):
-    if kind not in LIMITS:
+    if kind not in FIELDS:
         raise Fail("round kind must be test or review", 2)
+    data = flow()
     text, _ = load_slices(root)
     sec = find(text, sid)
     used = int(get_field(text[sec[2]:sec[3]], FIELDS[kind]) or 0)
-    if used >= LIMITS[kind]:
+    limited = any(g["kind"] == "round-limit" for g in gates_at(data, "commit"))
+    if limited and used >= limit(data, kind):
         reason = "no %s rounds left: %d used" % (kind, used)
         write_status(root, sid, "stopped", reason)
         raise Fail("%s: %s. The slice is stopped. Ask the user." % (sid, reason))
     write(root, "slices.md", set_field(text, sid, FIELDS[kind], used + 1))
-    print("%s %s round %d of %d" % (sid, kind, used + 1, LIMITS[kind]))
+    print("%s %s round %d of %d" % (sid, kind, used + 1, limit(data, kind)))
     return 0
 
 
@@ -765,22 +825,15 @@ def cmd_commit(root, sid, summary=""):
     status, _ = status_of(block)
     if status in ("done", "stopped"):
         raise Fail("%s is %s: it cannot be committed" % (sid, status))
-    results, _, _ = run_tests(root)
-    mine = mine_of(root, results, sid)
-    if not mine or any(r["status"] != "pass" for r in mine):
-        raise Fail("%s: the tests fail or are missing. Run: slice.py test %s" % (sid, sid))
-    broken = regressions(root, results)
-    if broken:
-        raise Fail("%s: %d tests outside the slice fail (tests of a done slice, or of no slice): %s" % (
-            sid, len(broken), ", ".join(r["name"] for r in broken)))
-    for name in ("review/%s.md" % sid, "review/%s.tests.md" % sid):
-        major = open_findings(read(root, name), "major")
-        if major:
-            raise Fail("%s: %d open major finding(s) in %s" % (sid, len(major), shown(root, name)))
-    ok, code, scan_text = run_scan(root)
-    if not ok:
-        raise Fail("%s: the security scan fails%s: %s. Run: slice.py scan" % (
-            sid, " (exit %s)" % code if code is not None else "", scan_text.replace("\n", " | ")))
+    data = flow()
+    if data["policy"].get("delivery") != "commit-on-branch":
+        raise Fail("%s: slice delivers only with commit-on-branch, not %s" % (sid, data["policy"].get("delivery")))
+    results = []
+    for gate in gates_at(data, "commit"):
+        check = GATES.get(gate["kind"])
+        if check is None:
+            raise Fail("%s: the gate %s has the kind %s, which slice does not run" % (sid, gate["id"], gate["kind"]))
+        check(root, sid, results)
     cfg = config(root)
     body = summary.strip() or slice_summary(block)
     old = text
@@ -798,6 +851,53 @@ def cmd_commit(root, sid, summary=""):
         raise
     print("%s committed: Slice %s: %s" % (sid, sid, title))
     return 0
+
+
+# The gates of commit. Each function is the code of one gate kind of workflow.json.
+
+def tests_of(root, results):
+    """The test results, run once for all gates of one commit."""
+    if not results:
+        results.append(run_tests(root)[0])
+    return results[0]
+
+
+def gate_tests_pass(root, sid, results):
+    mine = mine_of(root, tests_of(root, results), sid)
+    if not mine or any(r["status"] != "pass" for r in mine):
+        raise Fail("%s: the tests fail or are missing. Run: slice.py test %s" % (sid, sid))
+
+
+def gate_no_regression(root, sid, results):
+    broken = regressions(root, tests_of(root, results))
+    if broken:
+        raise Fail("%s: %d tests outside the slice fail (tests of a done slice, or of no slice): %s" % (
+            sid, len(broken), ", ".join(r["name"] for r in broken)))
+
+
+def gate_no_open_major(root, sid, results):
+    for name in ("review/%s.md" % sid, "review/%s.tests.md" % sid):
+        major = open_findings(read(root, name), "major")
+        if major:
+            raise Fail("%s: %d open major finding(s) in %s" % (sid, len(major), shown(root, name)))
+
+
+def gate_security_scan(root, sid, results):
+    ok, code, scan_text = run_scan(root)
+    if not ok:
+        raise Fail("%s: the security scan fails%s: %s. Run: slice.py scan" % (
+            sid, " (exit %s)" % code if code is not None else "", scan_text.replace("\n", " | ")))
+
+
+def gate_round_limit(root, sid, results):
+    """slice.py round checks the round limit before each round, so the commit has nothing to check."""
+
+
+# The code of each gate kind that slice runs. A gate of another kind refuses the commit.
+GATES = {"tests-pass": gate_tests_pass, "no-regression": gate_no_regression,
+         "no-open-major": gate_no_open_major, "security-scan": gate_security_scan,
+         "round-limit": gate_round_limit}
+
 
 def git(root, *args):
     p = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)

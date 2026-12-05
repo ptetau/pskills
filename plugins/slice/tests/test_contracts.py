@@ -65,6 +65,16 @@ class Table(unittest.TestCase):
         for stage in TABLE["stages"]:
             self.assertIn(stage, SKILLS)
 
+    def test_the_table_and_the_workflow_name_the_same_stages_and_statuses(self):
+        flow = json.loads((PLUGIN / "workflow.json").read_text())
+        self.assertEqual([s["id"] for s in flow["stages"]], TABLE["stages"])
+        self.assertEqual(flow["entities"]["slice"]["statuses"], TABLE["statuses"])
+        routed = {r["when"]["status"] for r in flow["routes"]["slice"] if isinstance(r.get("when", {}).get("status"), str)}
+        self.assertLessEqual(routed, set(TABLE["statuses"]))
+        for path_set in flow["paths"].values():
+            if "config" in path_set:
+                self.assertIn(path_set["config"], TABLE["files"]["slice/config.md"]["fields"])
+
     def test_the_fields_are_in_the_templates(self):
         for path, e in TABLE["files"].items():
             template = e.get("template")

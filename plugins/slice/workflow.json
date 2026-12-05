@@ -1,0 +1,100 @@
+{
+  "schema": "pskills-workflow/1",
+  "harness": "slice",
+  "note": "The default workflow of slice. bin/slice.py collects the facts. The engine gives the next step, the commit gates, and the round limits. hooks/guard.py takes the roles and barriers from this file.",
+  "entities": {
+    "spec": {"statuses": ["missing", "draft", "ratified"],
+             "note": "The current spec folder, slice/NNN-<name>/. Its status is the Status line of spec.md, or missing."},
+    "slice": {"statuses": ["planned", "building", "review", "done", "stopped"],
+              "note": "One section `## Sn: title` of slices.md. Its status is the Status line of the section."}
+  },
+  "stages": [
+    {"id": "spec", "entity": "spec", "skill": "slice:spec", "note": "Write spec.md and config.md with the user, until the user ratifies the spec."},
+    {"id": "plan", "entity": "spec", "skill": "slice:plan", "note": "Divide the spec into vertical slices in slices.md, so that each requirement has a slice."},
+    {"id": "domain", "entity": "spec", "skill": "slice:domain", "note": "Map each requirement in domain.md, with its state machines and boundaries."},
+    {"id": "build", "entity": "slice", "skill": "slice:build",
+     "note": "Build one slice: the implementer writes the code, the test writer writes the acceptance tests after it, and the reviewer judges both."}
+  ],
+  "routes": {
+    "spec": [
+      {"id": "not-ratified", "when": {"status": {"not": "ratified"}}, "then": "spec",
+       "note": "No spec folder, no spec.md, or a spec that the user did not ratify."},
+      {"id": "no-slices", "when": {"has_slices": false}, "then": "plan", "note": "slices.md is missing or has no slice."},
+      {"id": "uncovered", "when": {"requirements_uncovered": true}, "then": "plan",
+       "note": "A requirement of spec.md is on the Requirements line of no slice."},
+      {"id": "no-domain", "when": {"domain_exists": false}, "then": "domain", "note": "domain.md is missing."},
+      {"id": "domain-gaps", "when": {"domain_gaps": true}, "then": "domain", "note": "domain.md does not map a requirement."},
+      {"id": "domain-problems", "when": {"domain_problems": true}, "then": "domain",
+       "note": "A state machine of domain.md has a problem."},
+      {"id": "slices", "then": {"each": "slice"},
+       "note": "The slices in the order of slices.md. When no slice has a step, slice.py next prints done."}
+    ],
+    "slice": [
+      {"id": "done", "when": {"status": "done"}, "then": "skip"},
+      {"id": "stopped", "when": {"status": "stopped"}, "then": "stop",
+       "note": "slice.py next prints `stop Sn: <reason>`. The user answers, then slice.py resume Sn."},
+      {"id": "wait-for-stop", "when": {"any_stopped": true}, "then": "skip",
+       "note": "A stopped slice comes before the next build."},
+      {"id": "open", "then": "build", "note": "The first slice that is not done."}
+    ]
+  },
+  "paths": {
+    "tests": {"config": "tests folder", "note": "The acceptance tests. Default: test, tests, spec, __tests__."},
+    "source": {"config": "source folders", "note": "The app code. Default: src, lib, app."},
+    "unit_tests": {"config": "unit tests folder", "note": "Optional. The unit tests of the implementer, outside the tests folder."},
+    "source_files": {"config": "source files", "note": "Optional. Single paths and globs outside the source folders, for example package.json."},
+    "boundary": {"config": "boundary files", "note": "Optional. The public interface files that the test writer reads to call the code."},
+    "records": {"globs": ["slice/config.md", "slice/*/spec.md", "slice/*/domain.md", "slice/*/slices.md"],
+                "note": "The records of slice. slice.py writes the status and round lines."},
+    "code_findings": {"globs": ["slice/*/review/*.md"], "note": "The code findings of the reviewer, review/Sn.md. The longest glob owns a file, so a test findings file is not one of them."},
+    "test_findings": {"globs": ["slice/*/review/*.tests.md"], "note": "The test findings of the reviewer, review/Sn.tests.md."}
+  },
+  "roles": {
+    "implementer": {"agent": "slice:implementer", "read": ["source", "unit_tests", "source_files", "records", "code_findings"],
+                    "write": ["source", "unit_tests", "source_files"],
+                    "note": "Writes the app code. Gets the test results from slice.py test only."},
+    "test-writer": {"agent": "slice:test-writer", "read": ["tests", "boundary", "records", "test_findings"], "write": ["tests"],
+                    "note": "Writes the acceptance tests after the code, from spec.md, domain.md, and the boundary files."},
+    "reviewer": {"agent": "slice:reviewer",
+                 "read": ["tests", "source", "unit_tests", "source_files", "boundary", "records", "code_findings", "test_findings"],
+                 "write": ["code_findings", "test_findings"],
+                 "note": "Judges the code and the tests. The guard leaves it alone."}
+  },
+  "barriers": [
+    {"id": "implementer-no-tests", "role": "implementer", "deny": "read", "paths": "tests",
+     "note": "The implementer never sees the acceptance tests, and does not run them directly."},
+    {"id": "implementer-no-test-findings", "role": "implementer", "deny": "read", "paths": "test_findings",
+     "note": "The test findings could show the tests."},
+    {"id": "test-writer-no-source", "role": "test-writer", "deny": "read", "paths": "source",
+     "note": "The test writer is blind to the code, except that it reads the boundary files."},
+    {"id": "test-writer-no-source-files", "role": "test-writer", "deny": "read", "paths": "source_files"},
+    {"id": "test-writer-no-unit-tests", "role": "test-writer", "deny": "read", "paths": "unit_tests"},
+    {"id": "test-writer-no-code-findings", "role": "test-writer", "deny": "read", "paths": "code_findings"},
+    {"id": "test-writer-reads-boundary-only", "role": "test-writer", "deny": "write", "paths": "boundary",
+     "note": "The test writer reads the boundary files and never writes them."}
+  ],
+  "gates": [
+    {"id": "slice-tests-pass", "kind": "tests-pass", "at": "commit", "note": "slice.py commit refuses when the slice has no test or a test of the slice fails."},
+    {"id": "no-regression", "kind": "no-regression", "at": "commit", "note": "slice.py commit refuses when a test of a done slice, or of no slice, fails."},
+    {"id": "no-open-major", "kind": "no-open-major", "at": "commit", "note": "slice.py commit refuses on an open major line in review/Sn.md or review/Sn.tests.md."},
+    {"id": "security-scan", "kind": "security-scan", "at": "commit", "note": "slice.py commit refuses when the `security scan` command of config.md fails."},
+    {"id": "round-limit", "kind": "round-limit", "at": "commit",
+     "note": "slice.py round checks it before each round: a round past test_rounds or review_rounds stops the slice."}
+  ],
+  "checkpoints": [
+    {"id": "ratify", "kind": "ratify", "stage": "spec", "note": "The user ratifies spec.md (Status: ratified) before the plan starts."}
+  ],
+  "policy_types": {
+    "test_rounds": {"type": "int", "note": "The most test rounds of one slice."},
+    "review_rounds": {"type": "int", "note": "The most review rounds of one slice."},
+    "delivery": {"type": "delivery", "note": "How slice.py commit delivers a slice."},
+    "test_order": {"type": "enum", "values": ["blind-after"],
+                   "note": "blind-after: the code comes first, then a test writer that cannot see the code writes the tests."}
+  },
+  "policy": {
+    "test_rounds": 5,
+    "review_rounds": 3,
+    "delivery": "commit-on-branch",
+    "test_order": "blind-after"
+  }
+}
