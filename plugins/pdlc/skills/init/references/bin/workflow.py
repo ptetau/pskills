@@ -66,6 +66,7 @@ DELIVERY_MODES = {
 }
 RISK_MATCHES = {
     "paths": "A changed file matches one of these globs.",
+    "only_paths": "Each changed file matches one of these globs, and the change has a file.",
     "dependency_files": "true: a changed file declares dependencies.",
     "diff_lines_over": "The diff changes more lines than this number.",
     "tags": "A requirement of the change has one of these tags.",
@@ -486,6 +487,9 @@ def risk_match(match, facts):
     files = facts.get("changed_files") or []
     for key, want in match.items():
         if key == "paths" and not any(fnmatch.fnmatch(f, glob) for f in files for glob in want):
+            return False
+        if key == "only_paths" and not (files and all(any(fnmatch.fnmatch(f, glob) for glob in want)
+                                                      for f in files)):
             return False
         if key == "dependency_files" and bool(facts.get("dependency_files")) != bool(want):
             return False

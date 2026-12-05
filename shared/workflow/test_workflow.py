@@ -274,6 +274,21 @@ class Mutation(unittest.TestCase):
             workflow.mutation_result("nothing here\n", "mutmut")
 
 
+class Risk(unittest.TestCase):
+    def tier(self, match, files):
+        data = copy.deepcopy(BASE)
+        data["risk"]["rules"] = [{"id": "r", "tier": "low", "match": match}]
+        return workflow.risk_tier(data, {"changed_files": files})
+
+    def test_only_paths_needs_each_changed_file_to_match(self):
+        self.assertEqual(self.tier({"only_paths": ["docs/*"]}, ["docs/a.md"]), ("low", "r"))
+        self.assertEqual(self.tier({"only_paths": ["docs/*"]}, ["docs/a.md", "src/b.py"]), ("standard", "default"))
+        self.assertEqual(self.tier({"only_paths": ["docs/*"]}, []), ("standard", "default"))
+
+    def test_paths_needs_one_changed_file_to_match(self):
+        self.assertEqual(self.tier({"paths": ["auth/*"]}, ["docs/a.md", "auth/b.py"]), ("low", "r"))
+
+
 class Primitives(unittest.TestCase):
     def test_the_registry_holds_the_gates_that_the_harnesses_need(self):
         needed = {"checks-pass", "lock-unchanged", "review-passed", "interface-in-specs", "acceptance-passed",

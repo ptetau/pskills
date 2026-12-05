@@ -63,7 +63,7 @@ generated `WORKFLOW.md` shows each note.
 | `stages` | Each stage: `id`, `entity`, `skill`, `role`, `next` (a stage or `user`), and `sends_back` (the stages that it can send work back to) |
 | `routes` | For each entity, an ordered list of rules. The first rule that matches gives the next step |
 | `gates` | Each gate: `id`, `kind`, `at` (`commit` or `merge`), optional `when` and `args` |
-| `reviews` | Each review remit: `id`, optional `when`, and optional `raises_risk` |
+| `reviews` | Each review remit: `id`, optional `when`, and optional `raises_risk` (its "Risk:" line can raise the tier) |
 | `checkpoints` | Each human stop: `id`, `kind`, optional `stage` and `when` |
 | `risk` | `tiers`, the `default` tier, `reviewer_can_raise`, and ordered `rules` with a `tier` and a `match` |
 | `policy_types` | The type of each policy key: `enum` (with `values`), `bool`, `int`, or `delivery`. An `enum` can have `layers` |
@@ -130,7 +130,7 @@ for each kind.
 | Checkpoints | `ratify`, `answer`, `approve-merge` |
 | Mutation formats | `mutmut`, `stryker-json` |
 | Delivery modes | `stacked-branches`, `commit-on-branch` |
-| Risk matches | `paths`, `dependency_files`, `diff_lines_over`, `tags` |
+| Risk matches | `paths`, `only_paths`, `dependency_files`, `diff_lines_over`, `tags` |
 
 A `mutation-score` gate has three more keys. `config` names the config field that holds the
 mutation command. `format` is a mutation format. `min_score` is the lowest score that passes,

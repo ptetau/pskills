@@ -70,6 +70,32 @@
     {"id": "acceptance-passed", "kind": "acceptance-passed", "at": "merge",
      "note": "The acceptance checks of the intent are locked, reviewed at the lock, unchanged, and passed at the top of the stack."}
   ],
+  "checkpoints": [
+    {"id": "approve-merge", "kind": "approve-merge", "stage": "show",
+     "note": "A person approves the merge. /pdlc:show proposes it and stops. The preset risk-tiered asks only for a high-risk change."}
+  ],
+  "risk": {
+    "tiers": ["low", "standard", "high"], "default": "standard", "reviewer_can_raise": true,
+    "note": "The first rule that matches sets the tier. A review result with the line \"Risk: high\" raises it. Nothing lowers a tier.",
+    "rules": [
+      {"id": "sensitive-paths", "tier": "high",
+       "match": {"paths": ["auth/*", "*/auth/*", "*login*", "*password*", "*secret*", "*crypto*", "*payment*",
+                          "*billing*", "*permission*", "migrations/*", "*/migrations/*", ".github/*"]},
+       "note": "Access, money, secrets, data migrations, and the CI of the project."},
+      {"id": "dependencies", "tier": "high", "match": {"dependency_files": true},
+       "note": "The change adds or changes a dependency."},
+      {"id": "large", "tier": "high", "match": {"diff_lines_over": 400},
+       "note": "The change is too large to review with care."},
+      {"id": "docs-only", "tier": "low", "match": {"only_paths": ["*.md", "docs/*", "*.txt"]},
+       "note": "The change touches only documents."}
+    ]
+  },
+  "presets": {
+    "risk-tiered": {
+      "note": "A person approves only a high-risk merge. Any other change merges when each gate passes.",
+      "checkpoints": [{"id": "approve-merge", "when": {"risk": "high"}}]
+    }
+  },
   "policy_types": {
     "mutation": {
       "type": "enum", "values": ["off", "on"],
@@ -105,13 +131,13 @@
   },
   "policy": {"test_order": "red-first", "mutation": "off"},
   "reviews": [
-    {"id": "tests", "note": "Judges the checks against the spec, without the code, and names a wrong version that each check fails on."},
-    {"id": "specification", "note": "Judges if the code does what the spec says, and the writing of the change."},
-    {"id": "security", "note": "Judges if the change is safe."},
-    {"id": "quality", "note": "Judges if the code is easy to read and change."},
-    {"id": "compliance", "when": {"unless": {"rules_listed": false, "dependency_files": false}},
+    {"id": "tests", "raises_risk": true, "note": "Judges the checks against the spec, without the code, and names a wrong version that each check fails on."},
+    {"id": "specification", "raises_risk": true, "note": "Judges if the code does what the spec says, and the writing of the change."},
+    {"id": "security", "raises_risk": true, "note": "Judges if the change is safe."},
+    {"id": "quality", "raises_risk": true, "note": "Judges if the code is easy to read and change."},
+    {"id": "compliance", "raises_risk": true, "when": {"unless": {"rules_listed": false, "dependency_files": false}},
      "note": "Judges the change against the rules of the project. Skipped when the project lists no rules and the change touches no dependency file: make_packets.py then writes a pass result."},
-    {"id": "privacy", "note": "Judges how the change treats personal data."},
+    {"id": "privacy", "raises_risk": true, "note": "Judges how the change treats personal data."},
     {"id": "visual", "note": "Judges the frames of the recording, in /pdlc:show."}
   ]
 }

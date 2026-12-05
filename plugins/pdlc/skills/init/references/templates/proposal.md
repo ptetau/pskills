@@ -29,6 +29,12 @@ With `Tests-Locked: acceptance`, these checks are also the checks of the change.
 
 Link each remit's `result.md`.
 
+## Risk
+
+The approval line of `python3 pdlc/bin/check_merge.py CH-0000`: the risk tier, the rule that
+set it, and if a person approves the merge. A change that needs no approval can merge when
+each gate passes.
+
 ## Manual checks
 
 Each line from the change spec's "Manual checks", for the user to confirm before the merge.

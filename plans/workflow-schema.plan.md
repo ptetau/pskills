@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** ████████░░░░ 10/16 steps completed (63%)
+**Progress:** ████████░░░░ 11/16 steps completed (69%)
 
 ## How to use this document (read this first, every session)
 
@@ -401,7 +401,7 @@ parallel group.
   `plugins/slice/workflow.json`, `plugins/slice/templates/config.md`, tests of both plugins
 - **Depends on:** Step 9
 
-### Step 11: Risk tiers and the human approval checkpoint · `[ ]` AUTO · Parallel group: none
+### Step 11: Risk tiers and the human approval checkpoint · `[x]` AUTO · Parallel group: none
 
 - **Do:**
   1. Add the `risk` rules (paths, dependency files, diff size, requirement tags) and the
@@ -773,4 +773,25 @@ Decided: slice runs the command at commit. Each survivor becomes a "- major: [te
   review/Sn.tests.md, which the test writer reads and the implementer cannot.
 Decided: the slice gate functions take the gate as a fourth argument, so a gate can read its keys.
 Surprises: FORMAT.md lacked tests-blind from step 9. It now lists tests-blind and mutation-score.
+```
+
+```
+[2026-12-05] Step 11: done
+Changed: shared/workflow/workflow.py, test_workflow.py, FORMAT.md, the two engine copies,
+  bin/workflow.json, bin/check_merge.py, templates/proposal.md, agents/reviewer.md,
+  tests/test_risk.py (new), known.json, plugins/pdlc/WORKFLOW.md
+Decided: a new risk match, only_paths: each changed file matches. "paths" needs only one file,
+  so a "docs only" rule could not be written with it.
+Decided: the pdlc default has four risk rules in order: sensitive-paths (high), dependencies
+  (high), large (high, over 400 changed lines), and docs-only (low). The first match wins, so a
+  change to docs and auth is high.
+Decided: the approve-merge checkpoint is at the show stage with no "when", so a person still
+  approves each merge. The preset risk-tiered adds "when": {"risk": "high"}.
+Decided: the "Risk:" line of a review result raises the tier only for a review with
+  "raises_risk": true. The six code and checks reviews have it. The visual review does not.
+Decided: check_merge.py prints an approval line after "ok": if a person approves, the tier, and
+  the rule. The proposal gets a "Risk" section with that line. Nothing merges on its own: the
+  delivery adapter only proposes, as the plan says.
+Surprises: the explain command reads facts from a file, {"facts": {...}}, not from stdin.
+Surprises: the slice workflow needed no change. slice has no merge, so it has no approval to tier.
 ```

@@ -853,6 +853,40 @@ def merge_gates(data):
     return [g for g in data.get("gates", []) if g["id"] in on and g.get("at") == "merge"]
 
 
+RISK_LINE = re.compile(r"^Risk:\s*(\w+)\s*$", re.M)
+
+
+def risk_facts(root, folder, data):
+    """The facts that set the risk tier of a change: its changed app files, their changed lines,
+    if a dependency file changed, and the highest "Risk:" line of a review that can raise it."""
+    from make_packets import DEPENDENCY_FILES  # one list of dependency files for both scripts
+    base = field((folder / "change.md").read_text(), "Base") or "main"
+    listed = git(root, "diff", "--numstat", base + "...HEAD").stdout.splitlines()
+    rows = [row.split("\t") for row in listed if row.count("\t") >= 2]
+    files = [path for _, _, path in rows if not path.startswith("pdlc/")]
+    lines = sum(int(a) + int(d) for a, d, path in rows if a.isdigit() and d.isdigit() and not path.startswith("pdlc/"))
+    tiers = (data.get("risk") or {}).get("tiers", [])
+    raised = None
+    for review in data.get("reviews", []):
+        result = folder / "review" / review["id"] / "result.md"
+        if review.get("raises_risk") and result.exists():
+            for tier in RISK_LINE.findall(result.read_text()):
+                if tier in tiers and (raised is None or tiers.index(tier) > tiers.index(raised)):
+                    raised = tier
+    return {"changed_files": files, "diff_lines": lines,
+            "dependency_files": any(DEPENDENCY_FILES.search(f) for f in files), "reviewer_risk": raised}
+
+
+def approval(root, folder, data):
+    """The approval line of a change: if a person approves the merge, with the tier and its rule."""
+    found = engine().effective(data, facts=risk_facts(root, folder, data), stage="show")
+    risk = found["risk"] or {"tier": "none", "rule": "none"}
+    needed = any(c.get("kind") == "approve-merge" and c["id"] in found["checkpoints"]
+                 for c in data.get("checkpoints", []))
+    return "approval: %s (risk %s, rule %s)" % ("a person approves the merge" if needed else "not needed",
+                                                 risk["tier"], risk["rule"])
+
+
 def check_change(root, folder):
     """A list of problems with one change. Empty means it may merge."""
     data = load_workflow(root)
@@ -912,6 +946,7 @@ def main(argv, root=Path("."), branch=None):
                 print("  - %s" % problem)
         else:
             print("ok   %s" % name)
+            print("  %s" % approval(root, folder, load_workflow(root)))
     return 1 if failed else 0
 
 

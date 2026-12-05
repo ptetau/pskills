@@ -30,6 +30,8 @@ flowchart LR
   n_verify -. send back .-> n_build
   n_verify -. send back .-> n_acceptance
   n_show -. send back .-> n_build
+  n_cp_approve_merge{{"person: approve-merge"}}
+  n_show -.-> n_cp_approve_merge
   n__merge(("merge: 6 gates"))
   n_show --> n__merge
 ```
@@ -127,21 +129,30 @@ The first rule whose facts match gives the next step.
 
 | Remit | When | Raises risk | Note |
 |---|---|---|---|
-| tests | always | False | Judges the checks against the spec, without the code, and names a wrong version that each check fails on. |
-| specification | always | False | Judges if the code does what the spec says, and the writing of the change. |
-| security | always | False | Judges if the change is safe. |
-| quality | always | False | Judges if the code is easy to read and change. |
-| compliance | {"unless": {"dependency_files": false, "rules_listed": false}} | False | Judges the change against the rules of the project. Skipped when the project lists no rules and the change touches no dependency file: make_packets.py then writes a pass result. |
-| privacy | always | False | Judges how the change treats personal data. |
+| tests | always | True | Judges the checks against the spec, without the code, and names a wrong version that each check fails on. |
+| specification | always | True | Judges if the code does what the spec says, and the writing of the change. |
+| security | always | True | Judges if the change is safe. |
+| quality | always | True | Judges if the code is easy to read and change. |
+| compliance | {"unless": {"dependency_files": false, "rules_listed": false}} | True | Judges the change against the rules of the project. Skipped when the project lists no rules and the change touches no dependency file: make_packets.py then writes a pass result. |
+| privacy | always | True | Judges how the change treats personal data. |
 | visual | always | False | Judges the frames of the recording, in /pdlc:show. |
 
 ## Checkpoints
 
-None.
+| Checkpoint | Kind | Stage | When | Note |
+|---|---|---|---|---|
+| approve-merge | approve-merge | show | always | A person approves the merge. /pdlc:show proposes it and stops. The preset risk-tiered asks only for a high-risk change. |
 
 ## Risk
 
-None.
+Tiers: low, standard, high. Default: standard. A reviewer can raise the tier: yes.
+
+| Rule | Tier | Match | Note |
+|---|---|---|---|
+| sensitive-paths | high | {"paths": ["auth/*", "*/auth/*", "*login*", "*password*", "*secret*", "*crypto*", "*payment*", "*billing*", "*permission*", "migrations/*", "*/migrations/*", ".github/*"]} | Access, money, secrets, data migrations, and the CI of the project. |
+| dependencies | high | {"dependency_files": true} | The change adds or changes a dependency. |
+| large | high | {"diff_lines_over": 400} | The change is too large to review with care. |
+| docs-only | low | {"only_paths": ["*.md", "docs/*", "*.txt"]} | The change touches only documents. |
 
 ## Policy
 
@@ -163,4 +174,6 @@ A policy value with a layer changes the workflow when a project chooses that val
 
 A project applies a preset with `"presets": ["<name>"]` in its override file.
 
-None.
+| Preset | Note | Changes |
+|---|---|---|
+| risk-tiered | A person approves only a high-risk merge. Any other change merges when each gate passes. | {"checkpoints": [{"id": "approve-merge", "when": {"risk": "high"}}]} |
