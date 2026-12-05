@@ -129,7 +129,7 @@ for each kind.
 | Gates | `checks-pass`, `lock-unchanged`, `review-passed`, `interface-in-specs`, `acceptance-passed`, `requirements-verified`, `stack-ready`, `trailers-present`, `human-approval`, `tests-pass`, `no-regression`, `security-scan`, `no-open-major`, `round-limit`, `tests-blind`, `mutation-score` |
 | Checkpoints | `ratify`, `answer`, `approve-merge` |
 | Mutation formats | `mutmut`, `stryker-json` |
-| Delivery modes | `stacked-branches`, `commit-on-branch` |
+| Delivery modes | `stacked-branches`, `commit-on-branch`, `pr-per-slice` |
 | Risk matches | `paths`, `only_paths`, `dependency_files`, `diff_lines_over`, `tags` |
 
 A `mutation-score` gate has three more keys. `config` names the config field that holds the

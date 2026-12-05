@@ -84,6 +84,28 @@
   "checkpoints": [
     {"id": "ratify", "kind": "ratify", "stage": "spec", "note": "The user ratifies spec.md (Status: ratified) before the plan starts."}
   ],
+  "risk": {
+    "tiers": ["low", "standard", "high"], "default": "standard", "reviewer_can_raise": true,
+    "note": "The first rule that matches sets the tier. A \"Risk: high\" line in a review file raises it. Nothing lowers a tier. The tier matters only with an approve-merge checkpoint, as in the preset team.",
+    "rules": [
+      {"id": "sensitive-paths", "tier": "high",
+       "match": {"paths": ["auth/*", "*/auth/*", "*login*", "*password*", "*secret*", "*crypto*", "*payment*",
+                          "*billing*", "*permission*", "migrations/*", "*/migrations/*", ".github/*"]},
+       "note": "Access, money, secrets, data migrations, and the CI of the project."},
+      {"id": "dependencies", "tier": "high", "match": {"dependency_files": true},
+       "note": "The slice adds or changes a dependency."},
+      {"id": "docs-only", "tier": "low", "match": {"only_paths": ["*.md", "docs/*", "*.txt"]},
+       "note": "The slice touches only documents."}
+    ]
+  },
+  "presets": {
+    "team": {
+      "note": "For a team: a branch for each slice, for one pull request each. A person approves only the pull request of a high-risk slice. CI runs slice.py gate Sn.",
+      "policy": {"delivery": "pr-per-slice"},
+      "checkpoints": [{"id": "approve-merge", "kind": "approve-merge", "stage": "build", "when": {"risk": "high"},
+                       "note": "A person approves the pull request of a high-risk slice."}]
+    }
+  },
   "policy_types": {
     "test_rounds": {"type": "int", "note": "The most test rounds of one slice."},
     "review_rounds": {"type": "int", "note": "The most review rounds of one slice."},

@@ -7,16 +7,15 @@ export const meta = {
   ],
 }
 
-// args: { root, plugin, spec, slices: [{ id, tier: 'hard' | 'standard' }], writeTests: boolean }
+// args: { root, plugin, spec, slices: [{ id, tier: 'hard' | 'standard' }] }
+// The project paths and commands come from slice/config.md, through "slice.py config --json".
 const A = typeof args === 'string' ? JSON.parse(args) : args
 const ROOT = A.root
 const PLUGIN = A.plugin
 const SPEC = A.spec
 const S = `python3 ${PLUGIN}/bin/slice.py --root ${ROOT} --spec ${SPEC}`
 const DIR = `${ROOT}/slice/${SPEC}`
-// Spec 001 keeps its first file names. Each later spec puts its number in the name.
 const NUM = SPEC.slice(0, 3)
-const testFile = id => NUM === '001' ? `${id}Tests.cs` : `Spec${NUM}${id}Tests.cs`
 
 const SH_SCHEMA = {
   type: 'object',
@@ -42,12 +41,23 @@ async function sh(command, label, phaseName) {
   return { exit_code: found ? Number(found[1]) : r.exit_code, output: r.output }
 }
 
+// The config of the project: the fields of slice/config.md. A missing field or "none" is no value.
+phase('Build')
+const CONFIG = await sh(`${S} config --json`, 'read the config', 'Build')
+const CONFIG_TEXT = String(CONFIG.output)
+const CFG = CONFIG.exit_code === 0
+  ? JSON.parse(CONFIG_TEXT.slice(CONFIG_TEXT.indexOf('{'), CONFIG_TEXT.lastIndexOf('}') + 1)) : {}
+const field = name => (CFG[name] && CFG[name].toLowerCase() !== 'none' && !CFG[name].startsWith('<')) ? CFG[name] : null
+const TESTS = field('tests folder') || 'tests'
+const BUILD_APP = field('build command')
+const BUILD_TESTS = field('test build command')
+const REFERENCES = field('references')
+
 function role(name, id) {
   return `You are the slice ${name} agent of the slice plugin. Where your instructions say \${CLAUDE_PLUGIN_ROOT}, use ${PLUGIN}. ` +
     `Run slice.py as: ${S}\n` +
     `Project root: ${ROOT}. Spec folder: ${DIR}. Slice: ${id}.\n` +
-    `The language reference is ${ROOT}/docs/language.md, with docs/diagnostics.md, docs/format.md, docs/tools.md, docs/guide.md and docs/examples/. ` +
-    `The goal document is docs/rail-spec.md.\n`
+    (REFERENCES ? `Read these project documents first: ${REFERENCES}.\n` : '')
 }
 
 // The review rule that the user chose on 2026-11-21 ("Converge + scope").
@@ -59,19 +69,20 @@ const REVIEW_RULE =
 
 function testWriter(id, extra, label) {
   return agent(role('test-writer', id) +
-    `Write the acceptance tests of ${id} in ${ROOT}/tests/Rail.Tests/${testFile(id)} only against the public boundary from spec.md and domain.md. ` +
-    `Do not run a build or a test command. Use only the programs of the acceptance lines. Do not invent a Rail program: ` +
-    `you cannot compile one, and a program that does not compile makes a test that no code can pass.\n` + extra,
+    `Write the acceptance tests of ${id} in the tests folder ${ROOT}/${TESTS}, named test_${NUM}_${id}_Rn_<what>, ` +
+    `only against the public boundary from spec.md and domain.md. ` +
+    `Do not run a build or a test command. Use only the inputs of the acceptance lines. Do not invent an input: ` +
+    `you cannot run one, and an input that the app cannot take makes a test that no code can pass.\n` + extra,
     { label: label, phase: 'Build', model: 'sonnet', effort: 'medium', agentType: 'slice:test-writer' })
 }
 
 function implementer(slice, rounds, extra) {
   const model = slice.tier === 'hard' || rounds >= 3 ? 'opus' : 'sonnet'
   return agent(role('implementer', slice.id) +
-    `Never read or search ${ROOT}/tests. Never run dotnet test: run "${S} test ${slice.id}" for results, as often as you need. ` +
-    `You can run "dotnet build src/Rail.Cli" to compile. Emitted code uses the templates of the section "Compiling to C#" of docs/rail-spec.md. ` +
+    `Never read or search ${ROOT}/${TESTS}. Never run the test command yourself: run "${S} test ${slice.id}" for results, as often as you need. ` +
+    (BUILD_APP ? `You can run "${BUILD_APP}" to compile. ` : '') +
     `You may write and run unit tests in any configured unit tests folder.` +
-    `If a test cannot pass because what it expects conflicts with the language reference or with an earlier spec ` +
+    `If a test cannot pass because what it expects conflicts with the project documents or with an earlier spec ` +
     `(for example it expects exit code 0 where the reference says 1), do not spend rounds on it: write no workaround, ` +
     `and end your reply with one line of the form "IMPOSSIBLE TEST: <test name>: <why>". Write that line only for such a test, never to say that there is none.\n` + extra,
     { label: `implement ${slice.id} (${model}, round ${rounds})`, phase: 'Build', model: model, effort: 'medium', agentType: 'slice:implementer' })
@@ -84,7 +95,6 @@ function reviewer(id, round) {
 }
 
 // ---- Build: one slice after the other (implement -> test-writer -> reviewer -> fix loop -> commit) ----
-phase('Build')
 const done = []
 for (const slice of A.slices) {
   const id = slice.id
@@ -114,9 +124,9 @@ for (const slice of A.slices) {
   await implementer(slice, 0, 'Build this slice from spec.md and domain.md.')
 
   await testWriter(id, '', `tests ${id} (sonnet)`)
-  const BUILD = `cd ${ROOT} && dotnet build tests/Rail.Tests --nologo -v q 2>&1 | grep -E "error|Build succeeded" | sort -u | head -40; test \${PIPESTATUS[0]} -eq 0`
-  for (let i = 0; i < 4; i++) {
-    const b = await sh(BUILD, `compile tests ${id} (${i + 1})`, 'Build')
+  // The tests compile with the "test build command" of the config. With none, this loop does not run.
+  for (let i = 0; BUILD_TESTS && i < 4; i++) {
+    const b = await sh(`cd ${ROOT} && ${BUILD_TESTS}`, `compile tests ${id} (${i + 1})`, 'Build')
     if (b.exit_code === 0) break
     if (i === 3) { stop = { why: 'the tests do not compile', output: b.output }; break }
     await testWriter(id, `The test project does not compile. Fix only the compile errors below, in the test files that they name. Keep each test's meaning.\n\n${b.output}`, `fix test compile ${id} (${i + 1})`)

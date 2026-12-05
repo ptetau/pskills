@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** ████████░░░░ 11/16 steps completed (69%)
+**Progress:** █████████░░░ 12/16 steps completed (75%)
 
 ## How to use this document (read this first, every session)
 
@@ -422,7 +422,7 @@ parallel group.
   `plugins/slice/workflow.json`
 - **Depends on:** Step 10
 
-### Step 12: slice team mode · `[ ]` AUTO · Parallel group: none
+### Step 12: slice team mode · `[x]` AUTO · Parallel group: none
 
 - **Do:**
   1. Add the delivery mode `pr-per-slice` to slice: a branch and a pull request for each
@@ -794,4 +794,27 @@ Decided: check_merge.py prints an approval line after "ok": if a person approves
   delivery adapter only proposes, as the plan says.
 Surprises: the explain command reads facts from a file, {"facts": {...}}, not from stdin.
 Surprises: the slice workflow needed no change. slice has no merge, so it has no approval to tier.
+```
+
+```
+[2026-12-05] Step 12: done
+Changed: shared/workflow/workflow.py, FORMAT.md, the two engine copies, plugins/slice/workflow.json,
+  bin/slice.py, contracts.json, templates/config.md, agents/reviewer.md, workflows/slice-build.js,
+  README.md, WORKFLOW.md, tests/test_slice_cli.py, tests/test_plugin.py, known.json,
+  plugins/pdlc/WORKFLOW.md
+Decided: a new delivery mode, pr-per-slice. slice.py commit then makes the branch slice/NNN-Sn
+  from the current branch, commits there, and prints the push and pull request line. It runs no
+  network command: the plan keeps the adapter to "propose".
+Decided: slice.py gate Sn runs the same refusals as commit through one function, check_commit,
+  and commits nothing. With an approve-merge checkpoint, gate and commit print an approval line.
+Decided: the slice workflow has the same risk rules as pdlc, minus "large". The preset team sets
+  the delivery and adds the checkpoint with "when": {"risk": "high"}. The default has no
+  checkpoint, so its output did not change.
+Decided: the list of dependency files moved into the engine (DEPENDENCY_FILES), for slice. pdlc
+  still uses its copy in make_packets.py.
+Decided: slice.py config [--json] prints the config fields. The Workflow script reads the tests
+  folder and three new optional fields: build command, test build command, and references. The
+  script no longer names Rail, dotnet, or C# files.
+Surprises: contracts.json lists each config field and subcommand, and its tests check the
+  templates and the usage. Both needed the new names.
 ```

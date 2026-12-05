@@ -51,6 +51,11 @@ MUTATION_FORMATS = {
     "mutmut": "One line for each mutant, \"<name>: <status>\", as `mutmut results --all true` prints.",
     "stryker-json": "The JSON report of Stryker, in the mutation testing report schema.",
 }
+# Files that declare dependencies: the fact "dependency_files" of a risk rule.
+DEPENDENCY_FILES = re.compile(
+    r"(^|/)(requirements[^/]*\.txt|pyproject\.toml|setup\.py|setup\.cfg|Pipfile(\.lock)?|"
+    r"package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|go\.(mod|sum)|Cargo\.(toml|lock)|"
+    r"Gemfile(\.lock)?|pom\.xml|build\.gradle(\.kts)?|composer\.(json|lock)|[^/]*\.csproj)$")
 MUTMUT_CAUGHT = {"killed", "timeout"}
 MUTMUT_MISSED = {"survived", "no tests"}
 STRYKER_CAUGHT = {"Killed", "Timeout"}
@@ -63,6 +68,7 @@ CHECKPOINT_KINDS = {
 DELIVERY_MODES = {
     "stacked-branches": "A branch for each change, stacked on the branch below, with a pull request each.",
     "commit-on-branch": "One commit for each unit of work, on the current branch.",
+    "pr-per-slice": "A branch for each unit of work, made from the current branch, for one pull request each.",
 }
 RISK_MATCHES = {
     "paths": "A changed file matches one of these globs.",

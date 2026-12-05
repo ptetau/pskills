@@ -902,6 +902,66 @@ class Mutation(Base):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
+class Gate(Base):
+    """slice.py gate Sn runs the refusals of commit, for CI, and commits nothing."""
+
+    def setUp(self):
+        super().setUp()
+        self.p.write("src/wordfreq.py", fixture.GOOD)
+        self.p.slice("set", "S1", "review")
+
+    def test_a_clean_slice_passes_and_nothing_is_committed(self):
+        r = self.p.slice("gate", "S1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("S1: each gate passes", r.stdout)
+        self.assertEqual(git(self.p.root, "log", "-1", "--format=%s").strip(), "base")
+        self.assertIn("- Status: review\n", self.p.read("slice/001-wordfreq/slices.md"))
+
+    def test_an_open_major_finding_fails_the_gate(self):
+        self.p.write("slice/001-wordfreq/review/S1.md", "# S1 findings\n\n- major: [requirement] src/wordfreq.py:1 x\n")
+        r = self.p.slice("gate", "S1")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("open major", r.stderr)
+
+
+class Team(Base):
+    """The preset team: a branch and a pull request for each slice, and a tiered approval."""
+
+    def setUp(self):
+        super().setUp()
+        self.p.write("slice/workflow.json", json.dumps({"schema": "pskills-workflow/1", "presets": ["team"]}))
+        self.p.write("src/wordfreq.py", fixture.GOOD)
+        self.p.slice("set", "S1", "review")
+
+    def test_commit_makes_a_branch_for_the_slice(self):
+        r = self.p.slice("commit", "S1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(git(self.p.root, "rev-parse", "--abbrev-ref", "HEAD").strip(), "slice/001-S1")
+        self.assertEqual(git(self.p.root, "log", "-1", "--format=%s").strip(), "Slice S1: Count words")
+        self.assertIn("git push -u origin slice/001-S1", r.stdout)
+
+    def test_a_plain_slice_needs_no_approval(self):
+        r = self.p.slice("gate", "S1")
+        self.assertIn("approval: not needed (risk standard, rule default)", r.stdout)
+
+    def test_the_reviewer_can_raise_the_risk(self):
+        self.p.write("slice/001-wordfreq/review/S1.md", "# S1 findings\n\nRisk: high\n\nnone\n")
+        r = self.p.slice("gate", "S1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("approval: a person approves the pull request (risk high, rule reviewer)", r.stdout)
+
+    def test_without_the_preset_there_is_no_approval_line(self):
+        self.p.write("slice/workflow.json", json.dumps({"schema": "pskills-workflow/1"}))
+        self.assertNotIn("approval", self.p.slice("gate", "S1").stdout)
+
+
+class ConfigJson(Base):
+    def test_config_json_gives_each_field(self):
+        r = self.p.slice("config", "--json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout)["tests folder"], "tests")
+
+
 class TestFindings(Base):
     """A: the reviewer also judges the tests. Test findings are in review/Sn.tests.md and go to the test writer."""
     FILE = "slice/001-wordfreq/review/S1.tests.md"

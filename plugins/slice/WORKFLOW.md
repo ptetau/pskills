@@ -102,7 +102,13 @@ None.
 
 ## Risk
 
-None.
+Tiers: low, standard, high. Default: standard. A reviewer can raise the tier: yes.
+
+| Rule | Tier | Match | Note |
+|---|---|---|---|
+| sensitive-paths | high | {"paths": ["auth/*", "*/auth/*", "*login*", "*password*", "*secret*", "*crypto*", "*payment*", "*billing*", "*permission*", "migrations/*", "*/migrations/*", ".github/*"]} | Access, money, secrets, data migrations, and the CI of the project. |
+| dependencies | high | {"dependency_files": true} | The slice adds or changes a dependency. |
+| docs-only | low | {"only_paths": ["*.md", "docs/*", "*.txt"]} | The slice touches only documents. |
 
 ## Policy
 
@@ -126,4 +132,6 @@ A policy value with a layer changes the workflow when a project chooses that val
 
 A project applies a preset with `"presets": ["<name>"]` in its override file.
 
-None.
+| Preset | Note | Changes |
+|---|---|---|
+| team | For a team: a branch for each slice, for one pull request each. A person approves only the pull request of a high-risk slice. CI runs slice.py gate Sn. | {"checkpoints": [{"id": "approve-merge", "kind": "approve-merge", "note": "A person approves the pull request of a high-risk slice.", "stage": "build", "when": {"risk": "high"}}], "policy": {"delivery": "pr-per-slice"}} |

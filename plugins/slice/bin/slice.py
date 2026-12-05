@@ -9,6 +9,8 @@ Usage: slice.py [--root DIR] [--spec NNN|NAME] status
        slice.py [--root DIR] [--spec NNN|NAME] test Sn [--full]
        slice.py [--root DIR] [--spec NNN|NAME] scan
        slice.py [--root DIR] [--spec NNN|NAME] commit Sn [--summary TEXT]
+       slice.py [--root DIR] [--spec NNN|NAME] gate Sn
+       slice.py [--root DIR] [--spec NNN|NAME] config [--json]
 
 slice/config.md is at the top of slice/. Each spec has its own folder, slice/NNN-<name>/
 (for example slice/001-wordfreq/), with spec.md, domain.md, slices.md, and
@@ -828,23 +830,71 @@ def slice_summary(block):
     return "\n\n".join(parts)
 
 
-def cmd_commit(root, sid, summary=""):
+DELIVERIES = ("commit-on-branch", "pr-per-slice")
+RISK_LINE = re.compile(r"^Risk:\s*(\w+)\s*$", re.M)
+
+
+def check_commit(root, sid):
+    """The refusals of commit: the status of the slice, the delivery, and each gate at commit.
+    Returns (workflow, slices.md text, the section of the slice)."""
     text, _ = load_slices(root)
     sec = find(text, sid)
-    block = text[sec[2]:sec[3]]
-    title = sec[1]
-    status, _ = status_of(block)
+    status, _ = status_of(text[sec[2]:sec[3]])
     if status in ("done", "stopped"):
         raise Fail("%s is %s: it cannot be committed" % (sid, status))
     data = flow(root)
-    if data["policy"].get("delivery") != "commit-on-branch":
-        raise Fail("%s: slice delivers only with commit-on-branch, not %s" % (sid, data["policy"].get("delivery")))
+    if data["policy"].get("delivery") not in DELIVERIES:
+        raise Fail("%s: slice delivers only with %s, not %s" % (sid, " or ".join(DELIVERIES), data["policy"].get("delivery")))
     results = []
     for gate in gates_at(data, "commit"):
         check = GATES.get(gate["kind"])
         if check is None:
             raise Fail("%s: the gate %s has the kind %s, which slice does not run" % (sid, gate["id"], gate["kind"]))
         check(root, sid, results, gate)
+    return data, text, sec
+
+
+def approval(root, sid, data):
+    """The approval line of a slice, or None when the workflow has no approve-merge checkpoint.
+    The facts are the changed files of the work tree and the "Risk:" lines of the review files."""
+    if not any(c.get("kind") == "approve-merge" for c in data.get("checkpoints", [])):
+        return None
+    lines = git(root, "status", "--porcelain", "--untracked-files=all").splitlines()
+    files = [l[3:].split(" -> ")[-1] for l in lines if l[3:] and not l[3:].startswith("slice/")]
+    tiers = data.get("risk", {}).get("tiers", [])
+    raised = None
+    for name in ("review/%s.md" % sid, "review/%s.tests.md" % sid):
+        for tier in RISK_LINE.findall(read(root, name) or ""):
+            if tier in tiers and (raised is None or tiers.index(tier) > tiers.index(raised)):
+                raised = tier
+    facts = {"changed_files": files, "reviewer_risk": raised,
+             "dependency_files": any(workflow.DEPENDENCY_FILES.search(f) for f in files)}
+    found = workflow.effective(data, facts=facts, stage="build")
+    needed = any(c.get("kind") == "approve-merge" and c["id"] in found["checkpoints"]
+                 for c in data.get("checkpoints", []))
+    return "approval: %s (risk %s, rule %s)" % ("a person approves the pull request" if needed else "not needed",
+                                                 found["risk"]["tier"], found["risk"]["rule"])
+
+
+def cmd_gate(root, sid):
+    data, _, _ = check_commit(root, sid)
+    print("%s: each gate passes" % sid)
+    line = approval(root, sid, data)
+    if line:
+        print(line)
+    return 0
+
+
+def cmd_commit(root, sid, summary=""):
+    data, text, sec = check_commit(root, sid)
+    block = text[sec[2]:sec[3]]
+    title = sec[1]
+    line = approval(root, sid, data)
+    branch = None
+    if data["policy"].get("delivery") == "pr-per-slice":
+        branch = "slice/%s-%s" % (spec_name(root)[:3], sid)
+        exists = subprocess.run(["git", "show-ref", "--verify", "--quiet", "refs/heads/" + branch], cwd=root).returncode == 0
+        git(root, "switch", "-q", *([branch] if exists else ["-c", branch]))
     cfg = config(root)
     body = summary.strip() or slice_summary(block)
     old = text
@@ -861,6 +911,18 @@ def cmd_commit(root, sid, summary=""):
         write(root, "slices.md", old)
         raise
     print("%s committed: Slice %s: %s" % (sid, sid, title))
+    if branch:
+        print("%s is on the branch %s. Open its pull request: git push -u origin %s, then gh pr create --fill"
+              % (sid, branch, branch))
+    if line:
+        print(line)
+    return 0
+
+
+def cmd_config(root, as_json):
+    cfg = config(root)
+    print(json.dumps(cfg, indent=2, sort_keys=True) if as_json else
+          "\n".join("%s: %s" % item for item in sorted(cfg.items())))
     return 0
 
 
@@ -974,6 +1036,10 @@ def main(argv):
             return cmd_test(root, args[0], len(args) == 2 and args[1] == "--full")
         if cmd == "scan" and not args:
             return cmd_scan(root)
+        if cmd == "gate" and len(args) == 1:
+            return cmd_gate(root, args[0])
+        if cmd == "config" and args in ([], ["--json"]):
+            return cmd_config(root, bool(args))
         if cmd == "commit" and len(args) in (1, 3) and (len(args) == 1 or args[1] == "--summary"):
             return cmd_commit(root, args[0], args[2] if len(args) == 3 else "")
     except Fail as e:
