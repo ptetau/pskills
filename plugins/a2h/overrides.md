@@ -1,6 +1,11 @@
-# A2H Learned Preferences & Systemic Overrides
+# A2H learned preferences
 
-Promoted user preferences captured from Trace ID feedback turns. Agents must honor these rules across all modes alongside the A2H protocol (`PROTOCOL.md`).
+This file holds the rules that you promoted from feedback on a trace ID. Agents obey these
+rules in all modes, together with the A2H protocol (`PROTOCOL.md`). Edit the file when you
+want. The plugin makes this file one time, and does not change it after that.
 
-## Active Overrides
-- **[O01 / All Decision Blocks]:** Always present options with discrete uppercase letters (`A`, `B`, `C`), mark exactly one `[RECOMMENDED]`, and include a concise **Rationale** line under every option explaining the trade-off.
+## Active overrides
+
+- **[O01 / All decision blocks]:** Give the options with the capital letters `A`, `B`, and
+  `C`. Under each option, write one **Rationale** line that gives the trade-off. Mark an
+  option `[RECOMMENDED]` only when evidence favours it (rule G2).

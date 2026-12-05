@@ -1,8 +1,8 @@
 # Change Plan: make the pskills skills congruent with A2H
 
-**Owner:** `you` · **Status:** Draft
+**Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-84a0e5e5-hwv6dd` · **Plan location:** `plans/a2h-congruence.plan.md`
-**Progress:** `░░░░░░░░░░` `0/7 steps completed (0%)`
+**Progress:** `█░░░░░░░░░` `1/7 steps completed (14%)`
 
 ## How to use this document (read this first, every session)
 
@@ -133,7 +133,7 @@ not decoration. [[quiz-plan-execute]] diffs these fields to decide which not-don
 run as a **parallel group** (concurrent agents, one for each step). If the fields are
 incorrect, the grouping does the wrong thing, and nothing shows the error.
 
-### Step 1: put the general rules in the protocol · `[ ]` AUTO · Parallel group: none
+### Step 1: put the general rules in the protocol · `[x]` AUTO · Parallel group: none
 
 - **Do:**
   - Add the eight general rules of Approach (G1 to G8) to `PROTOCOL.md`.
@@ -282,5 +282,5 @@ contains only AUTO steps.
 The log has one entry for each step. Add each entry at execution time, not before. The newest entry is last. This log is the only memory that survives between sessions, so record the decisions, not only the actions.
 
 ```
-(no entries yet)
+2026-12-05 Step 1 done. Decisions: D-A = B (sync a copy), D-B = B (neutral reader), D-C = B (rule G2). PROTOCOL.md 1.3.0 has G1 to G8 and obeys the linter after Step 2. The seed overrides follow G2.
 ```

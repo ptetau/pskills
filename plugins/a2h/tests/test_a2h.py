@@ -52,6 +52,15 @@ class Layout(unittest.TestCase):
             self.assertNotIn("~/.a2h/templates", text, path)
             self.assertNotRegex(text, r"/a2h-(plan|review|debug|learn|lang)\b", path)
 
+    def test_protocol_has_each_general_rule(self):
+        text = (PLUGIN / "PROTOCOL.md").read_text()
+        for rule in ("G1 (contract files)", "G2 (evidence)", "G3 (native picker)", "G4 (trace-ID scope)",
+                     "G5 (autonomy)", "G6 (anchor mode)", "G7 (stop)", "G8 (offline)"):
+            self.assertIn("**%s:**" % rule, text)
+
+    def test_protocol_has_no_personal_reader_profile(self):
+        self.assertNotIn("engineering manager", (PLUGIN / "PROTOCOL.md").read_text())
+
     def test_template_has_the_trace_toggle_and_each_section_id(self):
         html = (PLUGIN / "templates/artifact-shell.html").read_text()
         self.assertIn('id="trace-toggle"', html)
