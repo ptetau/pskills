@@ -23,6 +23,7 @@ import hashlib
 import html
 import io
 import json
+import math
 import os
 import re
 import subprocess
@@ -500,12 +501,12 @@ def register_parts(ctx, name, val):
 
 
 def register(ctx, name, rows):
+    rows = [{str(k): jsonable(v) for k, v in r.items()} for r in rows]
     cols = []
     for r in rows[:500]:
         for k in r:
             if k not in cols:
                 cols.append(k)
-    rows = [{k: jsonable(v) for k, v in r.items()} for r in rows]
     types = {c: col_type([r.get(c) for r in rows]) for c in cols}
     ctx.data[name] = {"rows": rows, "cols": cols, "types": types}
 
@@ -565,6 +566,9 @@ def coerce(ctx, path, comp, key, val, spec):
         if isinstance(val, str):
             return True, val
         if isinstance(val, list) and key in ("sort",):
+            if not val:
+                ctx.err(path, f"{key} names a column, for example {key}: name")
+                return False, None
             return True, str(val[0])
         return True, json.dumps(val) if not isinstance(val, str) else val
     if t in ("int", "num"):
@@ -572,6 +576,9 @@ def coerce(ctx, path, comp, key, val, spec):
             ctx.err(path, f"{key} must be a number, not {val}")
             return False, None
         if isinstance(val, (int, float)):
+            if not math.isfinite(val):
+                ctx.err(path, f"{key} must be a finite number, got {val}")
+                return False, None
             return True, int(val) if t == "int" else val
         if isinstance(val, str):
             m = re.fullmatch(r"\s*([+-]?\d+(?:\.\d+)?)\s*(px|%)?\s*", val)
@@ -1020,7 +1027,10 @@ def check_cols(ctx, comp, node, ds, path):
     if isinstance(p.get("sort"), str) and comp == "table":
         s = p["sort"]
         neg = s.startswith("-")
-        r = col_fix(ctx, ds, s.lstrip("-+").split()[0], path, "sort")
+        words = s.lstrip("-+").split()
+        if not words:
+            ctx.err(path, "sort names a column, for example sort: -ms")
+        r = col_fix(ctx, ds, words[0], path, "sort") if words else None
         if r:
             p["sort"] = ("-" if neg or s.lower().endswith(" desc") else "") + r
         else:
@@ -1259,30 +1269,29 @@ def finish(ctx, comp, node, path):
 
 
 def find_cycle(edges):
+    """Return the first cycle in the edges as a node list that ends where it starts, or None.
+    The walk uses its own stack, so a long chain does not reach Python's recursion limit."""
     graph = {}
     for a, b in edges:
+        a, b = hk(a), hk(b)
         if a is not None and b is not None:
             graph.setdefault(a, []).append(b)
-    state, stack = {}, []
-
-    def visit(n):
-        state[n] = 1
-        stack.append(n)
-        for m in graph.get(n, []):
-            if state.get(m) == 1:
+    state, end = {}, object()
+    for root in list(graph):
+        if state.get(root):
+            continue
+        state[root], stack, todo = 1, [root], [iter(graph[root])]
+        while todo:
+            m = next(todo[-1], end)
+            if m is end:
+                state[stack.pop()] = 2
+                todo.pop()
+            elif state.get(m) == 1:
                 return stack[stack.index(m):] + [m]
-            if not state.get(m):
-                c = visit(m)
-                if c:
-                    return c
-        state[n] = 2
-        stack.pop()
-        return None
-    for n in list(graph):
-        if not state.get(n):
-            c = visit(n)
-            if c:
-                return c
+            elif not state.get(m):
+                state[m] = 1
+                stack.append(m)
+                todo.append(iter(graph.get(m, [])))
     return None
 
 
@@ -1293,7 +1302,7 @@ def _ident(x):
 def er_mermaid(rows, p):
     tables, rels = {}, []
     for r in rows:
-        t, c = r.get(p["table"]), r.get(p["column"])
+        t, c = hk(r.get(p["table"])), hk(r.get(p["column"]))
         if t is None or c is None:
             continue
         key = str(r.get(p["key"]) or "").lower() if p.get("key") else ""
@@ -1343,7 +1352,7 @@ def classes_mermaid(rows, p):
 def truth_rows(ctx, p, path):
     if p.get("data") in ctx.data:
         d = ctx.data[p["data"]]
-        row = d["rows"][0] if len(d["rows"]) == 1 else {r.get("key"): r.get("value") for r in d["rows"]} if "key" in d["cols"] else {}
+        row = d["rows"][0] if len(d["rows"]) == 1 else {hk(r.get("key")): r.get("value") for r in d["rows"]} if "key" in d["cols"] else {}
         if isinstance(row.get("inputs"), list) and isinstance(row.get("outputs"), dict):
             p.setdefault("inputs", row["inputs"])
             p.setdefault("outputs", row["outputs"])
@@ -1398,6 +1407,11 @@ def guess_mermaid(src):
     return "flowchart TD"
 
 
+def hk(v):
+    """A cell as a dict key: a list or a map cell becomes its JSON text."""
+    return json.dumps(v, default=str, sort_keys=True) if isinstance(v, (list, dict)) else v
+
+
 def mid(name, ids):
     if name not in ids:
         ids[name] = f"n{len(ids)}"
@@ -1425,17 +1439,18 @@ def edges_to_mermaid(rows, p, nodes=None):
     text = {}
     pairs = []
     legend = {}
-    if nodes:
+    if nodes and nodes["cols"]:
         key = p.get("key") or next((c for c in nodes["cols"] if c.lower() in ("name", "id", "node", "key")), nodes["cols"][0])
         for r in nodes["rows"]:
-            attrs[r.get(key)] = r
-            mid(r.get(key), ids)
+            k = hk(r.get(key))
+            attrs[k] = r
+            mid(k, ids)
             if p.get("text") and r.get(p["text"]) not in (None, ""):
-                text[r.get(key)] = f"{r.get(key)}: {r.get(p['text'])}" if str(r.get(key)) != str(r.get(p["text"])) else r.get(key)
+                text[k] = f"{k}: {r.get(p['text'])}" if str(k) != str(r.get(p["text"])) else k
             if p.get("by"):
-                groups.setdefault(str(r.get(p["by"])), set()).add(r.get(key))
+                groups.setdefault(str(r.get(p["by"])), set()).add(k)
     for r in rows:
-        a, b = r.get(p["from"]), r.get(p["to"])
+        a, b = hk(r.get(p["from"])), hk(r.get(p["to"]))
         if a is None:
             continue
         ia = mid(a, ids)

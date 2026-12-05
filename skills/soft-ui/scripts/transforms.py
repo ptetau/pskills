@@ -71,14 +71,14 @@ def _match(v, want):
 
 def apply(ctx, rows, spec, path, fix_col, add_columns):
     """Run each transform step of spec over rows. fix_col(cols, name, step) returns a column or None."""
-    rows = [dict(r) for r in rows]
+    rows = [{str(k): v for k, v in r.items()} for r in rows]
 
     def col(name, step):
         return fix_col(_cols(rows), name, f"{path}.{step}")
 
     if "union" in spec:
         for other in _list(spec["union"]):
-            if other in ctx.data:
+            if isinstance(other, str) and other in ctx.data:
                 rows += [dict(r) for r in ctx.data[other]["rows"]]
             else:
                 ctx.err(path, f'union: no dataset "{other}" above this one. Datasets: {", ".join(ctx.data) or "none"}')
@@ -173,7 +173,7 @@ def apply(ctx, rows, spec, path, fix_col, add_columns):
         out = []
         for g, rs in groups.items():
             for c in targets:
-                v = sorted(float(r[c]) for r in rs if isinstance(r.get(c), (int, float)) and not isinstance(r.get(c), bool))
+                v = sorted(float(r[c]) for r in rs if isinstance(r.get(c), (int, float)) and not isinstance(r.get(c), bool) and math.isfinite(r[c]))
                 if not v:
                     continue
                 q = statistics.quantiles(v, n=4) if len(v) > 1 else [v[0]] * 3
@@ -224,7 +224,12 @@ def apply(ctx, rows, spec, path, fix_col, add_columns):
         except (TypeError, ValueError):
             ctx.err(path, "top must be a number")
     if "rename" in spec and isinstance(spec["rename"], dict):
-        ren = {col(k, "rename"): v for k, v in spec["rename"].items()}
+        ren = {}
+        for k, v in spec["rename"].items():
+            if isinstance(v, bool) or not isinstance(v, (str, int, float)):
+                ctx.err(path, f"rename gives each column a new name, for example rename: {{{k}: total}}")
+            else:
+                ren[col(k, "rename")] = str(v)
         rows = [{ren.get(k, k) or k: v for k, v in r.items()} for r in rows]
     if "select" in spec:
         keep = [c for c in (col(x, "select") for x in _list(spec["select"])) if c]
