@@ -265,6 +265,59 @@ class CodeAndDiff(unittest.TestCase):
         self.assertIn('"web"', src)
 
 
+class ReviewFixes(unittest.TestCase):
+    """The faults that the review of the soft-ui pull request found."""
+
+    def test_a_removed_line_that_starts_with_two_dashes_is_a_deletion(self):
+        files = softui.parse_patch("diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n"
+                                   "@@ -1,3 +1,2 @@\n select 1;\n--- old comment\n select 2;\n")
+        self.assertEqual(len(files), 1)
+        self.assertEqual((files[0]["add"], files[0]["del"]), (0, 1))
+
+    def test_sort_puts_empty_and_mixed_cells_in_order(self):
+        ctx, plan = compile_yaml("title: T\ndata:\n  d: {rows: [{name: a, ms: 3}, {ms: 5}, {name: c, ms: 1}, {name: 2, ms: 0}],"
+                                 " sort: name}\nlayout: [{table: d}]")
+        self.assertEqual(ctx.errors, [])
+        self.assertEqual([r["ms"] for r in plan["data"]["d"]["rows"]], [0, 3, 1, 5])
+
+    def test_count_as_a_list_is_an_error_line(self):
+        ctx, _ = compile_yaml("title: T\ndata:\n  d: {rows: [{name: a, ms: 3}], group: name, sum: ms, count: [ms]}\n"
+                              "layout: [{table: d}]")
+        self.assertTrue(any("count" in e for e in ctx.errors), ctx.errors)
+
+    def test_pct_skips_text_cells(self):
+        ctx, plan = compile_yaml("title: T\ndata:\n  d: {rows: [{name: a, ms: 3}, {name: b, ms: n/a}], pct: ms}\n"
+                                 "layout: [{table: d}]")
+        self.assertEqual(ctx.errors, [])
+        self.assertEqual([r["ms_pct"] for r in plan["data"]["d"]["rows"]], [100.0, None])
+
+    def test_a_bad_json_file_and_a_bad_index_are_error_lines(self):
+        d = Path(tempfile.mkdtemp())
+        (d / "bad.json").write_text("{bad")
+        (d / "one.json").write_text('{"items": [{"a": 1}]}')
+        ctx, _ = compile_yaml("title: T\ndata: {d: bad.json}\nlayout: [{table: d}]", d)
+        self.assertTrue(any("bad.json" in e for e in ctx.errors), ctx.errors)
+        ctx, _ = compile_yaml('title: T\ndata: {d: "one.json#items.5"}\nlayout: [{table: d}]', d)
+        self.assertTrue(any("items.5" in e for e in ctx.errors), ctx.errors)
+
+    def test_a_comparison_with_an_empty_cell_gives_none(self):
+        ctx, plan = compile_yaml("title: T\ndata:\n  d: {rows: [{ms: 3}, {ms: null}, {ms: 700}], add: {slow: ms > 500}}\n"
+                                 "layout: [{table: d}]")
+        self.assertEqual(ctx.errors, [])
+        self.assertEqual([r["slow"] for r in plan["data"]["d"]["rows"]], [False, None, True])
+
+    def test_a_group_with_no_numbers_keeps_the_aggregate_names(self):
+        ctx, plan = compile_yaml("title: T\ndata:\n  d: {rows: [{team: a, ms: 2}, {team: b, ms: null}],"
+                                 " group: team, sum: ms, mean: ms}\nlayout: [{table: d}]")
+        self.assertEqual(ctx.errors, [])
+        self.assertEqual(set(plan["data"]["d"]["rows"][1]), {"team", "count", "ms_sum", "ms_mean"})
+
+    def test_a_sankey_ignores_a_zero_edge_when_it_looks_for_a_cycle(self):
+        ctx, _ = compile_yaml("title: T\ndata:\n  f: [{a: A, b: B, v: 10}, {a: B, b: A, v: 0}]\n"
+                              "layout: [{sankey: {data: f, from: a, to: b, value: v}}]")
+        self.assertFalse(any("cycle" in e for e in ctx.errors), ctx.errors)
+
+
 class Cli(unittest.TestCase):
     def test_catalog_lists_every_component(self):
         rc, out = run("catalog")

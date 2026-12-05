@@ -190,6 +190,8 @@ def dig(obj, dotted):
         if isinstance(obj, dict):
             obj = obj.get(part)
         elif isinstance(obj, list) and part.isdigit():
+            if int(part) >= len(obj):
+                return None
             obj = obj[int(part)]
         else:
             return None
@@ -275,7 +277,10 @@ def safe_eval(node, row):
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
         return not safe_eval(node.operand, row)
     if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in CMPOPS:
-        return CMPOPS[type(node.ops[0])](safe_eval(node.left, row), safe_eval(node.comparators[0], row))
+        a, b = safe_eval(node.left, row), safe_eval(node.comparators[0], row)
+        if (a is None or b is None) and not isinstance(node.ops[0], (ast.Eq, ast.NotEq)):
+            return None   # an empty cell has no order, as in BinOp
+        return CMPOPS[type(node.ops[0])](a, b)
     if isinstance(node, ast.BoolOp):
         vals = [safe_eval(v, row) for v in node.values]
         return all(vals) if isinstance(node.op, ast.And) else any(vals)
@@ -363,7 +368,7 @@ def to_rows(val, ctx, path, base_key=None):
         rows = to_rows(f, ctx, path)
         key = val.get("key") or val.get("at") or val.get("select")
         if rows is not None and key:
-            raw = load_file_raw(ctx.file(f))
+            raw = load_file_raw(ctx.file(f))   # to_rows above read it once, so it parses
             sub = dig(raw, str(key))
             if sub is None:
                 keys = ", ".join(k for k, v in raw.items() if isinstance(v, (list, dict))) if isinstance(raw, dict) else ""
@@ -381,7 +386,12 @@ def to_rows(val, ctx, path, base_key=None):
             if not p.exists():
                 ctx.err(path, f'data file "{s}" not found (looked in {p.parent})')
                 return None
-            return to_rows(load_file_raw(p), ctx, path)
+            try:
+                raw = load_file_raw(p)
+            except SpecError as e:
+                ctx.err(path, str(e))
+                return None
+            return to_rows(raw, ctx, path)
         if TOON_HEAD.match(s.split("\n", 1)[0]):
             return parse_toon(s)
         if "\n" in s:
@@ -429,10 +439,13 @@ def load_file_raw(p):
         return diffstat(text)
     if ext in (".txt", ".lst", ".list"):
         return [{"n": i + 1, "value": ln.rstrip()} for i, ln in enumerate(text.splitlines()) if ln.strip()]
-    if ext == ".json":
-        return json.loads(text)
-    if ext in (".jsonl", ".ndjson"):
-        return [json.loads(ln) for ln in text.splitlines() if ln.strip()]
+    try:
+        if ext == ".json":
+            return json.loads(text)
+        if ext in (".jsonl", ".ndjson"):
+            return [json.loads(ln) for ln in text.splitlines() if ln.strip()]
+    except json.JSONDecodeError as e:
+        raise SpecError(f'data file "{p.name}" is not valid JSON: {e}')
     if ext in (".yaml", ".yml"):
         return load_yaml(text)
     if ext == ".tsv":
@@ -465,7 +478,10 @@ def register_parts(ctx, name, val):
     p = ctx.file(val.strip())
     if p.suffix.lower() not in (".json", ".yaml", ".yml") or not p.exists():
         return
-    raw = load_file_raw(p)
+    try:
+        raw = load_file_raw(p)
+    except SpecError:
+        return   # to_rows reports the fault of the file
 
     def walk(obj, prefix, depth):
         if depth > 3 or not isinstance(obj, dict):
@@ -1171,13 +1187,14 @@ def finish(ctx, comp, node, path):
             p["y"] = p["y"][:1]
     elif comp == "sankey" and p.get("data") in ctx.data and all(k in p for k in ("from", "to", "value")):
         q = lambda x: '"' + str(x).replace('"', "'") + '"' if re.search(r'[,"]', str(x)) else str(x)
-        lines = ["sankey-beta", ""]
+        lines, drawn = ["sankey-beta", ""], []
         for r in ctx.data[p["data"]]["rows"]:
             v = r.get(p["value"])
             if r.get(p["from"]) is None or r.get(p["to"]) is None or not isinstance(v, (int, float)) or v <= 0:
                 continue
             lines.append(f"{q(r[p['from']])},{q(r[p['to']])},{v}")
-        cyc = find_cycle([(r.get(p["from"]), r.get(p["to"])) for r in ctx.data[p["data"]]["rows"]])
+            drawn.append((r[p["from"]], r[p["to"]]))
+        cyc = find_cycle(drawn)
         if cyc:
             ctx.err(path, f"sankey cannot show a cycle: {' → '.join(map(str, cyc))}. Use graph for loops, "
                           f"or a where: that drops one edge")
@@ -1526,7 +1543,21 @@ HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)")
 def parse_patch(text):
     files, cur, hunk = [], None, None
     o = n = 0
+    left_o = left_n = 0   # lines of the open hunk still to come; a "--- " line inside it is a removal
     for ln in text.splitlines():
+        if hunk is not None and (left_o > 0 or left_n > 0) and not ln.startswith("\\"):
+            if ln.startswith("+"):
+                hunk["lines"].append(["a", None, n, ln[1:]])
+                n, left_n = n + 1, left_n - 1
+                cur["add"] += 1
+            elif ln.startswith("-"):
+                hunk["lines"].append(["d", o, None, ln[1:]])
+                o, left_o = o + 1, left_o - 1
+                cur["del"] += 1
+            else:
+                hunk["lines"].append(["c", o, n, ln[1:] if ln.startswith(" ") else ln])
+                o, n, left_o, left_n = o + 1, n + 1, left_o - 1, left_n - 1
+            continue
         if ln.startswith("diff --git "):
             m = re.match(r"diff --git a/(.*) b/(.*)", ln)
             cur = {"old": m.group(1) if m else "", "new": m.group(2) if m else "", "hunks": [], "add": 0, "del": 0}
@@ -1548,6 +1579,8 @@ def parse_patch(text):
                 cur = {"old": "", "new": "", "hunks": [], "add": 0, "del": 0}
                 files.append(cur)
             o, n = int(m.group(1)), int(m.group(3))
+            left_o = int(m.group(2)) if m.group(2) is not None else 1
+            left_n = int(m.group(4)) if m.group(4) is not None else 1
             hunk = {"head": m.group(5), "lines": []}
             cur["hunks"].append(hunk)
             continue
@@ -1838,14 +1871,14 @@ def render(args):
 
 
 def browser_check(path, shot=None, artifact=False, offline=False):
-    target = path
     if artifact:
-        tmp = Path(tempfile.mkdtemp()) / "page.html"
-        body = path.read_text()
-        tmp.write_text('<!doctype html><html><head><meta charset="utf-8">'
-                       '<meta name="viewport" content="width=device-width, initial-scale=1"></head><body>'
-                       + body + "</body></html>")
-        target = tmp
+        with tempfile.TemporaryDirectory() as folder:
+            tmp = Path(folder) / "page.html"
+            tmp.write_text('<!doctype html><html><head><meta charset="utf-8">'
+                           '<meta name="viewport" content="width=device-width, initial-scale=1"></head><body>'
+                           + path.read_text() + "</body></html>")
+            return browser_check(tmp, shot, False, offline)
+    target = path
     cmd = ["node", str(HERE / "verify.js"), str(Path(target).resolve())] + ([str(Path(shot).resolve())] if shot else []) \
         + (["--offline"] if offline else [])
     try:
