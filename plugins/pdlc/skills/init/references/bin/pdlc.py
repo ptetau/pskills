@@ -44,6 +44,7 @@ SUBCOMMANDS = {
     "start": "start a change: work out its Branch and Base, make the branch, commit the start",
     "red": "run the checks of a change and prove that they are red; --record writes the Red: line",
     "next": "print the next stage and its target, or done, or stopped <ID>: <reason>",
+    "outcomes": "count the commits, reverts, and fix commits of each change and intent, from git log",
 }
 
 
@@ -1586,6 +1587,29 @@ def options_next(parser):
                         help="print the step, and the effective policy of its stage, as JSON")
 
 
+def handle_outcomes(args, extra):
+    """The outcomes of the work: for each change and intent, its commits, the reverts of them,
+    and the later fix commits that name one of its requirements (Req)."""
+    reject_extra(extra)
+    root = project()
+    commits = workflow.read_commits(str(root))
+    found = {"changes": workflow.outcomes(commits, "Change", "Req"),
+             "intents": workflow.outcomes(commits, "Intent", "Req")}
+    if args.json:
+        print(json.dumps(found, indent=2, sort_keys=True))
+        return EXIT_DONE
+    for group in ("changes", "intents"):
+        for name, n in sorted(found[group].items()):
+            print("%s · commits %d · reverts %d · fixes %d" % (name, n["commits"], n["reverts"], n["fixes"]))
+    if not found["changes"] and not found["intents"]:
+        print("no commit names a change or an intent")
+    return EXIT_DONE
+
+
+def options_outcomes(parser):
+    parser.add_argument("--json", action="store_true", help="print the counts as JSON")
+
+
 # ---------------------------------------------------------------------------------------
 # The entry point
 
@@ -1609,12 +1633,13 @@ HANDLERS["change"] = handle_change
 HANDLERS["start"] = handle_start
 HANDLERS["red"] = handle_red
 HANDLERS["next"] = handle_next
+HANDLERS["outcomes"] = handle_outcomes
 
 OPTIONS = {"commit": add_commit_options, "message": add_commit_options,
            "handoff": options_handoff, "stop": options_stop,
            "set": options_set, "intent": options_intent,
            "change": options_change, "start": options_start, "red": options_red,
-           "next": options_next}
+           "next": options_next, "outcomes": options_outcomes}
 
 
 def build_parser():

@@ -10,7 +10,8 @@
     "scan",
     "commit",
     "gate",
-    "config"
+    "config",
+    "outcomes"
   ],
   "statuses": [
     "planned",

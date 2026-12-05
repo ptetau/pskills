@@ -11,6 +11,7 @@ Usage: slice.py [--root DIR] [--spec NNN|NAME] status
        slice.py [--root DIR] [--spec NNN|NAME] commit Sn [--summary TEXT]
        slice.py [--root DIR] [--spec NNN|NAME] gate Sn
        slice.py [--root DIR] [--spec NNN|NAME] config [--json]
+       slice.py [--root DIR] [--spec NNN|NAME] outcomes [--json]
 
 slice/config.md is at the top of slice/. Each spec has its own folder, slice/NNN-<name>/
 (for example slice/001-wordfreq/), with spec.md, domain.md, slices.md, and
@@ -919,6 +920,20 @@ def cmd_commit(root, sid, summary=""):
     return 0
 
 
+def cmd_outcomes(root, as_json):
+    """For each slice: its commits, the reverts of them, and the later fix commits that name the
+    same slice (a subject that starts with "Fix", and the trailer Slice: Sn)."""
+    found = workflow.outcomes(workflow.read_commits(root), "Slice", "Slice")
+    if as_json:
+        print(json.dumps(found, indent=2, sort_keys=True))
+        return 0
+    for sid, n in sorted(found.items(), key=lambda item: int(item[0][1:]) if item[0][1:].isdigit() else 0):
+        print("%s · commits %d · reverts %d · fixes %d" % (sid, n["commits"], n["reverts"], n["fixes"]))
+    if not found:
+        print("no commit names a slice")
+    return 0
+
+
 def cmd_config(root, as_json):
     cfg = config(root)
     print(json.dumps(cfg, indent=2, sort_keys=True) if as_json else
@@ -1038,6 +1053,8 @@ def main(argv):
             return cmd_scan(root)
         if cmd == "gate" and len(args) == 1:
             return cmd_gate(root, args[0])
+        if cmd == "outcomes" and args in ([], ["--json"]):
+            return cmd_outcomes(root, bool(args))
         if cmd == "config" and args in ([], ["--json"]):
             return cmd_config(root, bool(args))
         if cmd == "commit" and len(args) in (1, 3) and (len(args) == 1 or args[1] == "--summary"):

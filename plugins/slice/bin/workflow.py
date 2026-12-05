@@ -20,6 +20,7 @@ import fnmatch
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -261,6 +262,8 @@ def problems(data):
             found.append("gate %s: at must be commit or merge" % gate.get("id"))
         if gate.get("kind") == "mutation-score":
             found.extend(mutation_gate_problems(gate))
+        if gate.get("kind") == "trailers-present":
+            found.extend(trailer_gate_problems(gate))
     for checkpoint in data.get("checkpoints", []):
         if checkpoint.get("kind") not in CHECKPOINT_KINDS:
             found.append("checkpoint %s: unknown kind %s" % (checkpoint.get("id"), checkpoint.get("kind")))
@@ -344,6 +347,83 @@ def mutation_result(text, form):
     if not total:
         raise WorkflowError("the mutation output holds no mutant in the %s format" % form)
     return caught * 100 // total, survivors, total
+
+
+def trailer_gate_problems(gate):
+    """A trailers-present gate names each trailer and its shape: {"Assisted-by": "<agent>:<model>"}."""
+    trailers = gate.get("trailers")
+    if not isinstance(trailers, dict) or not trailers or not all(isinstance(v, str) for v in trailers.values()):
+        return ["gate %s: trailers must map each trailer name to its shape" % gate.get("id")]
+    return []
+
+
+def trailer_shape(shape):
+    """The regex of a trailer shape. A placeholder such as <agent> matches text with no space or
+    colon. Other text matches as it is."""
+    parts = re.split(r"(<[^>]+>)", shape)
+    return re.compile("^%s$" % "".join(r"[^\s:]+" if p.startswith("<") else re.escape(p) for p in parts if p))
+
+
+def missing_trailers(gate, trailers):
+    """The "Name: shape" of each trailer of the gate that the commit lacks or writes in another shape.
+    `trailers` maps each name to its values."""
+    out = []
+    for name, shape in gate.get("trailers", {}).items():
+        if not any(trailer_shape(shape).match(v) for v in trailers.get(name, [])):
+            out.append("%s: %s" % (name, shape))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------
+# Outcomes: what happened to the work after it was done
+
+REVERTS = re.compile(r"This reverts commit ([0-9a-f]{4,40})")
+FIX = re.compile(r"^fix\b", re.I)
+
+
+def read_commits(root, ref="HEAD"):
+    """The commits of `ref`, oldest first: [{sha, subject, body, trailers: {name: [values]}}]."""
+    out = subprocess.run(["git", "log", "--reverse", "--format=%H%x1f%s%x1f%b%x1f%(trailers:only,unfold)%x1e", ref],
+                         cwd=root, capture_output=True, text=True)
+    commits = []
+    for record in out.stdout.split("\x1e"):
+        parts = record.strip("\n").split("\x1f")
+        if len(parts) < 4:
+            continue
+        trailers = {}
+        for name, value in re.findall(r"^([\w-]+):\s*(.*?)\s*$", parts[3], re.M):
+            trailers.setdefault(name, []).append(value)
+        commits.append({"sha": parts[0], "subject": parts[1], "body": parts[2], "trailers": trailers})
+    return commits
+
+
+def outcomes(commits, unit, link):
+    """{unit value: {commits, reverts, fixes}} from commits, oldest first. A commit of a unit has the
+    trailer `unit` (for example Change: CH-0002) and a subject that does not start with "Fix". A
+    revert counts for the unit of the commit that it reverts. A fix commit (its subject starts with
+    "Fix") counts once for each unit with an earlier commit that has the same `link` trailer."""
+    found, by_sha, links = {}, {}, {}
+    for commit in commits:
+        trailers = commit.get("trailers", {})
+        if FIX.match(commit["subject"]):
+            values = set(trailers.get(link, []))
+            for name, seen in links.items():
+                if values & seen:
+                    found[name]["fixes"] += 1
+            continue
+        reverted = REVERTS.search(commit.get("body", ""))
+        if reverted:
+            for sha, names in by_sha.items():
+                if sha.startswith(reverted.group(1)) or reverted.group(1).startswith(sha):
+                    for name in names:
+                        found[name]["reverts"] += 1
+            continue
+        names = trailers.get(unit, [])
+        by_sha[commit["sha"]] = names
+        for name in names:
+            found.setdefault(name, {"commits": 0, "reverts": 0, "fixes": 0})["commits"] += 1
+            links.setdefault(name, set()).update(trailers.get(link, []))
+    return found
 
 
 def policy_problems(types, policy):

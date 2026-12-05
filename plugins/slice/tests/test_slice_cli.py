@@ -962,6 +962,17 @@ class ConfigJson(Base):
         self.assertEqual(json.loads(r.stdout)["tests folder"], "tests")
 
 
+class Outcomes(Base):
+    def test_a_revert_of_a_slice_commit_counts_for_the_slice(self):
+        self.p.write("src/wordfreq.py", fixture.GOOD)
+        self.p.slice("set", "S1", "review")
+        self.assertEqual(self.p.slice("commit", "S1").returncode, 0)
+        git(self.p.root, "-c", "user.email=t@t", "-c", "user.name=t", "revert", "--no-edit", "HEAD")
+        r = self.p.slice("outcomes")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("S1 · commits 1 · reverts 1 · fixes 0", r.stdout)
+
+
 class TestFindings(Base):
     """A: the reviewer also judges the tests. Test findings are in review/Sn.tests.md and go to the test writer."""
     FILE = "slice/001-wordfreq/review/S1.tests.md"

@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** █████████░░░ 12/16 steps completed (75%)
+**Progress:** ██████████░░ 13/16 steps completed (81%)
 
 ## How to use this document (read this first, every session)
 
@@ -440,7 +440,7 @@ parallel group.
 - **Touches:** `plugins/slice/**`, `shared/workflow/**`, the two engine copies
 - **Depends on:** Step 11
 
-### Step 13: Provenance trailer and outcome data · `[ ]` AUTO · Parallel group: none
+### Step 13: Provenance trailer and outcome data · `[x]` AUTO · Parallel group: none
 
 - **Do:**
   1. Add `policy.trailers.provenance`. When it is on, each commit carries
@@ -817,4 +817,20 @@ Decided: slice.py config [--json] prints the config fields. The Workflow script 
   script no longer names Rail, dotnet, or C# files.
 Surprises: contracts.json lists each config field and subcommand, and its tests check the
   templates and the usage. Both needed the new names.
+
+[2026-12-05] Step 13: done
+Changed: shared/workflow/workflow.py (and its copies), shared/workflow/test_workflow.py,
+  shared/workflow/FORMAT.md, pdlc workflow.json, hooks/commits.py, pdlc.py, the board skill,
+  DES-pdlc-commit-trailers.md, the WORKFLOW.md views, known.json, slice.py, contracts.json,
+  and the tests test_commits_hook.py, test_outcomes.py, test_slice_cli.py.
+Decided: provenance is a policy type with an "on" layer. The layer adds a trailers-present gate
+  at commit, with the trailer Assisted-by in the shape "<agent>:<model>". The default is "off".
+Decided: the commit hook loads the engine from the project's pdlc/bin, else from the plugin, and
+  adds the problems of each commit gate to its own problems.
+Decided: the engine owns the outcome counts (read_commits, outcomes). pdlc.py outcomes and
+  slice.py outcomes print them. A revert counts for the unit of the commit that it reverts. A
+  "Fix" commit counts for each unit with an earlier commit that shares a link value.
+Decided: the board shows the counts of pdlc.py outcomes on each card.
+Surprises: the bench counts the writing findings of the default specs. One more trailer in the
+  order sentence made it 26 words, so the sentence was split.
 ```

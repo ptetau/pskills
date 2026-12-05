@@ -289,6 +289,36 @@ class Risk(unittest.TestCase):
         self.assertEqual(self.tier({"paths": ["auth/*"]}, ["docs/a.md", "auth/b.py"]), ("low", "r"))
 
 
+HISTORY = [
+    {"sha": "a1a1", "subject": "Build CH-0002: x", "body": "",
+     "trailers": {"Intent": ["IN-0001"], "Change": ["CH-0002"], "Req": ["CAP-x.R1"]}},
+    {"sha": "b2b2", "subject": "Build CH-0003: y", "body": "",
+     "trailers": {"Intent": ["IN-0001"], "Change": ["CH-0003"], "Req": ["CAP-x.R2"]}},
+    {"sha": "c3c3", "subject": "Fix the count of words", "body": "", "trailers": {"Req": ["CAP-x.R1"]}},
+    {"sha": "d4d4", "subject": "Revert \"Build CH-0002: x\"", "body": "This reverts commit a1a1.", "trailers": {}},
+]
+
+
+class Outcomes(unittest.TestCase):
+    def test_a_revert_and_a_fix_count_for_the_change(self):
+        found = workflow.outcomes(HISTORY, "Change", "Req")
+        self.assertEqual(found["CH-0002"], {"commits": 1, "reverts": 1, "fixes": 1})
+        self.assertEqual(found["CH-0003"], {"commits": 1, "reverts": 0, "fixes": 0})
+
+    def test_the_counts_add_up_for_the_intent(self):
+        self.assertEqual(workflow.outcomes(HISTORY, "Intent", "Req")["IN-0001"],
+                         {"commits": 2, "reverts": 1, "fixes": 1})
+
+    def test_a_fix_before_the_work_does_not_count(self):
+        early = [HISTORY[2], HISTORY[0]]
+        self.assertEqual(workflow.outcomes(early, "Change", "Req")["CH-0002"]["fixes"], 0)
+
+    def test_a_slice_fix_names_the_same_slice(self):
+        history = [{"sha": "e5", "subject": "Slice S1: Count", "body": "", "trailers": {"Slice": ["S1"]}},
+                   {"sha": "f6", "subject": "Fix S1 for empty text", "body": "", "trailers": {"Slice": ["S1"]}}]
+        self.assertEqual(workflow.outcomes(history, "Slice", "Slice")["S1"], {"commits": 1, "reverts": 0, "fixes": 1})
+
+
 class Primitives(unittest.TestCase):
     def test_the_registry_holds_the_gates_that_the_harnesses_need(self):
         needed = {"checks-pass", "lock-unchanged", "review-passed", "interface-in-specs", "acceptance-passed",

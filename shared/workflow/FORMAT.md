@@ -136,6 +136,14 @@ A `mutation-score` gate has three more keys. `config` names the config field tha
 mutation command. `format` is a mutation format. `min_score` is the lowest score that passes,
 from 0 to 100.
 
+A `trailers-present` gate has the key `trailers`. It maps each trailer name to the shape of its
+value, for example `{"Assisted-by": "<agent>:<model>"}`. Each `<part>` in a shape is one part
+of the value, and a part has no space and no colon.
+
+`workflow.py` also reads the outcomes of each unit of work from the git log. `outcomes` counts
+the commits of each unit, the reverts of those commits, and the later "Fix" commits that share
+a `link` value with the unit.
+
 To add a kind, add it to `workflow.py` and to this table. Then add its code to the harness that
 runs it. After that, a team turns the kind on or off with a layer.
 
