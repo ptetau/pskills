@@ -23,7 +23,7 @@ code to its reason, or from an intent or a requirement to what it touched.
 
 ## Outputs
 
-- The answer first. Then the chain of links: commit, each `Req` with its title and
+- The chain of links: commit, each `Req` with its title and
   status, the `Intent` with its name and status, the `Ticket`, change, and checks.
 - Links to `change.md` and the other files of the change where they help.
 - A list of each missing link, for example a commit with no trailers.

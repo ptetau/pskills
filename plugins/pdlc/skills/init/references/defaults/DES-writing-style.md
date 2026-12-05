@@ -6,7 +6,7 @@ Status: agreed · Default: yes · Ask at init: yes
 
 How must pdlc write specs, intents, change specs, and its replies to you?
 
-- A · the pskills writing guidelines (recommended): ASD-STE100 Simplified Technical
+- A · the pskills writing guidelines [RECOMMENDED]: ASD-STE100 Simplified Technical
   English, and two more rules. A pronoun refers only to a noun in the same paragraph. Each
   ID has a short description. Specs are easy to read, and agents obey plain rules more
   reliably.
