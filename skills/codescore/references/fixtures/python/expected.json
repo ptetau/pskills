@@ -1,0 +1,19 @@
+{
+  "examples.py": {
+    "cost_nested": {"cognitive": 8, "cyclomatic": 4, "npath": 4, "nesting": 3, "exits": 5, "lines": 10, "params": 2},
+    "cost_guarded": {"cognitive": 3, "cyclomatic": 4, "npath": 8, "nesting": 1, "exits": 5, "lines": 8, "params": 2},
+    "mixed_operators": {"cognitive": 3, "cyclomatic": 4, "npath": 1, "nesting": 0, "exits": 2, "lines": 2, "params": 4},
+    "one_operator_run": {"cognitive": 2, "cyclomatic": 4, "npath": 4, "nesting": 1, "exits": 3, "lines": 4, "params": 3},
+    "else_if_chain": {"cognitive": 4, "cyclomatic": 4, "npath": 4, "nesting": 1, "exits": 5, "lines": 9, "params": 1},
+    "dispatch": {"cognitive": 1, "cyclomatic": 3, "npath": 3, "nesting": 1, "exits": 2, "lines": 9, "params": 1},
+    "nested_loops": {"cognitive": 3, "cyclomatic": 3, "npath": 3, "nesting": 2, "exits": 1, "lines": 4, "params": 1},
+    "handlers": {"cognitive": 2, "cyclomatic": 3, "npath": 3, "nesting": 1, "exits": 3, "lines": 9, "params": 0},
+    "lambda_ternary": {"cognitive": 2, "cyclomatic": 2, "npath": 2, "nesting": 2, "exits": 2, "lines": 2, "params": 1},
+    "comprehension_filters": {"cognitive": 2, "cyclomatic": 4, "npath": 1, "nesting": 1, "exits": 2, "lines": 2, "params": 1},
+    "factorial": {"cognitive": 1, "cyclomatic": 2, "npath": 2, "nesting": 1, "exits": 3, "lines": 4, "params": 1},
+    "outer": {"cognitive": 0, "cyclomatic": 1, "npath": 1, "nesting": 0, "exits": 2, "lines": 5, "params": 1},
+    "outer.inner": {"cognitive": 1, "cyclomatic": 2, "npath": 2, "nesting": 1, "exits": 2, "lines": 3, "params": 1},
+    "Store.get": {"cognitive": 0, "cyclomatic": 1, "npath": 1, "nesting": 0, "exits": 2, "lines": 2, "params": 1},
+    "Store.put": {"cognitive": 0, "cyclomatic": 1, "npath": 1, "nesting": 0, "exits": 1, "lines": 2, "params": 2}
+  }
+}

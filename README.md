@@ -23,6 +23,7 @@ and the answer first.
 | Find contradictions in a text | `/argue` | [skills/argue/README.md](skills/argue/README.md) |
 | Rewrite a text to the writing guidelines | `/improve-writing` | [skills/improve-writing/README.md](skills/improve-writing/README.md) |
 | Hunt for bugs in a running app | `/probe` | [skills/probe/README.md](skills/probe/README.md) |
+| Find the functions that are hard to read, in a program or a change | `/codescore` | [skills/codescore/README.md](skills/codescore/README.md) |
 | Show data, findings, or a diff as a checked page | `/soft-ui` | [skills/soft-ui/README.md](skills/soft-ui/README.md) |
 | Check a skill for quality and stability | `/vet` | [skills/vet/README.md](skills/vet/README.md) |
 | Make agents talk to you in a fixed, quick-to-check form | `a2h` | [plugins/a2h/README.md](plugins/a2h/README.md) (for persons), [plugins/a2h/PROTOCOL.md](plugins/a2h/PROTOCOL.md) (for agents) |
@@ -42,7 +43,7 @@ Add the marketplace one time. Then install what you want:
 
 ```
 /plugin marketplace add ptetau/pskills
-/plugin install pskills@pskills          # the 10 standalone skills
+/plugin install pskills@pskills          # the 12 standalone skills
 /plugin install a2h@pskills              # the agent-to-human protocol
 /plugin install pdlc@pskills             # the full lifecycle
 /plugin install slice@pskills            # the light harness
@@ -143,7 +144,7 @@ echo '@~/.claude/WRITING-GUIDELINES.md' >> ~/.claude/CLAUDE.md
 
 | Folder | Holds |
 |---|---|
-| `skills/` | The 10 standalone skills, one folder each, with its own `README.md` |
+| `skills/` | The 12 standalone skills, one folder each, with its own `README.md` |
 | `plugins/pdlc/` | The pdlc plugin |
 | `plugins/slice/` | The slice plugin |
 | `plugins/a2h/` | The a2h plugin: the agent-to-human protocol |

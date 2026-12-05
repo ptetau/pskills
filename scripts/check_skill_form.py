@@ -5,7 +5,8 @@ Usage: check_skill_form.py [--budgets PATH] [SKILL.md ...]
 
 With no file, the script checks plugins/pdlc/skills/<name>/SKILL.md for each name in the
 "enforced" list of the budgets file. A name like "slice:spec" stands for
-plugins/slice/skills/spec/SKILL.md, and its budget key is the same name. An empty list gives exit 0.
+plugins/slice/skills/spec/SKILL.md, and its budget key is the same name. A name with no prefix
+and no pdlc skill stands for skills/<name>/SKILL.md, a standalone skill. An empty list gives exit 0.
 
 Exit 0: no problems. Exit 1: problems (one line each). Exit 2: usage error.
 The budget of a skill is the entry for the name of its folder in the budgets file
@@ -221,6 +222,8 @@ def run_enforced(budgets, root=ROOT):
     for name in budgets.get("enforced", []):
         plugin, _, skill = name.rpartition(":")
         path = os.path.join(root, "plugins", plugin or "pdlc", "skills", skill, "SKILL.md")
+        if not plugin and not os.path.exists(path):
+            path = os.path.join(root, "skills", skill, "SKILL.md")
         with open(path, encoding="utf-8") as f:
             text = f.read()
         for p in check(path, text, budgets):

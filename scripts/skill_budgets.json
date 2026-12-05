@@ -19,7 +19,8 @@
     "slice:plan",
     "slice:domain",
     "slice:build",
-    "slice:run"
+    "slice:run",
+    "codescore"
   ],
   "acceptance": 200,
   "board": 200,
@@ -41,6 +42,7 @@
   "slice:domain": 200,
   "slice:build": 200,
   "slice:run": 200,
+  "codescore": 200,
   "earned": {
     "ready": [
       {
