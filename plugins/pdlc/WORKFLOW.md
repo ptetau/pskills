@@ -11,18 +11,27 @@ flowchart LR
   n_intake["intake<br/>pdlc:intake"]
   n_ready["ready<br/>pdlc:ready"]
   n_change["change<br/>pdlc:change"]
-  n_acceptance["acceptance<br/>pdlc:acceptance"]
-  n_tests["tests<br/>pdlc:tests"]
-  n_build["build<br/>pdlc:build"]
-  n_verify["verify<br/>pdlc:verify"]
-  n_show["show<br/>pdlc:show"]
+  n_acceptance["acceptance<br/>test-writer"]
+  n_tests["tests<br/>test-writer"]
+  n_build["build<br/>builder"]
+  n_verify["verify<br/>reviewer"]
+  n_show["show<br/>reviewer"]
   n_intake --> n_ready
   n_ready --> n_change
   n_change --> n_acceptance
   n_acceptance --> n_tests
+  n_acceptance -. send back .-> n_build
   n_tests --> n_build
   n_build --> n_verify
+  n_build -. send back .-> n_tests
+  n_build -. send back .-> n_acceptance
   n_verify --> n_show
+  n_verify -. send back .-> n_tests
+  n_verify -. send back .-> n_build
+  n_verify -. send back .-> n_acceptance
+  n_show -. send back .-> n_build
+  n__merge(("merge: 6 gates"))
+  n_show --> n__merge
 ```
 
 | Stage | Entity | Skill | Role | Note |
@@ -30,11 +39,11 @@ flowchart LR
 | intake | intent | pdlc:intake | - | Your words become spec patches. |
 | ready | intent | pdlc:ready | - | Clarify each unclear item, and find contradictions. |
 | change | intent | pdlc:change | - | Divide the intent into changes: one job, capability, or design spec each. |
-| acceptance | intent | pdlc:acceptance | - | Write and lock the acceptance checks of the intent. |
-| tests | change | pdlc:tests | - | Write and lock the component checks of the change, before code. |
-| build | change | pdlc:build | - | Write app code until the locked checks pass. |
-| verify | change | pdlc:verify | - | Run the checks and the independent reviews. |
-| show | change | pdlc:show | - | Record the change, have the recording reviewed, and propose the merge. |
+| acceptance | intent | pdlc:acceptance | test-writer | Write and lock the acceptance checks of the intent. |
+| tests | change | pdlc:tests | test-writer | Write and lock the component checks of the change, before code. |
+| build | change | pdlc:build | builder | Write app code until the locked checks pass. |
+| verify | change | pdlc:verify | reviewer | Run the checks and the independent reviews. |
+| show | change | pdlc:show | reviewer | Record the change, have the recording reviewed, and propose the merge. |
 
 ### The route of each intent
 
@@ -75,19 +84,56 @@ The first rule whose facts match gives the next step.
 
 ## Roles and barriers
 
-None.
+| Role | Agent | Reads | Writes | Note |
+|---|---|---|---|---|
+| test-writer | pdlc:test-writer | ["pdlc", "checks", "acceptance"] | ["checks", "acceptance"] | Writes the checks from the spec only. It sees the specs and the existing checks, and never reads app code. |
+| builder | pdlc:builder | ["anything"] | ["app"] | Writes app code until the locked checks pass. |
+| reviewer | pdlc:reviewer | ["packets", "frames"] | ["results"] | One fresh reviewer for each remit. It reads only its packet and the frames, and writes only its result. |
+| recon | pdlc:recon | ["anything"] | - | Maps the existing code at init. It only reads. |
 
-None.
+| Barrier | Role | Denies | Paths | Note |
+|---|---|---|---|---|
+| test-writer-reads-no-reviews | test-writer | read | reviews | The test writer does not see a review, so the review of its checks stays independent. |
+| builder-changes-no-checks | builder | write | checks | The builder never changes a check. If a check looks wrong, stop and say why. |
+| builder-changes-no-acceptance | builder | write | acceptance | An acceptance file is a check, so the builder never changes it. |
+| builder-changes-no-pdlc | builder | write | pdlc | The builder does not change the specs, the locks, or the reviews. |
+| reviewer-changes-no-packet | reviewer | write | packets | A reviewer judges its packet as make_packets.py built it. |
+| recon-writes-nothing | recon | write | anything | Recon only maps the code. |
 
-None.
+| Path set | From | Note |
+|---|---|---|
+| pdlc | ["pdlc", "pdlc/**"] | The pdlc folder: the config, the specs, the intents, the changes, and the reviews. |
+| reviews | ["pdlc/changes/*/review/**", "pdlc/acceptance/*/review/**"] | The review folders: one for each change, and one for the acceptance checks of each intent. |
+| packets | ["pdlc/changes/*/review/*/packet.md", "pdlc/acceptance/*/review/*/packet.md"] | The packet of each review remit. |
+| results | ["pdlc/changes/*/review/*/result.md", "pdlc/acceptance/*/review/*/result.md"] | The result of each review remit. |
+| frames | ["pdlc/changes/*/frames/*"] | The key frames of the recording of a change. |
+| checks | config: check folders | The check folders of the config. Without the line: test, tests, spec, and __tests__. |
+| acceptance | config: acceptance file | The acceptance file path of the config ({intent} is any intent ID), and each file whose name holds "acceptance" and an intent ID. |
+| app | ["**"] | The app code: each file that the builder can change. The barriers of the builder take out the checks and the pdlc folder. |
+| anything | ["**"] | Each file, in the project or outside it. |
 
 ## Gates
 
-None.
+| Gate | Kind | At | When | Note |
+|---|---|---|---|---|
+| requirements-verified | requirements-verified | merge | always | Each requirement of the change is verified, each retired one is gone from its spec, and each assumption marker starts with "(assumed". |
+| interface-in-specs | interface-in-specs | merge | always | Each Interface entry of the change is in the Interface of its spec, with the same errors, and is not proposed there. |
+| lock-unchanged | lock-unchanged | merge | always | The checks of the change are locked, and no check file changed after the lock. |
+| review-passed | review-passed | merge | always | Each review that runs passed. The tests review judged the current lock, and names a wrong version for each check. |
+| stack-ready | stack-ready | merge | always | Each other change of the intent is in review, merged, or cancelled, so the changes of the intent merge together. |
+| acceptance-passed | acceptance-passed | merge | always | The acceptance checks of the intent are locked, reviewed at the lock, unchanged, and passed at the top of the stack. |
 
 ## Reviews
 
-None.
+| Remit | When | Raises risk | Note |
+|---|---|---|---|
+| tests | always | False | Judges the checks against the spec, without the code, and names a wrong version that each check fails on. |
+| specification | always | False | Judges if the code does what the spec says, and the writing of the change. |
+| security | always | False | Judges if the change is safe. |
+| quality | always | False | Judges if the code is easy to read and change. |
+| compliance | {"unless": {"dependency_files": false, "rules_listed": false}} | False | Judges the change against the rules of the project. Skipped when the project lists no rules and the change touches no dependency file: make_packets.py then writes a pass result. |
+| privacy | always | False | Judges how the change treats personal data. |
+| visual | always | False | Judges the frames of the recording, in /pdlc:show. |
 
 ## Checkpoints
 

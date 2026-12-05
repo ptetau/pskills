@@ -209,6 +209,11 @@ def problems(data):
                 (deny == "read" and barrier.get("paths") in roles[role].get("write", [])):
             found.append("barrier %s: role %s can %s %s" % (bid, role, deny, barrier.get("paths")))
     for stage in data.get("stages", []):
+        if stage.get("next") is not None and stage["next"] not in stages | {"user"}:
+            found.append("stage %s: next names the unknown stage %s" % (stage.get("id"), stage["next"]))
+        for back in stage.get("sends_back", []):
+            if back not in stages:
+                found.append("stage %s: sends_back names the unknown stage %s" % (stage.get("id"), back))
         if stage.get("entity") not in entities:
             found.append("stage %s: unknown entity %s" % (stage.get("id"), stage.get("entity")))
         if stage.get("role") and stage["role"] not in roles:
@@ -329,6 +334,21 @@ def stage_ids(data):
     return {stage["id"] for stage in data.get("stages", [])}
 
 
+def permitted_next(data):
+    """For each stage, the stages that its handoff can name: its "next", then each stage of its
+    "sends_back", then "user" (a stop). A stage with no "next" can name the stage after it."""
+    out = {}
+    stages = data.get("stages", [])
+    for i, stage in enumerate(stages):
+        default = stage.get("next") or (stages[i + 1]["id"] if i + 1 < len(stages) else "user")
+        names = []
+        for name in [default] + stage.get("sends_back", []) + ["user"]:
+            if name not in names:
+                names.append(name)
+        out[stage["id"]] = names
+    return out
+
+
 def result_of(data, rule, facts, each):
     """The result of a rule that matched: None (skip), or (kind, stage, target)."""
     then = rule["then"]
@@ -415,6 +435,8 @@ def effective(data, entity=None, facts=None, stage=None):
     found = next((s for s in data.get("stages", []) if s["id"] == out["stage"]), {})
     role = data.get("roles", {}).get(found.get("role"), {})
     out.update({
+        "next_stage": permitted_next(data).get(out["stage"], [None])[0],
+        "sends_back": found.get("sends_back", []),
         "skill": found.get("skill"),
         "role": found.get("role"),
         "read": role.get("read", []),
@@ -477,8 +499,10 @@ def diagram(data):
         following = stage.get("next")
         if following is None and i + 1 < len(stages):
             following = stages[i + 1]["id"]
-        if following:
+        if following and following != "user":
             lines.append("  %s --> %s" % (node(stage["id"]), node(following)))
+        for back in stage.get("sends_back", []):
+            lines.append("  %s -. send back .-> %s" % (node(stage["id"]), node(back)))
     for checkpoint in data.get("checkpoints", []):
         lines.append('  %s{{"person: %s"}}' % (node("cp_" + checkpoint["id"]), checkpoint["kind"]))
         at = checkpoint.get("stage") or (stages[-1]["id"] if stages else None)

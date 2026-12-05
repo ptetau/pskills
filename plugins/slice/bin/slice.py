@@ -2,7 +2,7 @@
 """slice: the state, test, and commit script of the slice plugin.
 
 Usage: slice.py [--root DIR] [--spec NNN|NAME] status
-       slice.py [--root DIR] [--spec NNN|NAME] next
+       slice.py [--root DIR] [--spec NNN|NAME] next [--json]
        slice.py [--root DIR] [--spec NNN|NAME] set Sn STATUS [--reason TEXT]
        slice.py [--root DIR] [--spec NNN|NAME] round Sn test|review
        slice.py [--root DIR] [--spec NNN|NAME] resume Sn
@@ -20,6 +20,7 @@ its requirements on a `- Requirements:` line, and domain.md maps each requiremen
 
 "next" prints one line and changes nothing: the next stage (spec, plan, domain), "build Sn",
 "stop Sn: <reason>" (a stopped slice: ask the user), or "done". "status" ends with "next: <that line>".
+"next --json" prints the line, its stage, its slice, and the effective policy of the stage.
 "resume" puts a stopped slice back to building, with no reason and no rounds used.
 "test" prints test names, pass or fail, and failure messages. It never prints test source.
 For each failing test of the slice it also prints the acceptance lines of slices.md that cite the
@@ -48,6 +49,7 @@ and runs the code of each gate kind.
 Exit 0: ok. Exit 1: a refusal or a failing check. Exit 2: usage, record, or workflow error.
 """
 import glob
+import json
 import os
 import re
 import subprocess
@@ -384,16 +386,13 @@ def spec_facts(root, rows):
 
 
 def next_step(root):
-    """The next step: a stage of the spec, "<stage> Sn", "stop Sn: reason", or "done".
+    """The next step: a stage of the spec, "<stage> Sn", "stop Sn: reason", or "done"."""
+    return next_route(root)[0]
 
-    This function collects the facts. The routes of workflow.json pick the order. With the default
-    workflow, the routes give the same result as this code:
-        if the spec folder is missing or the spec is not ratified: return "spec"
-        if slices.md has no slice, or a requirement has no slice: return "plan"
-        if domain.md is missing, or has a gap or a state machine problem: return "domain"
-        if a slice is stopped: return "stop %s: %s" % (the first stopped slice, its reason)
-        return "build %s" % (the first slice that is not done), or "done"
-    """
+
+def next_route(root):
+    """The next step as (line, stage, Sn). The stage and Sn are None when the line has none.
+    This function collects the facts. The routes of workflow.json pick the order."""
     data = flow()
     rows = []
     facts = spec_facts(root, rows)
@@ -408,15 +407,26 @@ def next_step(root):
 
     found = workflow.route(data, "spec", facts, each)
     if found is None:
-        return "done"
+        return "done", None, None
     kind, stage, target = found
     if kind == "stop":
-        return "stop %s: %s" % (target[0], target[1] or "no reason recorded")
-    return "%s %s" % (stage, target[0]) if target else stage
+        return "stop %s: %s" % (target[0], target[1] or "no reason recorded"), None, target[0]
+    if target:
+        return "%s %s" % (stage, target[0]), stage, target[0]
+    return stage, stage, None
 
 
-def cmd_next(root):
-    print(next_step(root))
+def cmd_next(root, as_json=False):
+    """Print the next step. With --json, also its stage, its slice, and the effective policy of
+    the stage, so that a skill reads its policy there."""
+    line, stage, sid = next_route(root)
+    if not as_json:
+        print(line)
+        return 0
+    found = {"next": line, "stage": stage, "id": sid, "effective": None}
+    if stage:
+        found["effective"] = workflow.effective(flow(), stage=stage)
+    print(json.dumps(found, indent=2, sort_keys=True))
     return 0
 
 
@@ -923,8 +933,8 @@ def main(argv):
     try:
         if cmd == "status" and not args:
             return cmd_status(root)
-        if cmd == "next" and not args:
-            return cmd_next(root)
+        if cmd == "next" and args in ([], ["--json"]):
+            return cmd_next(root, bool(args))
         if root is None:
             raise Fail("no slice/ folder found", 2)
         if cmd == "set" and len(args) in (2, 4) and (len(args) == 2 or args[2] == "--reason"):

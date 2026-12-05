@@ -57,7 +57,7 @@ generated `WORKFLOW.md` shows each note.
 | `paths` | Named path sets. Each set has `config` (a field of the config file of the project) or `globs` |
 | `roles` | Each agent role: `agent`, and the path sets that it can `read` and `write` |
 | `barriers` | Rules that no override can weaken: `role`, `deny` (`read` or `write`), and `paths` |
-| `stages` | Each stage: `id`, `entity`, `skill`, and `role` |
+| `stages` | Each stage: `id`, `entity`, `skill`, `role`, `next` (a stage or `user`), and `sends_back` (the stages that it can send work back to) |
 | `routes` | For each entity, an ordered list of rules. The first rule that matches gives the next step |
 | `gates` | Each gate: `id`, `kind`, `at` (`commit` or `merge`), optional `when` and `args` |
 | `reviews` | Each review remit: `id`, optional `when`, and optional `raises_risk` |
@@ -68,6 +68,13 @@ generated `WORKFLOW.md` shows each note.
 | `presets` | Named layers that a project can apply |
 
 A barrier with `deny: read` also stops a write, because a role that writes a file can read it.
+
+## Handoffs
+
+A stage ends with a handoff that names the next stage. The handoff can name the `next` of the
+stage, a stage in its `sends_back` list, or `user` (a stop). When a skill gives no next stage, the
+harness writes the `next` of the stage. A stage with no `next` goes to the stage after it in the
+list.
 
 ## Routes
 

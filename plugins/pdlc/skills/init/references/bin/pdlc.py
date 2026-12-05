@@ -653,8 +653,9 @@ def handle_handoff(args, extra):
     root = project()
     os.chdir(str(root))
     data = read_json(args.json)
-    path, _ = write_handoff(root, args.id, args.stage, args.next, data)
-    print("wrote the handoff %s \u2192 %s in %s" % (args.stage, args.next, path.relative_to(root).as_posix()))
+    next_ = args.next or import_check_handoff().NEXT.get(args.stage, [None])[0]
+    path, _ = write_handoff(root, args.id, args.stage, next_, data)
+    print("wrote the handoff %s \u2192 %s in %s" % (args.stage, next_, path.relative_to(root).as_posix()))
     return EXIT_DONE
 
 
@@ -721,7 +722,7 @@ def options_handoff(parser):
     parser.add_argument("id", help="IN-xxxx or CH-xxxx")
     parser.add_argument("stage", choices=["intake", "ready", "change", "acceptance", "tests",
                                           "build", "verify", "show"])
-    parser.add_argument("next", help="the next stage, or user")
+    parser.add_argument("next", nargs="?", help="the next stage, or user (default: the next of the stage in workflow.json)")
     parser.add_argument("--json", required=True, metavar="FILE|-", help="the content, as JSON")
 
 
@@ -1486,6 +1487,12 @@ def change_record(root, change_id):
 WORKFLOW = HERE / "workflow.json"
 
 
+def load_workflow(root):
+    """The effective workflow: the default beside this script, and the project override
+    pdlc/workflow.json when it exists."""
+    return workflow.load(WORKFLOW, Path(root) / "pdlc" / "workflow.json")
+
+
 def handoff_facts(prefix, last):
     """The facts of the last handoff `last` (stage, next, reason, time), under the name `prefix`."""
     if not last:
@@ -1511,7 +1518,7 @@ def change_step(root, change_id, intent_id, resume, intent_text):
     facts = dict(status=status, resume=resume, **handoff_facts("handoff", last))
     facts.update(handoff_facts("intent_handoff", sent))
     facts["intent_handoff.newer"] = bool(sent and last and handoff_newer(sent, last))
-    result = workflow.route(workflow.load(WORKFLOW), "change", facts)
+    result = workflow.route(load_workflow(root), "change", facts)
     return step_of(result, change_id, {"intent": intent_id}, last)
 
 
@@ -1531,7 +1538,7 @@ def intent_step(root, intent_id, resume):
                 return ("step", step, None)
         return None
 
-    result = workflow.route(workflow.load(WORKFLOW), "intent", facts, each)
+    result = workflow.route(load_workflow(root), "intent", facts, each)
     if result and result[0] == "step":
         return result[1]
     return step_of(result, intent_id, {}, last)
@@ -1552,16 +1559,31 @@ def handle_next(args, extra):
     for intent_id in wanted:
         step = intent_step(root, intent_id, args.resume)
         if step:
-            print(" ".join(step))
+            say_next(root, " ".join(step), step, args.json)
             return EXIT_DONE
-    print("done")
+    say_next(root, "done", None, args.json)
     return EXIT_DONE
+
+
+def say_next(root, line, step, as_json):
+    """Print the next step. With --json, also the stage, the ID, and the effective policy of the
+    stage (`workflow.py explain`), so that a skill reads its policy and its next stage there."""
+    if not as_json:
+        print(line)
+        return
+    stage = step[0] if step and step[0] != "stopped" else None
+    found = {"next": line, "stage": stage, "id": step[1].split(":")[0] if step else None, "effective": None}
+    if stage:
+        found["effective"] = workflow.effective(load_workflow(root), stage=stage)
+    print(json.dumps(found, indent=2, sort_keys=True))
 
 
 def options_next(parser):
     parser.add_argument("id", nargs="?", help="IN-xxxx or CH-xxxx: look only at this intent")
     parser.add_argument("--resume", action="store_true",
                         help="a stopped stage runs again, after the user answered")
+    parser.add_argument("--json", action="store_true",
+                        help="print the step, and the effective policy of its stage, as JSON")
 
 
 # ---------------------------------------------------------------------------------------

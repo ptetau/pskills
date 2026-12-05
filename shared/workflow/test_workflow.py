@@ -164,6 +164,29 @@ class Validate(unittest.TestCase):
         self.assertTrue(any("moon" in p for p in found), found)
 
 
+class Handoffs(unittest.TestCase):
+    def data(self, **make):
+        data = copy.deepcopy(BASE)
+        data["stages"][0].update(make)
+        return data
+
+    def test_with_no_next_a_stage_hands_off_to_the_stage_after_it(self):
+        self.assertEqual(workflow.permitted_next(BASE), {"make": ["check", "user"], "check": ["user"]})
+
+    def test_next_comes_first_then_the_send_backs_then_user(self):
+        data = self.data(next="check", sends_back=["make"])
+        self.assertEqual(workflow.permitted_next(data)["make"], ["check", "make", "user"])
+
+    def test_an_unknown_next_or_send_back_is_refused(self):
+        found = workflow.problems(self.data(next="ship", sends_back=["plan"]))
+        self.assertIn("stage make: next names the unknown stage ship", found)
+        self.assertIn("stage make: sends_back names the unknown stage plan", found)
+
+    def test_effective_gives_the_next_stage_and_the_send_backs(self):
+        found = workflow.effective(self.data(next="check", sends_back=["make"]), stage="make")
+        self.assertEqual((found["next_stage"], found["sends_back"]), ("check", ["make"]))
+
+
 class Primitives(unittest.TestCase):
     def test_the_registry_holds_the_gates_that_the_harnesses_need(self):
         needed = {"checks-pass", "lock-unchanged", "review-passed", "interface-in-specs", "acceptance-passed",

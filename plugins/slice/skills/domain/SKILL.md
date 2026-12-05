@@ -19,7 +19,7 @@ effort: medium
 ## Outputs
 
 - `slice/NNN-<name>/domain.md` from `${CLAUDE_PLUGIN_ROOT}/templates/domain.md`. Read by the agents and `slice.py status`, which reads each `- Rn:` line of the requirement map and each machine.
-- The reply names `/slice:build`.
+- Reply: what `slice.py next` prints.
 
 ## Constraints
 

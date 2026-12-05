@@ -7,14 +7,14 @@
     "change": {"statuses": ["planned", "testing", "building", "in review", "merged", "cancelled"]}
   },
   "stages": [
-    {"id": "intake", "entity": "intent", "skill": "pdlc:intake", "note": "Your words become spec patches."},
-    {"id": "ready", "entity": "intent", "skill": "pdlc:ready", "note": "Clarify each unclear item, and find contradictions."},
-    {"id": "change", "entity": "intent", "skill": "pdlc:change", "note": "Divide the intent into changes: one job, capability, or design spec each."},
-    {"id": "acceptance", "entity": "intent", "skill": "pdlc:acceptance", "note": "Write and lock the acceptance checks of the intent."},
-    {"id": "tests", "entity": "change", "skill": "pdlc:tests", "note": "Write and lock the component checks of the change, before code."},
-    {"id": "build", "entity": "change", "skill": "pdlc:build", "note": "Write app code until the locked checks pass."},
-    {"id": "verify", "entity": "change", "skill": "pdlc:verify", "note": "Run the checks and the independent reviews."},
-    {"id": "show", "entity": "change", "skill": "pdlc:show", "note": "Record the change, have the recording reviewed, and propose the merge."}
+    {"id": "intake", "next": "ready", "entity": "intent", "skill": "pdlc:intake", "note": "Your words become spec patches."},
+    {"id": "ready", "next": "change", "entity": "intent", "skill": "pdlc:ready", "note": "Clarify each unclear item, and find contradictions."},
+    {"id": "change", "next": "acceptance", "entity": "intent", "skill": "pdlc:change", "note": "Divide the intent into changes: one job, capability, or design spec each."},
+    {"id": "acceptance", "next": "tests", "sends_back": ["build"], "entity": "intent", "skill": "pdlc:acceptance", "note": "Write and lock the acceptance checks of the intent."},
+    {"id": "tests", "next": "build", "entity": "change", "skill": "pdlc:tests", "note": "Write and lock the component checks of the change, before code."},
+    {"id": "build", "next": "verify", "sends_back": ["tests", "acceptance"], "entity": "change", "skill": "pdlc:build", "note": "Write app code until the locked checks pass."},
+    {"id": "verify", "next": "show", "sends_back": ["tests", "build", "acceptance"], "entity": "change", "skill": "pdlc:verify", "note": "Run the checks and the independent reviews."},
+    {"id": "show", "next": "user", "sends_back": ["build"], "entity": "change", "skill": "pdlc:show", "note": "Record the change, have the recording reviewed, and propose the merge."}
   ],
   "routes": {
     "intent": [

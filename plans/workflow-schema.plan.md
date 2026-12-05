@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** █████░░░░░░░ 6/16 steps completed (38%)
+**Progress:** █████░░░░░░░ 7/16 steps completed (44%)
 
 ## How to use this document (read this first, every session)
 
@@ -317,7 +317,7 @@ parallel group.
 - **Touches:** `plugins/slice/**`
 - **Depends on:** Step 3
 
-### Step 7: Make the skills follow the engine · `[ ]` AUTO · Parallel group: none
+### Step 7: Make the skills follow the engine · `[x]` AUTO · Parallel group: none
 
 - **Do:**
   1. Add `next --json` to `pdlc.py` and `slice.py`. It prints the stage, the ID, and the
@@ -681,4 +681,29 @@ Decided: "when" has two condition keys, "any" (a list) and "unless" (one conditi
   the two flat facts.
 Surprises: the step 5 test test_an_override_can_widen_a_role_without_a_barrier recorded the hole.
   It is now test_an_override_cannot_widen_a_protected_role, and asserts the opposite.
+```
+
+```
+[2026-12-05] Step 7: done
+Changed: shared/workflow/workflow.py, test_workflow.py, FORMAT.md, the two engine copies,
+  bin/workflow.json, bin/check_handoff.py, bin/pdlc.py, templates/README.md, the pdlc skills
+  acceptance, build, change, intake, ready, show, tests, and verify, tests/test_workflow_skills.py,
+  known.json, plugins/pdlc/WORKFLOW.md, bin/slice.py, the slice skills spec, plan, domain, and
+  build, the slice README, tests/test_contracts.py, tests/test_slice_cli.py,
+  scripts/check_pipeline.py, scripts/test_check_pipeline.py, plans/archive/workflow-schema-map.md
+Decided: each stage of a workflow has "next" (the default handoff) and "sends_back" (the stages
+  that it can send work back to). The engine builds the permitted pairs from them: next, then the
+  send-backs, then "user". check_handoff.py takes NEXT from the engine, and the pairs are the same.
+Decided: a skill still names a send-back or a stop, because the skill chooses it. A skill does
+  not name its default next stage. Its reply names what "next" prints.
+Decided: "next --json" prints {next, stage, id, effective} for pdlc.py and slice.py.
+Decided: the slice build skill no longer states the round limits. slice.py round enforces the
+  policy test_rounds and review_rounds.
+Decided: check_pipeline.py counts a handoff with no next stage as the default pair of its stage.
+Decided: the slice contract test takes the forms of next from the stage IDs of workflow.json.
+  The docstring of next_step no longer copies the routes.
+Surprises: the new handoff lines pushed the intake, build, verify, and slice spec skills over
+  their word budgets. Shorter reply lines fixed it, with no new earned words.
+Surprises: check_pipeline.py required each skill to name each default pair. It needed the
+  change above.
 ```

@@ -71,6 +71,15 @@ Each spec has a folder, `slice/NNN-<name>/`, with `spec.md`, `slices.md`, `domai
 the folder that `--spec` names. The templates are in `templates/`. `contracts.json` lists each
 hand-off between the prompts and the scripts.
 
+## The workflow
+
+`workflow.json` at the plugin root holds the order of the stages, the gates of
+`slice.py commit`, and the policy. The policy holds the round limits, the delivery, and the
+test order.
+`WORKFLOW.md` shows the workflow as a diagram and tables. A skill does not name the next
+stage. Its reply names what `slice.py next` prints. `slice.py next --json` also gives the
+effective policy of that stage.
+
 ## Script, hook, and test names
 
 `bin/slice.py` holds the state of the run: `status`, `next`, `set`, `round`, `resume`, `test`,

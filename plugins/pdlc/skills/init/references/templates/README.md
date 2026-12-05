@@ -203,9 +203,14 @@ passed `verify`. An independent reviewer judges the recording, and then show pro
 merge.
 
 - Each stage starts from the latest handoff, and ends with a new one from
-  `pdlc.py handoff <ID> <stage> <next> --json FILE|-`, which replaces the old one. Git
-  keeps the history. The sections are in `templates/handoff.md`. The permitted pairs are
-  `NEXT` in `bin/check_handoff.py`.
+  `pdlc.py handoff <ID> <stage> [<next>] --json FILE|-`, which replaces the old one. Git
+  keeps the history. The sections are in `templates/handoff.md`. With no `<next>`, the
+  script writes the `next` of the stage in `bin/workflow.json`. A send-back names a stage
+  of its `sends_back`, and a stop names `user`.
+- The reply of a stage names the step that `pdlc.py next` prints. `pdlc.py next --json`
+  also gives the effective policy of the stage: its role, gates, reviews, and checkpoints.
+  `pdlc/WORKFLOW.md` does not exist: run `python3 pdlc/bin/workflow.py explain
+  pdlc/bin/workflow.json` to see the workflow.
 - The script writes the title, the time, and the section layout. The model gives only the
   content, as JSON. An intent stage gets the "Handoff" of the intent, with the sections as
   `###` headings. A change stage gets `changes/CH-xxxx-name/handoff.md`.

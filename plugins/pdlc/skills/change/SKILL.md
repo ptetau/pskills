@@ -23,9 +23,9 @@ The intent that the user names, else the oldest `ready` one.
 
 - `pdlc/changes/CH-xxxx-<short-name>/change.md`, from `python3 pdlc/bin/pdlc.py change new IN-xxxx --scope SPEC --name SHORT --json -`.
 - New "Interface" entries in their specs, with ` · proposed`.
-- Handoff `change → acceptance`, from `python3 pdlc/bin/pdlc.py handoff IN-xxxx change acceptance`.
+- The handoff, from `python3 pdlc/bin/pdlc.py handoff IN-xxxx change`.
 - The commit, from `python3 pdlc/bin/pdlc.py commit plan IN-xxxx`, which runs `check_order.py`.
-- The reply: `/pdlc:acceptance` next.
+- The reply names what `pdlc.py next` prints.
 
 ## Constraints
 

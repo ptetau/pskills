@@ -6,7 +6,8 @@ Reads the handoff of an intent ("## Handoff" in pdlc/inbox/IN-xxxx-*.md) or of a
 it before its commit. These rules hold:
 
   1. The title is "Handoff · <ID> · <stage> → <next>", and the pair is one that "NEXT"
-     below permits for the stage. A leading "#" is accepted. A short description in
+     below permits for the stage. "NEXT" comes from the stages of workflow.json. A leading
+     "#" is accepted. A short description in
      brackets after the ID is accepted.
   2. "Time: <ISO 8601 time with offset>" is the next line.
   3. The six sections are present, in the order of the template.
@@ -43,17 +44,18 @@ from pdlclib import section  # noqa: E402
 
 SECTIONS = ["Done", "Decided on defaults", "Open", "Look here", "Don't redo",
             "Next: do this first"]
-# The titles that each stage permits. This table is the source of the permitted pairs.
-NEXT = {
-    "intake": ["ready", "user"],
-    "ready": ["change", "user"],
-    "change": ["acceptance", "user"],
-    "acceptance": ["tests", "build", "user"],
-    "tests": ["build", "user"],
-    "build": ["verify", "tests", "acceptance", "user"],
-    "verify": ["show", "tests", "build", "acceptance", "user"],
-    "show": ["user", "build"],
-}
+import workflow  # noqa: E402
+
+
+def permitted_pairs():
+    """For each stage, the next stages that its handoff can name, from the workflow: the "next" of
+    the stage, its "sends_back" stages, and "user". In a project, pdlc/workflow.json can change them."""
+    here = Path(__file__).resolve().parent
+    override = here.parent / "workflow.json" if here.name == "bin" and here.parent.name == "pdlc" else None
+    return workflow.permitted_next(workflow.load(here / "workflow.json", override))
+
+
+NEXT = permitted_pairs()
 TIME = re.compile(r"^Time:\s*\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)\s*$")
 TITLE = re.compile(r"^#{0,3}\s*Handoff · (\S+)(?: \([^()]*\))? · (\S+) → (\S+)\s*$")
 HEADING = re.compile(r"^#{2,4}\s+(.*?)\s*$")

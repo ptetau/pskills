@@ -1,4 +1,5 @@
 """Tests for bin/slice.py. Run: (cd plugins/slice && python3 -m unittest discover -s tests)"""
+import json
 import unittest
 
 import fixture
@@ -62,6 +63,20 @@ class Next(Base):
         self.p.slice("set", "S1", "done")
         self.p.slice("set", "S2", "done")
         self.assertEqual(self.next(), "done")
+
+    def test_json_gives_the_stage_the_slice_and_the_policy(self):
+        r = self.p.slice("next", "--json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        found = json.loads(r.stdout)
+        self.assertEqual((found["next"], found["stage"], found["id"]), ("build S1", "build", "S1"))
+        self.assertEqual(found["effective"]["skill"], "slice:build")
+        self.assertEqual(found["effective"]["policy"]["test_rounds"], 5)
+
+    def test_json_for_done_has_no_stage(self):
+        self.p.slice("set", "S1", "done")
+        self.p.slice("set", "S2", "done")
+        found = json.loads(self.p.slice("next", "--json").stdout)
+        self.assertEqual((found["next"], found["stage"], found["effective"]), ("done", None, None))
 
     def test_prints_the_stop_with_its_reason(self):
         self.p.slice("set", "S2", "stopped", "--reason", "no review rounds left: 3 used")

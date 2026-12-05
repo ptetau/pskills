@@ -61,6 +61,10 @@ class CheckPipeline(unittest.TestCase):
         self.edit("skills/acceptance/SKILL.md", ", or `acceptance build` after a send-back", "")
         self.fails(3, "acceptance → build")
 
+    def test_a_handoff_with_no_next_names_the_default_pair(self):
+        self.edit("skills/build/SKILL.md", "- `pdlc.py handoff CH-xxxx build`.", "")
+        self.fails(3, "build → verify")
+
     def test_an_unknown_status_fails(self):
         self.edit("skills/show/SKILL.md", '--status "in review"', '--status "reviewing"')
         self.fails(4, "reviewing")
