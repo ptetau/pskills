@@ -85,7 +85,7 @@ class TheFile(unittest.TestCase):
     def test_the_policy_holds_the_limits_and_the_delivery(self):
         data = json.loads((PLUGIN / "workflow.json").read_text())
         self.assertEqual(data["policy"], {"test_rounds": 5, "review_rounds": 3, "delivery": "commit-on-branch",
-                                          "test_order": "blind-after"})
+                                          "test_order": "blind-after", "mutation": "off"})
         self.assertEqual([c["kind"] for c in data["checkpoints"]], ["ratify"])
 
 

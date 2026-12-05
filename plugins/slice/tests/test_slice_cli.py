@@ -874,6 +874,34 @@ TESTS_STRONGER = fixture.TESTS.replace('self.assertEqual(wordfreq.count("a b a")
                                        'self.assertEqual(wordfreq.count("a b a c"), {"a": 2, "b": 1, "c": 1})')
 
 
+class Mutation(Base):
+    """The mutation-score gate: off by default, and on with the policy in slice/workflow.json."""
+
+    MUTANTS = "m.a__mutmut_1: killed\nm.a__mutmut_2: survived\nm.b__mutmut_1: survived\nm.b__mutmut_2: killed\n"
+
+    def setUp(self):
+        super().setUp()
+        self.p.write("mut.py", "print(%r)\n" % self.MUTANTS)
+        self.p.write("slice/config.md", fixture.CONFIG + "- mutation: `python3 mut.py`\n")
+        self.p.write("src/wordfreq.py", fixture.GOOD)
+        self.p.slice("set", "S1", "review")
+
+    def test_with_mutation_on_two_survivors_stop_the_commit(self):
+        self.p.write("slice/workflow.json", json.dumps({"schema": "pskills-workflow/1", "policy": {"mutation": "on"}}))
+        r = self.p.slice("commit", "S1")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("mutation-score", r.stderr)
+        self.assertIn("50% of 4 mutants, under 80%: 2 survived", r.stderr)
+        found = self.p.read("slice/001-wordfreq/review/S1.tests.md")
+        self.assertIn("- major: [tests] m.a__mutmut_2 (survived)", found)
+        self.assertIn("- major: [tests] m.b__mutmut_1 (survived)", found)
+        self.assertEqual(git(self.p.root, "log", "-1", "--format=%s").strip(), "base")
+
+    def test_with_mutation_off_the_commit_goes_through(self):
+        r = self.p.slice("commit", "S1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
 class TestFindings(Base):
     """A: the reviewer also judges the tests. Test findings are in review/Sn.tests.md and go to the test writer."""
     FILE = "slice/001-wordfreq/review/S1.tests.md"

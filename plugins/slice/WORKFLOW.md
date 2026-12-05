@@ -108,10 +108,19 @@ None.
 
 | Key | Value | Type | Note |
 |---|---|---|---|
+| mutation | off | ["off", "on"] | on: slice.py commit runs the mutation command of slice/config.md. Each surviving mutant becomes a major finding in review/Sn.tests.md for the test writer. |
 | test_rounds | 5 | int | The most test rounds of one slice. |
 | review_rounds | 3 | int | The most review rounds of one slice. |
 | delivery | commit-on-branch | delivery | How slice.py commit delivers a slice. |
 | test_order | blind-after | ["blind-after"] | blind-after: the code comes first, then a test writer that cannot see the code writes the tests. |
+
+### Policy layers
+
+A policy value with a layer changes the workflow when a project chooses that value.
+
+| Key | Value | Changes |
+|---|---|---|
+| mutation | on | {"gates": [{"at": "commit", "config": "mutation", "format": "mutmut", "id": "mutation-score", "kind": "mutation-score", "min_score": 80, "note": "The tests kill at least 80% of the mutants. A project changes the format or the score in slice/workflow.json."}]} |
 
 ## Presets
 

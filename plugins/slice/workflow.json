@@ -89,9 +89,23 @@
     "review_rounds": {"type": "int", "note": "The most review rounds of one slice."},
     "delivery": {"type": "delivery", "note": "How slice.py commit delivers a slice."},
     "test_order": {"type": "enum", "values": ["blind-after"],
-                   "note": "blind-after: the code comes first, then a test writer that cannot see the code writes the tests."}
+                   "note": "blind-after: the code comes first, then a test writer that cannot see the code writes the tests."},
+    "mutation": {
+      "type": "enum", "values": ["off", "on"],
+      "note": "on: slice.py commit runs the mutation command of slice/config.md. Each surviving mutant becomes a major finding in review/Sn.tests.md for the test writer.",
+      "layers": {
+        "on": {
+          "gates": [
+            {"id": "mutation-score", "kind": "mutation-score", "at": "commit", "config": "mutation",
+             "format": "mutmut", "min_score": 80,
+             "note": "The tests kill at least 80% of the mutants. A project changes the format or the score in slice/workflow.json."}
+          ]
+        }
+      }
+    }
   },
   "policy": {
+    "mutation": "off",
     "test_rounds": 5,
     "review_rounds": 3,
     "delivery": "commit-on-branch",

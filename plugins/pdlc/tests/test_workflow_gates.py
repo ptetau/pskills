@@ -25,6 +25,8 @@ CHANGE = ("# CH-0001 · Email templates\n\n"
 INTENT = ("# IN-0002 · Password reset\n\nStatus: building · Ticket: none · Branch: none\n\n"
           "## Changes\n\n- CH-0001 · Email templates\n{more}")
 PASS = "Result: pass\n\nProblems: none\n"
+MUTANTS = "m.a__mutmut_1: killed\nm.a__mutmut_2: survived\nm.b__mutmut_1: survived\nm.b__mutmut_2: killed\n"
+MUTATION_ON = json.dumps({"policy": {"mutation": "on"}})
 
 
 def load(path, name):
@@ -186,6 +188,25 @@ class MergeGates(CopiedBin):
         self.assertEqual(code, 0, out)
         self.assertNotIn("tests-blind", out)
 
+    def test_mutation_on_needs_a_score_over_the_minimum(self):
+        self.put("pdlc/workflow.json", MUTATION_ON)
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("mutation-score: no mutation result", out)
+        result = "pdlc/changes/CH-0001-email-templates/review/tests/mutation.json"
+        self.put(result, json.dumps({"score": 50, "survivors": ["a", "b"], "total": 4}))
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("50% of 4 mutants, under 80%: 2 survived", out)
+        self.put(result, json.dumps({"score": 90, "survivors": ["a"], "total": 10}))
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+
+    def test_mutation_off_runs_no_mutation_gate(self):
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("mutation", out)
+
     def test_a_merge_gate_with_no_code_fails_the_merge(self):
         self.edit_workflow(lambda data: data["gates"].append(
             {"id": "approved", "kind": "human-approval", "at": "merge", "note": "A person approves."}))
@@ -243,6 +264,34 @@ class PacketReviews(CopiedBin):
         self.make("compliance")
         self.assertTrue((self.folder / "compliance/packet.md").exists())
         self.assertFalse((self.folder / "compliance/result.md").exists())
+
+
+    def mutation_project(self):
+        self.put("mut.py", "print(%r)\n" % MUTANTS)
+        self.put("pdlc/config.md", "## Checks\n\n- mutation: `python3 mut.py`\n\n## Reviews\n\nNo remits line.\n")
+
+    def test_with_mutation_on_the_tests_packet_lists_the_survivors(self):
+        self.mutation_project()
+        self.put("pdlc/workflow.json", MUTATION_ON)
+        self.assertEqual(self.make("tests"), 0)
+        packet = (self.folder / "tests/packet.md").read_text()
+        self.assertIn("## Surviving mutants", packet)
+        self.assertIn("m.a__mutmut_2 (survived)", packet)
+        self.assertIn("m.b__mutmut_1 (survived)", packet)
+        result = json.loads((self.folder / "tests/mutation.json").read_text())
+        self.assertEqual((result["score"], result["total"], len(result["survivors"])), (50, 4, 2))
+
+    def test_with_mutation_off_the_tests_packet_has_no_mutants(self):
+        self.mutation_project()
+        self.assertEqual(self.make("tests"), 0)
+        self.assertNotIn("Surviving mutants", (self.folder / "tests/packet.md").read_text())
+        self.assertFalse((self.folder / "tests/mutation.json").exists())
+
+    def test_verify_with_mutation_on_writes_the_result(self):
+        self.mutation_project()
+        self.put("pdlc/workflow.json", MUTATION_ON)
+        self.assertEqual(self.make("--verify"), 0)
+        self.assertEqual(json.loads((self.folder / "tests/mutation.json").read_text())["score"], 50)
 
 
 if __name__ == "__main__":

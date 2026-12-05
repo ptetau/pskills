@@ -235,6 +235,45 @@ class PolicyLayers(unittest.TestCase):
                       "red-first, blind-after", found)
 
 
+MUTMUT = "m.a__mutmut_1: killed\nm.a__mutmut_2: survived\nm.b__mutmut_1: no tests\nm.b__mutmut_2: timeout\n"
+STRYKER = {"schemaVersion": "1", "files": {"src/a.js": {"mutants": [
+    {"id": "1", "mutatorName": "Equality", "status": "Killed", "location": {"start": {"line": 3}}},
+    {"id": "2", "mutatorName": "Boolean", "status": "Survived", "location": {"start": {"line": 7}}},
+    {"id": "3", "mutatorName": "Block", "status": "CompileError", "location": {"start": {"line": 9}}}]}}}
+
+
+class Mutation(unittest.TestCase):
+    GATE = {"id": "mutants", "kind": "mutation-score", "at": "merge", "config": "mutation",
+            "format": "mutmut", "min_score": 80}
+
+    def gate_problems(self, **change):
+        data = copy.deepcopy(BASE)
+        data["gates"].append(dict(self.GATE, **change))
+        return workflow.problems(data)
+
+    def test_a_complete_gate_is_valid(self):
+        self.assertEqual(self.gate_problems(), [])
+
+    def test_the_gate_needs_a_known_format_and_a_score_in_range(self):
+        self.assertTrue(any("format" in p for p in self.gate_problems(format="pitest")))
+        self.assertTrue(any("min_score" in p for p in self.gate_problems(min_score=120)))
+        self.assertTrue(any("config" in p for p in self.gate_problems(config="")))
+
+    def test_mutmut_lines_give_the_score_and_the_survivors(self):
+        score, survivors, total = workflow.mutation_result(MUTMUT, "mutmut")
+        self.assertEqual((score, total), (50, 4))
+        self.assertEqual(survivors, ["m.a__mutmut_2 (survived)", "m.b__mutmut_1 (no tests)"])
+
+    def test_a_stryker_report_gives_the_score_and_the_survivors(self):
+        score, survivors, total = workflow.mutation_result(json.dumps(STRYKER), "stryker-json")
+        self.assertEqual((score, total), (50, 2))
+        self.assertEqual(survivors, ["src/a.js:7 Boolean (survived)"])
+
+    def test_output_with_no_mutants_is_an_error(self):
+        with self.assertRaises(workflow.WorkflowError):
+            workflow.mutation_result("nothing here\n", "mutmut")
+
+
 class Primitives(unittest.TestCase):
     def test_the_registry_holds_the_gates_that_the_harnesses_need(self):
         needed = {"checks-pass", "lock-unchanged", "review-passed", "interface-in-specs", "acceptance-passed",

@@ -19,6 +19,7 @@ import copy
 import fnmatch
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -42,7 +43,18 @@ GATE_KINDS = {
     "security-scan": "The security scan command exits 0.",
     "no-open-major": "No review file has an open major finding.",
     "round-limit": "The rounds that ran are within the limit of the policy.",
+    "mutation-score": "The mutation tool kills at least min_score percent of the mutants.",
 }
+# The output forms that the mutation-score gate reads. The command comes from the config field
+# that the gate names in "config".
+MUTATION_FORMATS = {
+    "mutmut": "One line for each mutant, \"<name>: <status>\", as `mutmut results --all true` prints.",
+    "stryker-json": "The JSON report of Stryker, in the mutation testing report schema.",
+}
+MUTMUT_CAUGHT = {"killed", "timeout"}
+MUTMUT_MISSED = {"survived", "no tests"}
+STRYKER_CAUGHT = {"Killed", "Timeout"}
+STRYKER_MISSED = {"Survived", "NoCoverage"}
 CHECKPOINT_KINDS = {
     "ratify": "A person confirms the spec before any build.",
     "answer": "A person answers an open question, then the stage runs again.",
@@ -240,6 +252,8 @@ def problems(data):
             found.append("gate %s: unknown kind %s" % (gate.get("id"), gate.get("kind")))
         if gate.get("at") not in ("commit", "merge"):
             found.append("gate %s: at must be commit or merge" % gate.get("id"))
+        if gate.get("kind") == "mutation-score":
+            found.extend(mutation_gate_problems(gate))
     for checkpoint in data.get("checkpoints", []):
         if checkpoint.get("kind") not in CHECKPOINT_KINDS:
             found.append("checkpoint %s: unknown kind %s" % (checkpoint.get("id"), checkpoint.get("kind")))
@@ -278,6 +292,51 @@ def risk_problems(risk):
             if key not in RISK_MATCHES:
                 found.append("risk rule %s: unknown match %s" % (rule.get("id"), key))
     return found
+
+
+def mutation_gate_problems(gate):
+    found = []
+    if not isinstance(gate.get("config"), str) or not gate.get("config"):
+        found.append("gate %s: config must name the config field that holds the mutation command" % gate.get("id"))
+    if gate.get("format") not in MUTATION_FORMATS:
+        found.append("gate %s: format must be one of %s" % (gate.get("id"), ", ".join(MUTATION_FORMATS)))
+    score = gate.get("min_score")
+    if not isinstance(score, int) or isinstance(score, bool) or not 0 <= score <= 100:
+        found.append("gate %s: min_score must be a whole number from 0 to 100" % gate.get("id"))
+    return found
+
+
+def mutation_result(text, form):
+    """(score, survivors, total) from the output of a mutation tool. The score is the percent of
+    the counted mutants that the tests caught, rounded down. A survivor is a mutant that no test
+    caught. Raises WorkflowError when the output holds no counted mutant."""
+    caught, survivors = 0, []
+    if form == "mutmut":
+        for name, status in re.findall(r"^\s*(\S+):\s*([a-z][a-z ]*?)\s*$", text, re.M):
+            if status in MUTMUT_CAUGHT:
+                caught += 1
+            elif status in MUTMUT_MISSED:
+                survivors.append("%s (%s)" % (name, status))
+    elif form == "stryker-json":
+        try:
+            report = json.loads(text)
+        except ValueError as e:
+            raise WorkflowError("the mutation report is not JSON: %s" % e)
+        for path, entry in sorted(report.get("files", {}).items()):
+            for mutant in entry.get("mutants", []):
+                status = mutant.get("status")
+                if status in STRYKER_CAUGHT:
+                    caught += 1
+                elif status in STRYKER_MISSED:
+                    line = mutant.get("location", {}).get("start", {}).get("line", "?")
+                    survivors.append("%s:%s %s (%s)" % (path, line, mutant.get("mutatorName", "mutant"),
+                                                        "survived" if status == "Survived" else "no coverage"))
+    else:
+        raise WorkflowError("unknown mutation format %r" % form)
+    total = caught + len(survivors)
+    if not total:
+        raise WorkflowError("the mutation output holds no mutant in the %s format" % form)
+    return caught * 100 // total, survivors, total
 
 
 def policy_problems(types, policy):

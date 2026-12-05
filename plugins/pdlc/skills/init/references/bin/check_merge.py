@@ -54,6 +54,7 @@ Usage:
 In CI, the script reads the current branch from GITHUB_HEAD_REF when that variable is set.
 Run it from the project root. Exit code 0 means the change may merge.
 """
+import json
 import os
 import re
 import subprocess
@@ -814,6 +815,25 @@ def tests_blind_gate(change):
     return problems
 
 
+def mutation_gate(change):
+    """mutation-score: review/tests/mutation.json, from make_packets.py, holds a score of at least
+    the min_score of the gate."""
+    gate = change.gate
+    path = change.folder / "review" / "tests" / "mutation.json"
+    if not path.exists():
+        return ["mutation-score: no mutation result. Run python3 pdlc/bin/make_packets.py %s --verify"
+                % change_id(change.folder)]
+    try:
+        result = json.loads(path.read_text())
+    except ValueError:
+        return ["mutation-score: %s is not JSON" % path.relative_to(change.root).as_posix()]
+    score, total, survivors = result.get("score", 0), result.get("total", 0), result.get("survivors", [])
+    if score < gate["min_score"]:
+        return ["mutation-score: %d%% of %d mutants, under %d%%: %d survived. Send them to tests."
+                % (score, total, gate["min_score"], len(survivors))]
+    return []
+
+
 # The code of each gate kind that this script runs. The workflow names the gates.
 GATES = {
     "requirements-verified": requirements_gate,
@@ -823,6 +843,7 @@ GATES = {
     "stack-ready": stack_gate,
     "acceptance-passed": acceptance_gate,
     "tests-blind": tests_blind_gate,
+    "mutation-score": mutation_gate,
 }
 
 
@@ -843,6 +864,7 @@ def check_change(root, folder):
             problems.append("the gate %s has the kind %s, and check_merge.py has no code for it"
                             % (gate["id"], gate["kind"]))
         else:
+            change.gate = gate
             problems += run(change)
 
     for path in conflicts_with_main(root):

@@ -15,6 +15,8 @@ The harness collects facts, and the engine makes the decisions from the workflow
   harness, and the engine knows its name.
 - **Layer**: one JSON object that merges onto the workflow, for example a preset or a project
   override.
+- **Mutation**: a small change to the code, made by a mutation tool. A mutant that no test
+  fails on "survives". The score is the percent of mutants that a test caught.
 
 ## The layers
 
@@ -124,10 +126,15 @@ for each kind.
 
 | Group | Kinds |
 |---|---|
-| Gates | `checks-pass`, `lock-unchanged`, `review-passed`, `interface-in-specs`, `acceptance-passed`, `requirements-verified`, `stack-ready`, `trailers-present`, `human-approval`, `tests-pass`, `no-regression`, `security-scan`, `no-open-major`, `round-limit` |
+| Gates | `checks-pass`, `lock-unchanged`, `review-passed`, `interface-in-specs`, `acceptance-passed`, `requirements-verified`, `stack-ready`, `trailers-present`, `human-approval`, `tests-pass`, `no-regression`, `security-scan`, `no-open-major`, `round-limit`, `tests-blind`, `mutation-score` |
 | Checkpoints | `ratify`, `answer`, `approve-merge` |
+| Mutation formats | `mutmut`, `stryker-json` |
 | Delivery modes | `stacked-branches`, `commit-on-branch` |
 | Risk matches | `paths`, `dependency_files`, `diff_lines_over`, `tags` |
+
+A `mutation-score` gate has three more keys. `config` names the config field that holds the
+mutation command. `format` is a mutation format. `min_score` is the lowest score that passes,
+from 0 to 100.
 
 To add a kind, add it to `workflow.py` and to this table. Then add its code to the harness that
 runs it. After that, a team turns the kind on or off with a layer.

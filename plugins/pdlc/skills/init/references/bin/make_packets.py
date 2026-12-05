@@ -138,6 +138,40 @@ def remits(root, data=None):
     return [r.strip() for r in line.group(1).split(",") if r.strip() and r.strip() != "none"]
 
 
+def mutation_gate(data):
+    """The mutation-score gate of the effective workflow, or None when the policy is off."""
+    on = engine().effective(data)["gates"]
+    return next((g for g in data.get("gates", []) if g.get("kind") == "mutation-score" and g["id"] in on), None)
+
+
+def mutation_report(root, folder, data):
+    """With the mutation-score gate on, run the mutation command of config.md, write the result to
+    review/tests/mutation.json, and return the section of the tests packet that lists each
+    surviving mutant. With the gate off, return None and write nothing."""
+    gate = mutation_gate(data)
+    if gate is None:
+        return None
+    config = root / "pdlc" / "config.md"
+    text = config.read_text() if config.exists() else ""
+    line = re.search(r"^- %s:\s*`([^`]+)`" % re.escape(gate["config"]), text, re.M)
+    if not line:
+        return ("## Surviving mutants\n\nThe policy `mutation` is on, but config.md has no `%s:` command."
+                % gate["config"])
+    done = subprocess.run(line.group(1), shell=True, cwd=root, capture_output=True, text=True)
+    try:
+        score, survivors, total = engine().mutation_result(done.stdout, gate["format"])
+    except engine().WorkflowError as e:
+        return "## Surviving mutants\n\nThe mutation command gave no result: %s." % e
+    target = folder / "review" / "tests"
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "mutation.json").write_text(json.dumps(
+        {"score": score, "survivors": survivors, "total": total, "min_score": gate["min_score"]}, indent=2) + "\n")
+    lines = ["## Surviving mutants", "",
+             "The mutation tool caught %d%% of %d mutants. For each survivor below, no check fails. "
+             "Judge if a check is missing." % (score, total), ""]
+    return "\n".join(lines + (["- %s" % s for s in survivors] or ["- none"]))
+
+
 def acceptance_file(root):
     """A regex for the path of an acceptance file, from "acceptance file:" in pdlc/config.md,
     or None. "{intent}" in the path stands for any intent ID."""
@@ -532,6 +566,8 @@ def main(argv, root=Path(".")):
         print("%s uses the acceptance checks of its intent (Tests-Locked: acceptance). Their packet "
               "comes from python3 pdlc/bin/make_packets.py %s."
               % (args[0], field(change, "Intent") or "IN-xxxx"))
+    if verify and mutation_report(root, folder, data) and (folder / "review/tests/mutation.json").exists():
+        print("wrote %s" % (folder / "review/tests/mutation.json").relative_to(root).as_posix())
     for remit in dict.fromkeys(chosen):
         remit_file = root / "pdlc" / "reviews" / (remit + ".md")
         remit_text = remit_file.read_text() if remit_file.exists() else "# Remit: %s\n" % remit
@@ -566,6 +602,9 @@ def main(argv, root=Path(".")):
             out += [remit_text.strip() + "\n", spec_for["specification" if remit == "specification" else "other"]]
         if remit == "tests":
             out.append(material(root, base, tests, "The checks"))
+            mutants = mutation_report(root, folder, data)
+            if mutants:
+                out.append(mutants)
         elif remit == "visual":
             out.append("## The script of the recording\n")
             out.append(fence((root / script).read_text()) if (root / script).exists() else "(no visual.json)")

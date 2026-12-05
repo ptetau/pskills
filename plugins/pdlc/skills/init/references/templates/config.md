@@ -25,6 +25,9 @@ checks yet keeps its checks in `tests/`.
   intent ID goes. The "all" command must not run this file)
 - acceptance: `...` (the command that runs acceptance files. Use {files} where the files
   go)
+- mutation: none (a command that prints the result of a mutation tool, for example
+  `mutmut run; mutmut results --all true`. pdlc runs it only when the policy `mutation`
+  is `on`)
 - ID form in check names: `dotted` (`CAP-email.R3`) or `underscored` (`CAP_email_R3`). Use
   `underscored` for runners that do not accept `.` or `-` in names. Write only one of the
   two words.

@@ -844,7 +844,7 @@ def cmd_commit(root, sid, summary=""):
         check = GATES.get(gate["kind"])
         if check is None:
             raise Fail("%s: the gate %s has the kind %s, which slice does not run" % (sid, gate["id"], gate["kind"]))
-        check(root, sid, results)
+        check(root, sid, results, gate)
     cfg = config(root)
     body = summary.strip() or slice_summary(block)
     old = text
@@ -873,41 +873,67 @@ def tests_of(root, results):
     return results[0]
 
 
-def gate_tests_pass(root, sid, results):
+def gate_tests_pass(root, sid, results, gate=None):
     mine = mine_of(root, tests_of(root, results), sid)
     if not mine or any(r["status"] != "pass" for r in mine):
         raise Fail("%s: the tests fail or are missing. Run: slice.py test %s" % (sid, sid))
 
 
-def gate_no_regression(root, sid, results):
+def gate_no_regression(root, sid, results, gate=None):
     broken = regressions(root, tests_of(root, results))
     if broken:
         raise Fail("%s: %d tests outside the slice fail (tests of a done slice, or of no slice): %s" % (
             sid, len(broken), ", ".join(r["name"] for r in broken)))
 
 
-def gate_no_open_major(root, sid, results):
+def gate_no_open_major(root, sid, results, gate=None):
     for name in ("review/%s.md" % sid, "review/%s.tests.md" % sid):
         major = open_findings(read(root, name), "major")
         if major:
             raise Fail("%s: %d open major finding(s) in %s" % (sid, len(major), shown(root, name)))
 
 
-def gate_security_scan(root, sid, results):
+def gate_security_scan(root, sid, results, gate=None):
     ok, code, scan_text = run_scan(root)
     if not ok:
         raise Fail("%s: the security scan fails%s: %s. Run: slice.py scan" % (
             sid, " (exit %s)" % code if code is not None else "", scan_text.replace("\n", " | ")))
 
 
-def gate_round_limit(root, sid, results):
+def gate_round_limit(root, sid, results, gate=None):
     """slice.py round checks the round limit before each round, so the commit has nothing to check."""
 
 
 # The code of each gate kind that slice runs. A gate of another kind refuses the commit.
+def gate_mutation_score(root, sid, results, gate=None):
+    """Run the mutation command of the config, and refuse under the min_score of the gate. Each
+    surviving mutant goes to review/Sn.tests.md as a major finding, for the test writer."""
+    command = config(root).get(gate["config"], "none").strip()
+    if not command or command.lower() == "none" or command.startswith("<"):
+        raise Fail("%s: the policy mutation is on, but slice/config.md has no %s command" % (sid, gate["config"]))
+    try:
+        proc = subprocess.run(command, shell=True, cwd=root, capture_output=True, text=True,
+                              timeout=SCAN_TIMEOUT, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+        score, survivors, total = workflow.mutation_result(proc.stdout, gate["format"])
+    except subprocess.TimeoutExpired:
+        raise Fail("%s: the mutation command ran longer than %d seconds" % (sid, SCAN_TIMEOUT))
+    except workflow.WorkflowError as e:
+        raise Fail("%s: mutation-score: %s" % (sid, e))
+    if score >= gate["min_score"]:
+        return
+    name = "review/%s.tests.md" % sid
+    old = read(root, name) or "# %s test findings\n" % sid
+    old = re.sub(r"^none\s*$", "", old, flags=re.M).rstrip("\n")
+    lines = ["- major: [tests] %s: no test fails on this mutant. Add a test that fails on it." % m
+             for m in survivors]
+    write(root, name, old + "\n" + "\n".join(lines) + "\n")
+    raise Fail("%s: mutation-score: %d%% of %d mutants, under %d%%: %d survived. They are in %s"
+               % (sid, score, total, gate["min_score"], len(survivors), shown(root, name)))
+
+
 GATES = {"tests-pass": gate_tests_pass, "no-regression": gate_no_regression,
          "no-open-major": gate_no_open_major, "security-scan": gate_security_scan,
-         "round-limit": gate_round_limit}
+         "round-limit": gate_round_limit, "mutation-score": gate_mutation_score}
 
 
 def git(root, *args):

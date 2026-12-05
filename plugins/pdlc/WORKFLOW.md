@@ -148,6 +148,7 @@ None.
 | Key | Value | Type | Note |
 |---|---|---|---|
 | test_order | red-first | ["red-first", "blind-after"] | red-first: the component checks are written and locked before any app code. blind-after: the app code comes first, then a test writer that cannot see the code writes the checks. The acceptance checks come first in both, because a person approved their scenarios. |
+| mutation | off | ["off", "on"] | on: a mutation tool runs on the code of the change. The tests packet lists each surviving mutant, and the merge needs a minimum score. The command is the mutation line of the Checks section of config.md. |
 
 ### Policy layers
 
@@ -155,6 +156,7 @@ A policy value with a layer changes the workflow when a project chooses that val
 
 | Key | Value | Changes |
 |---|---|---|
+| mutation | on | {"gates": [{"at": "merge", "config": "mutation", "format": "mutmut", "id": "mutation-score", "kind": "mutation-score", "min_score": 80, "note": "The checks kill at least 80% of the mutants. make_packets.py writes the result to review/tests/mutation.json. A project changes the format or the score in its override."}]} |
 | test_order | blind-after | {"gates": [{"at": "merge", "id": "tests-blind", "kind": "tests-blind", "note": "The tests packet holds the checks and the specs, and no app file of the change. It replaces the guarantee of the red-first lock: the checks were not fitted to the code."}], "routes": {"change": [{"id": "planned", "then": "build"}]}, "stages": [{"id": "acceptance", "next": "build"}, {"id": "build", "next": "tests", "sends_back": ["acceptance"]}, {"id": "tests", "next": "verify", "sends_back": ["build"]}]} |
 
 ## Presets

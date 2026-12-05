@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** ███████░░░░░ 9/16 steps completed (56%)
+**Progress:** ████████░░░░ 10/16 steps completed (63%)
 
 ## How to use this document (read this first, every session)
 
@@ -381,7 +381,7 @@ parallel group.
   `plugins/slice/workflow.json`
 - **Depends on:** Step 8
 
-### Step 10: Mutation testing as a gate · `[ ]` AUTO · Parallel group: none
+### Step 10: Mutation testing as a gate · `[x]` AUTO · Parallel group: none
 
 - **Do:**
   1. Add the `mutation-score` gate primitive. Its arguments are a command (from a
@@ -750,4 +750,27 @@ Surprises: the pdlc build and tests skills assumed red-first, and no step of the
   red-first". No new earned words.
 Surprises: test_next.py had one class. Its helpers moved to a base class, Records, so the new
   BlindAfter class does not run the red-first tests again.
+```
+
+```
+[2026-12-05] Step 10: done
+Changed: shared/workflow/workflow.py, test_workflow.py, FORMAT.md, the two engine copies,
+  bin/workflow.json, bin/make_packets.py, bin/check_merge.py, templates/config.md (pdlc),
+  tests/test_workflow_gates.py, known.json, plugins/pdlc/WORKFLOW.md, plugins/slice/workflow.json,
+  plugins/slice/bin/slice.py, plugins/slice/templates/config.md, plugins/slice/tests/test_workflow.py,
+  plugins/slice/tests/test_slice_cli.py, plugins/slice/WORKFLOW.md
+Decided: a new gate kind, mutation-score, with three keys: config (the config field of the
+  command), format, and min_score. The engine checks the keys, and parses two formats: mutmut
+  lines ("<name>: <status>") and the Stryker JSON report. The parser lives in the engine, so
+  pdlc and slice share it.
+Decided: each harness has the policy mutation, off or on. The on value has a layer that adds the
+  gate (pdlc at merge, slice at commit), with format mutmut and min_score 80.
+Decided: pdlc runs the command in make_packets.py, for the tests packet and for --verify. It
+  writes review/tests/mutation.json, and check_merge.py reads that file. The merge does not run
+  the tool again. A low score at the merge says "Send them to tests", so the tests stage gets a
+  new packet that lists the survivors.
+Decided: slice runs the command at commit. Each survivor becomes a "- major: [tests]" line in
+  review/Sn.tests.md, which the test writer reads and the implementer cannot.
+Decided: the slice gate functions take the gate as a fourth argument, so a gate can read its keys.
+Surprises: FORMAT.md lacked tests-blind from step 9. It now lists tests-blind and mutation-score.
 ```

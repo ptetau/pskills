@@ -71,6 +71,19 @@
      "note": "The acceptance checks of the intent are locked, reviewed at the lock, unchanged, and passed at the top of the stack."}
   ],
   "policy_types": {
+    "mutation": {
+      "type": "enum", "values": ["off", "on"],
+      "note": "on: a mutation tool runs on the code of the change. The tests packet lists each surviving mutant, and the merge needs a minimum score. The command is the mutation line of the Checks section of config.md.",
+      "layers": {
+        "on": {
+          "gates": [
+            {"id": "mutation-score", "kind": "mutation-score", "at": "merge", "config": "mutation",
+             "format": "mutmut", "min_score": 80,
+             "note": "The checks kill at least 80% of the mutants. make_packets.py writes the result to review/tests/mutation.json. A project changes the format or the score in its override."}
+          ]
+        }
+      }
+    },
     "test_order": {
       "type": "enum", "values": ["red-first", "blind-after"],
       "note": "red-first: the component checks are written and locked before any app code. blind-after: the app code comes first, then a test writer that cannot see the code writes the checks. The acceptance checks come first in both, because a person approved their scenarios.",
@@ -90,7 +103,7 @@
       }
     }
   },
-  "policy": {"test_order": "red-first"},
+  "policy": {"test_order": "red-first", "mutation": "off"},
   "reviews": [
     {"id": "tests", "note": "Judges the checks against the spec, without the code, and names a wrong version that each check fails on."},
     {"id": "specification", "note": "Judges if the code does what the spec says, and the writing of the change."},
