@@ -131,6 +131,31 @@ class Rounds(Base):
             self.assertEqual(c.slice(self.p, "round", "S1", "test").returncode, 0)
 
 
+class Override(Base):
+    """slice/workflow.json in the project changes only what it names."""
+
+    def override(self, layer):
+        (Path(self.p.root) / "slice/workflow.json").write_text(json.dumps(layer))
+
+    def test_the_project_override_sets_the_round_limit(self):
+        self.override({"schema": "pskills-workflow/1", "policy": {"test_rounds": 1}})
+        self.assertEqual(self.p.slice("round", "S1", "test").returncode, 0)
+        r = self.p.slice("round", "S1", "test")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no test rounds left: 1 used", r.stderr)
+
+    def test_next_json_shows_the_policy_of_the_override(self):
+        self.override({"schema": "pskills-workflow/1", "policy": {"review_rounds": 2}})
+        found = json.loads(self.p.slice("next", "--json").stdout)
+        self.assertEqual(found["effective"]["policy"]["review_rounds"], 2)
+
+    def test_an_override_that_breaks_a_barrier_is_a_record_error(self):
+        self.override({"schema": "pskills-workflow/1", "barriers": [{"id": "implementer-no-tests", "remove": True}]})
+        r = self.p.slice("next")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("workflow", r.stderr)
+
+
 class Gates(Base):
     def setUp(self):
         super().setUp()

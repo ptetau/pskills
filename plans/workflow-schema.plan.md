@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** █████░░░░░░░ 7/16 steps completed (44%)
+**Progress:** ██████░░░░░░ 8/16 steps completed (50%)
 
 ## How to use this document (read this first, every session)
 
@@ -343,7 +343,7 @@ parallel group.
   `plugins/pdlc/WORKFLOW.md`, `plugins/slice/WORKFLOW.md`
 - **Depends on:** Steps 4, 5, and 6
 
-### Step 8: Add the project override, and migrate existing projects · `[ ]` AUTO · Parallel group: none
+### Step 8: Add the project override, and migrate existing projects · `[x]` AUTO · Parallel group: none
 
 - **Do:**
   1. pdlc init writes an empty `pdlc/workflow.json` override, with `"presets": []`. Init
@@ -706,4 +706,25 @@ Surprises: the new handoff lines pushed the intake, build, verify, and slice spe
   their word budgets. Shorter reply lines fixed it, with no new earned words.
 Surprises: check_pipeline.py required each skill to name each default pair. It needed the
   change above.
+```
+
+```
+[2026-12-05] Step 8: done
+Changed: init/references/templates/workflow.json (new), templates/config.md, templates/README.md,
+  skills/init/SKILL.md, upgrade/scripts/upgrade.py, upgrade/references/known.json,
+  tests/test_upgrade.py, plugins/slice/bin/slice.py, plugins/slice/tests/test_workflow.py,
+  plugins/slice/README.md
+Decided: the override template is references/templates/workflow.json. Init copies it to
+  pdlc/workflow.json. Upgrade does not manage it like a pdlc file: upgrade writes it only when it
+  is missing, or when the remits line moves into it.
+Decided: upgrade moves the "remits:" line out of config.md in all cases. A line with the default
+  remits leaves the override with no reviews key. A narrower line adds a "remove" entry for each
+  missing remit, and a remit that the default lacks becomes a new review.
+Decided: the config template has no remits line now. The line still wins in an old project until
+  the upgrade moves it, so check_merge.py and make_packets.py did not change.
+Decided: slice.py loads slice/workflow.json from the project root. The slice guard still loads only
+  the default: an override cannot widen a protected role or weaken a barrier, so the guard result
+  is the same.
+Surprises: init already copied the engine, because the engine lives in bin/. Upgrade already adds
+  each new bin/ file to an old project, so the engine needed no new code there.
 ```

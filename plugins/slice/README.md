@@ -76,7 +76,11 @@ hand-off between the prompts and the scripts.
 `workflow.json` at the plugin root holds the order of the stages, the gates of
 `slice.py commit`, and the policy. The policy holds the round limits, the delivery, and the
 test order.
-`WORKFLOW.md` shows the workflow as a diagram and tables. A skill does not name the next
+`WORKFLOW.md` shows the workflow as a diagram and tables.
+
+A project changes the workflow
+with an optional `slice/workflow.json`, which holds only what changes. An override cannot
+weaken a barrier. A skill does not name the next
 stage. Its reply names what `slice.py next` prints. `slice.py next --json` also gives the
 effective policy of that stage.
 

@@ -151,8 +151,10 @@ class Project(unittest.TestCase):
         pdlc = self.root / "pdlc"
         copies = {"README.md": refs / "templates/README.md", "config.md": refs / "templates/config.md"}
         for p in (refs / "templates").iterdir():
-            if p.name not in ("README.md", "config.md"):
+            if p.name not in ("README.md", "config.md", "workflow.json"):
                 copies["templates/" + p.name] = p
+        if (refs / "templates/workflow.json").exists():
+            copies["workflow.json"] = refs / "templates/workflow.json"
         for folder in ("ports", "adapters", "bin", "reviews"):
             for p in (refs / folder).iterdir():
                 if p.is_file():
@@ -512,6 +514,60 @@ class CommandScripts(Project):
                               cwd=self.root, env=ENV, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("Set up pdlc", done.stdout)
+
+
+class WorkflowOverride(Project):
+    """The project override pdlc/workflow.json, and the move of the remits line of config.md."""
+
+    def make_old_project(self, remits):
+        (self.root / "pdlc/workflow.json").unlink()
+        config = self.pdlc("config.md").replace("## Reviews\n", "## Reviews\n\n- remits: %s\n" % remits, 1)
+        (self.root / "pdlc/config.md").write_text(config)
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-qm", "old project")
+
+    def explain_reviews(self):
+        done = subprocess.run([sys.executable, str(self.root / "pdlc/bin/workflow.py"), "explain",
+                               str(self.root / "pdlc/bin/workflow.json"), "--override",
+                               str(self.root / "pdlc/workflow.json"), "--json"],
+                              env=ENV, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout)["reviews"]
+
+    def test_init_writes_an_override_with_no_presets(self):
+        override = json.loads(self.pdlc("workflow.json"))
+        self.assertEqual(override["presets"], [])
+        self.assertEqual(set(override) - {"schema", "note", "presets"}, set())
+        self.assertNotRegex(self.pdlc("config.md"), r"(?m)^- remits:")
+
+    def test_a_narrow_remits_line_moves_to_the_override(self):
+        self.make_old_project("tests, security")
+        self.apply()
+        override = json.loads(self.pdlc("workflow.json"))
+        removed = sorted(r["id"] for r in override["reviews"] if r.get("remove"))
+        self.assertEqual(removed, ["compliance", "privacy", "quality", "specification", "visual"])
+        self.assertNotRegex(self.pdlc("config.md"), r"(?m)^- remits:")
+        self.assertEqual(self.explain_reviews(), ["tests", "security"])
+        self.assertEqual(git(self.root, "status", "--porcelain"), "")
+
+    def test_the_default_remits_line_leaves_the_reviews_alone(self):
+        self.make_old_project("tests, specification, security, quality, compliance, privacy, visual")
+        self.apply()
+        self.assertNotIn("reviews", json.loads(self.pdlc("workflow.json")))
+        self.assertNotRegex(self.pdlc("config.md"), r"(?m)^- remits:")
+
+    def test_an_existing_override_is_kept(self):
+        mine = {"schema": "pskills-workflow/1", "presets": [], "policy": {}}
+        (self.root / "pdlc/workflow.json").write_text(json.dumps(mine))
+        git(self.root, "commit", "-qam", "my override")
+        self.apply()
+        self.assertEqual(json.loads(self.pdlc("workflow.json")), mine)
+
+    def test_plan_reports_the_move_and_writes_nothing(self):
+        self.make_old_project("tests, security")
+        done = self.run_script("plan")
+        self.assertIn("remits", done.stdout)
+        self.assertFalse((self.root / "pdlc/workflow.json").exists())
 
 
 class KnownFiles(unittest.TestCase):

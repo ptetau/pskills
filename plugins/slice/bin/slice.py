@@ -78,11 +78,12 @@ class Fail(Exception):
         self.code = code
 
 
-def flow():
-    """The effective workflow: workflow.json at the plugin root. It holds the stage order, the gates,
-    and the policy (the round limits)."""
+def flow(root=None):
+    """The effective workflow: workflow.json at the plugin root, then the project override
+    slice/workflow.json when the project has one. It holds the stage order, the gates, and the
+    policy (the round limits)."""
     try:
-        return workflow.load(WORKFLOW)
+        return workflow.load(WORKFLOW, os.path.join(root, "slice", "workflow.json") if root else None)
     except (OSError, workflow.WorkflowError) as e:
         raise Fail("the workflow cannot load: %s" % e, 2)
 
@@ -393,7 +394,7 @@ def next_step(root):
 def next_route(root):
     """The next step as (line, stage, Sn). The stage and Sn are None when the line has none.
     This function collects the facts. The routes of workflow.json pick the order."""
-    data = flow()
+    data = flow(root)
     rows = []
     facts = spec_facts(root, rows)
     any_stopped = any(r[1] == "stopped" for r in rows)
@@ -425,7 +426,7 @@ def cmd_next(root, as_json=False):
         return 0
     found = {"next": line, "stage": stage, "id": sid, "effective": None}
     if stage:
-        found["effective"] = workflow.effective(flow(), stage=stage)
+        found["effective"] = workflow.effective(flow(root), stage=stage)
     print(json.dumps(found, indent=2, sort_keys=True))
     return 0
 
@@ -442,7 +443,7 @@ def cmd_status(root):
     covered = set(re.findall(r"R\d+", " ".join(get_field(text[s[2]:s[3]], "Requirements") for s in slices)))
     uncovered = [r for r in reqs if r not in covered]
     gaps = domain_gaps(root, reqs)
-    data = flow()
+    data = flow(root)
     print("spec folder: %s" % spec_name(root))
     print("spec: %s" % spec)
     if reqs:
@@ -478,7 +479,7 @@ def cmd_set(root, sid, status, reason):
 def cmd_round(root, sid, kind):
     if kind not in FIELDS:
         raise Fail("round kind must be test or review", 2)
-    data = flow()
+    data = flow(root)
     text, _ = load_slices(root)
     sec = find(text, sid)
     used = int(get_field(text[sec[2]:sec[3]], FIELDS[kind]) or 0)
@@ -835,7 +836,7 @@ def cmd_commit(root, sid, summary=""):
     status, _ = status_of(block)
     if status in ("done", "stopped"):
         raise Fail("%s is %s: it cannot be committed" % (sid, status))
-    data = flow()
+    data = flow(root)
     if data["policy"].get("delivery") != "commit-on-branch":
         raise Fail("%s: slice delivers only with commit-on-branch, not %s" % (sid, data["policy"].get("delivery")))
     results = []

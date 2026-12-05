@@ -32,9 +32,8 @@ checks yet keeps its checks in `tests/`.
 ## Reviews
 
 Each remit is a separate, independent review. The files in `pdlc/reviews/` give the
-details of each remit.
-
-- remits: tests, specification, security, quality, compliance, privacy, visual
+details of each remit. The `reviews` of `pdlc/workflow.json` choose the remits that run. An
+old `- remits:` line here still wins, and `/pdlc:upgrade` moves it to `pdlc/workflow.json`.
 
 ## Visual
 
