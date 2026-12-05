@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Tests for the shared workflow engine: layers, validation, primitives, and routes.
+Run: python3 shared/workflow/test_workflow.py"""
+import copy
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.dont_write_bytecode = True
+
+import workflow  # noqa: E402
+
+BASE = {
+    "schema": "pskills-workflow/1",
+    "harness": "test",
+    "entities": {"item": {"statuses": ["new", "done"]}},
+    "paths": {"checks": {"config": "check folders"}, "app": {"globs": ["src/**"]}},
+    "roles": {
+        "builder": {"agent": "t:builder", "read": ["app", "checks"], "write": ["app"]},
+        "test-writer": {"agent": "t:test-writer", "read": ["checks"], "write": ["checks"]},
+    },
+    "barriers": [
+        {"id": "builder-no-checks", "role": "builder", "deny": "write", "paths": "checks",
+         "note": "The builder cannot change the checks."},
+        {"id": "writer-no-app", "role": "test-writer", "deny": "read", "paths": "app"},
+    ],
+    "stages": [{"id": "make", "entity": "item", "role": "builder"},
+               {"id": "check", "entity": "item", "role": "test-writer"}],
+    "routes": {"item": [{"id": "new", "when": {"status": "new"}, "then": "check"},
+                        {"id": "rest", "then": "make"}]},
+    "gates": [{"id": "pass", "kind": "checks-pass", "at": "merge"}],
+    "reviews": [{"id": "security"}, {"id": "privacy", "when": {"touches_personal_data": True}}],
+    "checkpoints": [{"id": "approve", "kind": "approve-merge"}],
+    "risk": {"tiers": ["low", "standard", "high"], "default": "standard", "reviewer_can_raise": True,
+             "rules": [{"id": "auth", "tier": "high", "match": {"paths": ["auth/**"]}}]},
+    "policy_types": {"test_order": {"type": "enum", "values": ["red-first", "blind-after"]},
+                     "delivery": {"type": "delivery"}, "rounds": {"type": "int"}},
+    "policy": {"test_order": "red-first", "delivery": "stacked-branches", "rounds": 3},
+    "presets": {"fast": {"policy": {"rounds": 1}}, "lean": {"reviews": [{"id": "privacy", "remove": True}]}},
+}
+
+
+def write(folder, name, data):
+    path = Path(folder) / name
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+class Layers(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.default = write(self.tmp.name, "workflow.json", BASE)
+
+    def test_the_default_alone_loads(self):
+        self.assertEqual(workflow.load(self.default)["policy"]["rounds"], 3)
+
+    def test_a_part_file_merges_into_the_default(self):
+        write(self.tmp.name, "workflow.extra.json", {"gates": [{"id": "scan", "kind": "security-scan", "at": "commit"}]})
+        gates = [g["id"] for g in workflow.load(self.default)["gates"]]
+        self.assertEqual(gates, ["pass", "scan"])
+
+    def test_an_override_replaces_a_scalar_and_merges_a_list_by_id(self):
+        override = write(self.tmp.name, "override.json",
+                         {"policy": {"rounds": 5}, "gates": [{"id": "pass", "at": "commit"}]})
+        loaded = workflow.load(self.default, override)
+        self.assertEqual(loaded["policy"]["rounds"], 5)
+        self.assertEqual(loaded["policy"]["test_order"], "red-first")
+        self.assertEqual(loaded["gates"], [{"id": "pass", "kind": "checks-pass", "at": "commit"}])
+
+    def test_remove_drops_an_item(self):
+        override = write(self.tmp.name, "override.json", {"reviews": [{"id": "privacy", "remove": True}]})
+        self.assertEqual([r["id"] for r in workflow.load(self.default, override)["reviews"]], ["security"])
+
+    def test_presets_apply_in_order_before_the_override(self):
+        override = write(self.tmp.name, "override.json", {"presets": ["fast", "lean"], "policy": {"test_order": "blind-after"}})
+        loaded = workflow.load(self.default, override)
+        self.assertEqual(loaded["policy"], {"test_order": "blind-after", "delivery": "stacked-branches", "rounds": 1})
+        self.assertEqual([r["id"] for r in loaded["reviews"]], ["security"])
+
+    def test_an_unknown_preset_is_an_error(self):
+        override = write(self.tmp.name, "override.json", {"presets": ["nope"]})
+        with self.assertRaisesRegex(workflow.WorkflowError, "nope"):
+            workflow.load(self.default, override)
+
+    def test_a_missing_override_file_is_no_override(self):
+        self.assertEqual(workflow.load(self.default, Path(self.tmp.name) / "absent.json")["policy"]["rounds"], 3)
+
+
+class Validate(unittest.TestCase):
+    def problems(self, change):
+        data = copy.deepcopy(BASE)
+        change(data)
+        return workflow.problems(data)
+
+    def test_the_base_is_valid(self):
+        self.assertEqual(workflow.problems(BASE), [])
+
+    def test_a_role_that_breaks_a_barrier_is_refused(self):
+        found = self.problems(lambda d: d["roles"]["builder"]["write"].append("checks"))
+        self.assertTrue(any("builder-no-checks" in p for p in found), found)
+
+    def test_a_read_barrier_is_refused_too(self):
+        found = self.problems(lambda d: d["roles"]["test-writer"]["read"].append("app"))
+        self.assertTrue(any("writer-no-app" in p for p in found), found)
+
+    def test_an_override_cannot_remove_a_barrier(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            default = write(tmp, "workflow.json", BASE)
+            override = write(tmp, "override.json", {"barriers": [{"id": "builder-no-checks", "remove": True}],
+                                                    "roles": {"builder": {"write": ["app", "checks"]}}})
+            with self.assertRaisesRegex(workflow.WorkflowError, "builder-no-checks"):
+                workflow.load(default, override)
+
+    def test_an_override_cannot_change_a_barrier(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            default = write(tmp, "workflow.json", BASE)
+            override = write(tmp, "override.json", {"barriers": [{"id": "builder-no-checks", "paths": "app"}]})
+            with self.assertRaisesRegex(workflow.WorkflowError, "builder-no-checks"):
+                workflow.load(default, override)
+
+    def test_an_unknown_gate_kind_is_refused(self):
+        found = self.problems(lambda d: d["gates"].append({"id": "x", "kind": "vibes", "at": "merge"}))
+        self.assertTrue(any("vibes" in p for p in found), found)
+
+    def test_an_unknown_checkpoint_kind_is_refused(self):
+        found = self.problems(lambda d: d["checkpoints"].append({"id": "x", "kind": "wave"}))
+        self.assertTrue(any("wave" in p for p in found), found)
+
+    def test_a_route_to_a_missing_stage_is_refused(self):
+        found = self.problems(lambda d: d["routes"]["item"].append({"id": "x", "then": "ship"}))
+        self.assertTrue(any("ship" in p for p in found), found)
+
+    def test_a_role_with_a_missing_path_set_is_refused(self):
+        found = self.problems(lambda d: d["roles"]["builder"]["read"].append("docs"))
+        self.assertTrue(any("docs" in p for p in found), found)
+
+    def test_a_stage_with_a_missing_role_is_refused(self):
+        found = self.problems(lambda d: d["stages"].append({"id": "x", "entity": "item", "role": "ghost"}))
+        self.assertTrue(any("ghost" in p for p in found), found)
+
+    def test_a_policy_value_must_fit_its_type(self):
+        found = self.problems(lambda d: d["policy"].update(test_order="sideways"))
+        self.assertTrue(any("sideways" in p for p in found), found)
+        found = self.problems(lambda d: d["policy"].update(rounds="three"))
+        self.assertTrue(any("rounds" in p for p in found), found)
+
+    def test_an_undeclared_policy_key_is_refused(self):
+        found = self.problems(lambda d: d["policy"].update(speed="max"))
+        self.assertTrue(any("speed" in p for p in found), found)
+
+    def test_a_delivery_policy_must_name_a_known_mode(self):
+        found = self.problems(lambda d: d["policy"].update(delivery="carrier-pigeon"))
+        self.assertTrue(any("carrier-pigeon" in p for p in found), found)
+
+    def test_a_risk_rule_must_name_a_tier_and_known_matches(self):
+        found = self.problems(lambda d: d["risk"]["rules"].append({"id": "x", "tier": "huge", "match": {"moon": 1}}))
+        self.assertTrue(any("huge" in p for p in found), found)
+        self.assertTrue(any("moon" in p for p in found), found)
+
+
+class Primitives(unittest.TestCase):
+    def test_the_registry_holds_the_gates_that_the_harnesses_need(self):
+        needed = {"checks-pass", "lock-unchanged", "review-passed", "interface-in-specs", "acceptance-passed",
+                  "requirements-verified", "stack-ready", "trailers-present", "human-approval",
+                  "tests-pass", "no-regression", "security-scan", "no-open-major", "round-limit"}
+        self.assertEqual(needed - set(workflow.GATE_KINDS), set())
+
+    def test_the_registry_holds_the_checkpoints_and_delivery_modes(self):
+        self.assertEqual({"ratify", "answer", "approve-merge"} - set(workflow.CHECKPOINT_KINDS), set())
+        self.assertEqual({"stacked-branches", "commit-on-branch"} - set(workflow.DELIVERY_MODES), set())
+
+
+class Routes(unittest.TestCase):
+    def test_the_first_matching_rule_wins(self):
+        self.assertEqual(workflow.route(BASE, "item", {"status": "new"}), ("stage", "check", None))
+        self.assertEqual(workflow.route(BASE, "item", {"status": "done"}), ("stage", "make", None))
+
+
+class Cli(unittest.TestCase):
+    def test_validate_exits_1_on_a_problem(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = copy.deepcopy(BASE)
+            bad["roles"]["builder"]["write"].append("checks")
+            path = write(tmp, "workflow.json", bad)
+            done = subprocess.run([sys.executable, str(HERE / "workflow.py"), "validate", str(path)],
+                                  capture_output=True, text=True)
+            self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+            self.assertIn("builder-no-checks", done.stdout)
+            path = write(tmp, "workflow.json", BASE)
+            done = subprocess.run([sys.executable, str(HERE / "workflow.py"), "validate", str(path)],
+                                  capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

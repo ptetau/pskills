@@ -14,6 +14,8 @@ improve-writing/scripts/check_writing.py
                                      blueprint/scripts/check_writing.py
                                      quiz-visual/scripts/check_writing.py
 decompose/references/c4.md           blueprint/references/c4.md
+shared/workflow/workflow.py          plugins/pdlc/skills/init/references/bin/workflow.py
+                                     plugins/slice/bin/workflow.py
 
 Usage:
   python scripts/sync_shared.py           write each copy
@@ -73,6 +75,9 @@ def copies():
         out.append((ROOT / skill / "scripts" / "check_writing.py", linter))
     c4 = (ROOT / "decompose/references/c4.md").read_text(encoding="utf-8")
     out.append((ROOT / "blueprint/references/c4.md", c4))
+    engine = (ROOT / "shared/workflow/workflow.py").read_text(encoding="utf-8")
+    for dest in ("plugins/pdlc/skills/init/references/bin/workflow.py", "plugins/slice/bin/workflow.py"):
+        out.append((ROOT / dest, engine))
     return out
 
 

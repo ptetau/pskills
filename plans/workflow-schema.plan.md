@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** █░░░░░░░░░░░ 1/16 steps completed (6%)
+**Progress:** ██░░░░░░░░░░ 2/16 steps completed (13%)
 
 ## How to use this document (read this first, every session)
 
@@ -212,7 +212,7 @@ parallel group.
   `plugins/pdlc/skills/init/references/bin/workflow.py`
 - **Depends on:** none
 
-### Step 2: Complete the schema format, the layers, and the validator · `[ ]` AUTO · Parallel group: none
+### Step 2: Complete the schema format, the layers, and the validator · `[x]` AUTO · Parallel group: none
 
 - **Do:**
   1. Write `shared/workflow/FORMAT.md`. It gives each top-level key of "The schema in
@@ -569,4 +569,21 @@ Surprises: each new file in bin/ needs a known.json update (scripts/pdlc_known_f
   test_upgrade.KnownFiles fails. Each later step that changes bin/ must run it.
 Surprises: the entity name "change" is also a stage name. The no-stage-names test ignores the
   entity argument of workflow.route.
+```
+
+```
+[2026-12-05] Step 2: done
+Changed: shared/workflow/workflow.py, shared/workflow/test_workflow.py (new),
+  shared/workflow/FORMAT.md (new), scripts/sync_shared.py, the two engine copies
+  (plugins/pdlc/skills/init/references/bin/workflow.py, plugins/slice/bin/workflow.py),
+  plugins/pdlc/skills/upgrade/references/known.json
+Decided: load(default, override) is the signature. The default layer is workflow.json plus each
+  workflow.<part>.json beside it, in name order. The presets come from the default's "presets", in
+  the order that the override lists them. The result records "applied_presets".
+Decided: the validator also treats a role that can write a path set as able to read it, so a
+  read barrier also refuses write access.
+Decided: an override cannot remove or change a barrier of the default: load() compares each
+  default barrier with the effective one.
+Decided: the policy types are enum, bool, int, and delivery (a known delivery mode).
+Surprises: none.
 ```
