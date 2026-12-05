@@ -70,6 +70,7 @@ DELIVERY_MODES = {
     "stacked-branches": "A branch for each change, stacked on the branch below, with a pull request each.",
     "commit-on-branch": "One commit for each unit of work, on the current branch.",
     "pr-per-slice": "A branch for each unit of work, made from the current branch, for one pull request each.",
+    "native-stack": "Stacked branches whose pull requests make one GitHub stack, which lands through the merge queue.",
 }
 RISK_MATCHES = {
     "paths": "A changed file matches one of these globs.",
@@ -438,11 +439,14 @@ def policy_problems(types, policy):
         for value in layers:
             if spec.get("type") != "enum" or value not in spec.get("values", []):
                 found.append("policy type %s: a layer needs a value of an enum, not %r" % (name, value))
+        if spec.get("type") == "delivery":
+            found.extend("policy type %s: %r is not a delivery mode" % (name, mode)
+                         for mode in spec.get("values", []) if mode not in DELIVERY_MODES)
     for name, value in policy.items():
         spec = types.get(name)
         if spec is None:
             found.append("policy %s: not declared in policy_types" % name)
-        elif spec.get("type") == "enum" and not fits(spec, value):
+        elif (spec.get("type") == "enum" or "values" in spec) and not fits(spec, value):
             found.append("policy %s: %r is not a permitted value. This workflow supports only %s"
                          % (name, value, ", ".join(spec.get("values", []))))
         elif not fits(spec, value):
@@ -459,7 +463,7 @@ def fits(spec, value):
     if kind == "int":
         return isinstance(value, int) and not isinstance(value, bool)
     if kind == "delivery":
-        return value in DELIVERY_MODES
+        return value in DELIVERY_MODES and value in spec.get("values", [value])
     return False
 
 

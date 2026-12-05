@@ -158,6 +158,7 @@ Tiers: low, standard, high. Default: standard. A reviewer can raise the tier: ye
 
 | Key | Value | Type | Note |
 |---|---|---|---|
+| delivery | stacked-branches | ["stacked-branches", "native-stack"] | How the delivery-github adapter proposes the changes of an intent. stacked-branches: a pull request for each change, and the person merges them bottom first. native-stack: the same pull requests make one GitHub stack (native_stack.py), and the stack lands through the merge queue. |
 | test_order | red-first | ["red-first", "blind-after"] | red-first: the component checks are written and locked before any app code. blind-after: the app code comes first, then a test writer that cannot see the code writes the checks. The acceptance checks come first in both, because a person approved their scenarios. |
 | mutation | off | ["off", "on"] | on: a mutation tool runs on the code of the change. The tests packet lists each surviving mutant, and the merge needs a minimum score. The command is the mutation line of the Checks section of config.md. |
 | provenance | off | ["off", "on"] | on: each pdlc commit carries the trailer Assisted-by: <agent>:<model>, and the commit hook checks it. Add it with --trailer, or once with git config pdlc.trailer. |

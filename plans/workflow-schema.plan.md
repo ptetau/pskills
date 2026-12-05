@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** ██████████░░ 13/16 steps completed (81%)
+**Progress:** ██████████░░ 14/16 steps completed (88%)
 
 ## How to use this document (read this first, every session)
 
@@ -461,7 +461,7 @@ parallel group.
   `plugins/pdlc/skills/board/SKILL.md`, `plugins/slice/bin/slice.py`, tests of both plugins
 - **Depends on:** Step 12
 
-### Step 14: Native stacked pull requests · `[ ]` AUTO · Parallel group: P2
+### Step 14: Native stacked pull requests · `[x]` AUTO · Parallel group: P2
 
 - **Do:**
   1. Read the GitHub changelog of 6 October 2026 for the stacked pull request API.
@@ -833,4 +833,20 @@ Decided: the engine owns the outcome counts (read_commits, outcomes). pdlc.py ou
 Decided: the board shows the counts of pdlc.py outcomes on each card.
 Surprises: the bench counts the writing findings of the default specs. One more trailer in the
   order sentence made it 26 words, so the sentence was split.
+
+[2026-12-05] Step 14: done
+Changed: shared/workflow/workflow.py (and its copies), shared/workflow/FORMAT.md,
+  shared/workflow/test_workflow.py, pdlc workflow.json, adapters/delivery-github.md, the new
+  bin/native_stack.py and tests/test_native_stack.py, plugins/pdlc/WORKFLOW.md, known.json.
+Decided: the API shape comes from the GitHub REST docs that the changelog links to: the
+  stacks endpoints (version 2026-03-10) and merge-async with merge_action merge_queue.
+Decided: delivery is a policy of type "delivery" with a "values" list, not an enum. Thus the
+  engine checks each value against its registry and against the list of the workflow.
+Decided: native_stack.py stack makes the stack from the "Changes" list of the intent, bottom
+  first, or adds new pull requests at the top. native_stack.py queue runs the merge check of
+  each change, then queues the top pull request. Only a person runs queue, or tells the agent
+  to run it. When a GitHub call fails (exit 3), the adapter falls back to stacked-branches.
+Surprises: the agent worktree started at an old commit, so the agent fast-forwarded it to the
+  plan branch. The slice delivery type has no "values" list, so a slice override can select
+  native-stack. slice.py commit then refuses it.
 ```

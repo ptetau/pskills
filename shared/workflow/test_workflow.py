@@ -328,7 +328,35 @@ class Primitives(unittest.TestCase):
 
     def test_the_registry_holds_the_checkpoints_and_delivery_modes(self):
         self.assertEqual({"ratify", "answer", "approve-merge"} - set(workflow.CHECKPOINT_KINDS), set())
-        self.assertEqual({"stacked-branches", "commit-on-branch"} - set(workflow.DELIVERY_MODES), set())
+        self.assertEqual({"stacked-branches", "commit-on-branch", "pr-per-slice", "native-stack"}
+                         - set(workflow.DELIVERY_MODES), set())
+
+
+class DeliveryValues(unittest.TestCase):
+    """A delivery type can list the modes that its harness supports, in `values`."""
+
+    def data(self, values, chosen):
+        data = copy.deepcopy(BASE)
+        data["policy_types"]["delivery"]["values"] = values
+        data["policy"]["delivery"] = chosen
+        return data
+
+    def test_a_listed_mode_is_valid(self):
+        self.assertEqual(workflow.problems(self.data(["stacked-branches", "native-stack"], "native-stack")), [])
+
+    def test_a_known_mode_that_is_not_listed_names_the_supported_ones(self):
+        found = workflow.problems(self.data(["stacked-branches", "native-stack"], "pr-per-slice"))
+        self.assertIn("policy delivery: 'pr-per-slice' is not a permitted value. This workflow supports only "
+                      "stacked-branches, native-stack", found)
+
+    def test_each_listed_value_must_be_a_known_mode(self):
+        found = workflow.problems(self.data(["stacked-branches", "carrier-pigeon"], "stacked-branches"))
+        self.assertTrue(any("carrier-pigeon" in p for p in found), found)
+
+    def test_with_no_values_any_known_mode_fits(self):
+        data = copy.deepcopy(BASE)
+        data["policy"]["delivery"] = "native-stack"
+        self.assertEqual(workflow.problems(data), [])
 
 
 class Routes(unittest.TestCase):

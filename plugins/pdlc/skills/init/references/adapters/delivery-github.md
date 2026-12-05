@@ -31,6 +31,28 @@ The delivery-github adapter fills the delivery port with git and GitHub pull req
 - **merged?**: find if the pull request is merged. If there is no pull request, and
   `git merge-base --is-ancestor <branch> main` succeeds, the branch counts as merged.
 
+## Delivery modes
+
+The policy `delivery` selects the mode. To read it, run `python3 pdlc/bin/workflow.py
+explain pdlc/bin/workflow.json --override pdlc/workflow.json`, and read the `policy:` line.
+
+- `stacked-branches` (the default): the operations above.
+- `native-stack`: the same branches and pull requests make one GitHub stack. The stack lands
+  through the merge queue. Each operation above applies, with these changes:
+  - **propose**: after you open the pull request, run `python3 pdlc/bin/native_stack.py
+    stack IN-xxxx` (the intent of the change). The script makes the stack from the open
+    pull requests of the intent, bottom first, or adds the new pull requests to the top.
+  - Do not retarget a pull request when the pull request below it merges. GitHub rebases
+    the stack and retargets it.
+  - Under "Merge together", tell the user that the changes are one GitHub stack. After a
+    person approves the merge, the person runs `python3 pdlc/bin/native_stack.py queue
+    IN-xxxx`, or tells you to run it. The script runs the merge check of each change. Then
+    it adds the top pull request to the merge queue, and the full stack lands as one merge
+    group. Do not run `queue` without the approval of a person.
+  - When `native_stack.py` exits with 3 (a GitHub call failed), tell the user its message.
+    Then continue as for `stacked-branches`. A call fails, for example, when stacked pull
+    requests are off in the repository, or when its base branch has no merge queue.
+
 If you do not have GitHub access, push the branch and then stop. Tell the user the name of
 the branch.
 

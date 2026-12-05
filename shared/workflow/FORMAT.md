@@ -66,7 +66,7 @@ generated `WORKFLOW.md` shows each note.
 | `reviews` | Each review remit: `id`, optional `when`, and optional `raises_risk` (its "Risk:" line can raise the tier) |
 | `checkpoints` | Each human stop: `id`, `kind`, optional `stage` and `when` |
 | `risk` | `tiers`, the `default` tier, `reviewer_can_raise`, and ordered `rules` with a `tier` and a `match` |
-| `policy_types` | The type of each policy key: `enum` (with `values`), `bool`, `int`, or `delivery`. An `enum` can have `layers` |
+| `policy_types` | The type of each policy key: `enum` (with `values`), `bool`, `int`, or `delivery` (with optional `values`). An `enum` can have `layers` |
 | `policy` | The value of each policy key |
 | `presets` | Named layers that a project can apply |
 
@@ -129,12 +129,17 @@ for each kind.
 | Gates | `checks-pass`, `lock-unchanged`, `review-passed`, `interface-in-specs`, `acceptance-passed`, `requirements-verified`, `stack-ready`, `trailers-present`, `human-approval`, `tests-pass`, `no-regression`, `security-scan`, `no-open-major`, `round-limit`, `tests-blind`, `mutation-score` |
 | Checkpoints | `ratify`, `answer`, `approve-merge` |
 | Mutation formats | `mutmut`, `stryker-json` |
-| Delivery modes | `stacked-branches`, `commit-on-branch`, `pr-per-slice` |
+| Delivery modes | `stacked-branches`, `commit-on-branch`, `pr-per-slice`, `native-stack` |
 | Risk matches | `paths`, `only_paths`, `dependency_files`, `diff_lines_over`, `tags` |
 
 A `mutation-score` gate has three more keys. `config` names the config field that holds the
 mutation command. `format` is a mutation format. `min_score` is the lowest score that passes,
 from 0 to 100.
+
+A `delivery` policy type can have `values`: the delivery modes that the harness runs. Each
+value must be a delivery mode. Then the policy can select only a listed mode. With no `values`,
+the policy can select any delivery mode. For example, pdlc lists `stacked-branches` and
+`native-stack`.
 
 A `trailers-present` gate has the key `trailers`. It maps each trailer name to the shape of its
 value, for example `{"Assisted-by": "<agent>:<model>"}`. Each `<part>` in a shape is one part
