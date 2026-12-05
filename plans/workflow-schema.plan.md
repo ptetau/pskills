@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** ██░░░░░░░░░░ 3/16 steps completed (19%)
+**Progress:** ███░░░░░░░░░ 4/16 steps completed (25%)
 
 ## How to use this document (read this first, every session)
 
@@ -259,7 +259,7 @@ parallel group.
 - **Touches:** `shared/workflow/**`, `plugins/pdlc/WORKFLOW.md`, the two engine copies
 - **Depends on:** Step 2
 
-### Step 4: Move the pdlc gates and remits into the schema · `[ ]` AUTO · Parallel group: P1
+### Step 4: Move the pdlc gates and remits into the schema · `[x]` AUTO · Parallel group: P1
 
 - **Do:**
   1. Encode the gates of `check_merge.py` and the remits of `make_packets.py` as `gates`
@@ -602,4 +602,24 @@ Decided: explain takes --facts {"entity", "facts"}. The fact "risk" holds the co
   gate, review, or checkpoint can use "when": {"risk": ...}. Risk evaluation (risk_tier) is in the
   engine now, with the reviewer raise. Step 11 adds the policy and the presets on top of it.
 Surprises: none.
+```
+
+```
+[2026-12-05] Step 4: done (parallel group P1, run by an agent in a worktree)
+Changed: bin/check_merge.py, bin/make_packets.py, bin/workflow.json (gates and reviews),
+  tests/test_workflow_gates.py (new, 17 tests), skills/upgrade/references/known.json
+Decided: six merge gates: requirements-verified (it also checks the assumption markers),
+  interface-in-specs, lock-unchanged, review-passed, stack-ready, and acceptance-passed. Each gate
+  kind maps to its check function in a GATES table. A merge gate whose kind has no code fails the
+  merge.
+Decided: the remits: line of config.md still wins when it exists. Step 8 migrates it.
+Decided: both scripts load the project override pdlc/workflow.json when it exists. pdlc.py next does
+  not yet. Step 8 aligns them.
+Decided: the engine import in check_merge.py is lazy, because test_check_order copies
+  check_merge.py into a project with no workflow.py.
+Surprises: the compliance skip needs "rules listed OR a dependency file changed". The engine has
+  only AND, so the agent wrote it as a dict fact inside a not-list. The main thread replaces this
+  with an "any" condition in the engine fix after this group.
+Surprises: two checks have no gate kind: a conflict with main, and a change that is already
+  merged. They always run, after the gates.
 ```

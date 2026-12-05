@@ -55,5 +55,29 @@
       {"id": "testing", "when": {"status": "testing"}, "then": "tests"},
       {"id": "building", "then": "build"}
     ]
-  }
+  },
+  "gates": [
+    {"id": "requirements-verified", "kind": "requirements-verified", "at": "merge",
+     "note": "Each requirement of the change is verified, each retired one is gone from its spec, and each assumption marker starts with \"(assumed\"."},
+    {"id": "interface-in-specs", "kind": "interface-in-specs", "at": "merge",
+     "note": "Each Interface entry of the change is in the Interface of its spec, with the same errors, and is not proposed there."},
+    {"id": "lock-unchanged", "kind": "lock-unchanged", "at": "merge",
+     "note": "The checks of the change are locked, and no check file changed after the lock."},
+    {"id": "review-passed", "kind": "review-passed", "at": "merge",
+     "note": "Each review that runs passed. The tests review judged the current lock, and names a wrong version for each check."},
+    {"id": "stack-ready", "kind": "stack-ready", "at": "merge",
+     "note": "Each other change of the intent is in review, merged, or cancelled, so the changes of the intent merge together."},
+    {"id": "acceptance-passed", "kind": "acceptance-passed", "at": "merge",
+     "note": "The acceptance checks of the intent are locked, reviewed at the lock, unchanged, and passed at the top of the stack."}
+  ],
+  "reviews": [
+    {"id": "tests", "note": "Judges the checks against the spec, without the code, and names a wrong version that each check fails on."},
+    {"id": "specification", "note": "Judges if the code does what the spec says, and the writing of the change."},
+    {"id": "security", "note": "Judges if the change is safe."},
+    {"id": "quality", "note": "Judges if the code is easy to read and change."},
+    {"id": "compliance", "when": {"compliance": {"not": [{"rules_listed": false, "dependency_files": false}]}},
+     "note": "Judges the change against the rules of the project. Skipped when the project lists no rules and the change touches no dependency file: make_packets.py then writes a pass result."},
+    {"id": "privacy", "note": "Judges how the change treats personal data."},
+    {"id": "visual", "note": "Judges the frames of the recording, in /pdlc:show."}
+  ]
 }
