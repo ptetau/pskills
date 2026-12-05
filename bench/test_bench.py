@@ -3297,7 +3297,9 @@ class SliceHarnessTest(unittest.TestCase):
         project = run_bench.make_slice_project(self.work / "app", "wordfreq")
         self.assertFalse((project / "pdlc").exists())
         self.assertEqual(run_bench.git(project, "config", "commit.gpgsign").stdout.strip(), "false")
-        run_bench.git(project, "commit", "-q", "--allow-empty", "-m", "Slice S1: count\n\nSlice: S1")
+        (project / "slice" / "001-wordfreq").mkdir(parents=True)
+        run_bench.git(project, "commit", "-q", "--allow-empty", "-m",
+                      "Slice S1: count\n\nSpec: 001-wordfreq\nSlice: S1")
         outcome = run_bench.inspect_slice(project, "wordfreq", run_bench.SLICE_PLUGIN)
         self.assertEqual(outcome["next"], "spec")
         self.assertEqual(outcome["slices"], ["Slice S1: count"])

@@ -351,14 +351,14 @@ def load_workflow(root):
     return engine().load(HERE / "workflow.json", root / "pdlc" / "workflow.json")
 
 
-def remits(root, data=None):
+def remits(root, data=None, facts=None):
     """The review remits: the "remits:" line of pdlc/config.md, else each review of the
-    workflow."""
+    workflow whose "when" matches the facts of the change."""
     config = root / "pdlc" / "config.md"
     text = config.read_text() if config.exists() else ""
     line = re.search(r"^- remits:\s*(.+)$", section(text, "Reviews"), re.M)
     if not line:
-        return engine().effective(data or load_workflow(root))["reviews"]
+        return engine().effective(data or load_workflow(root), facts=facts)["reviews"]
     return [r.strip() for r in line.group(1).split(",") if r.strip() and r.strip() != "none"]
 
 
@@ -809,8 +809,13 @@ def tests_blind_gate(change):
     problems = []
     if re.search(r"^## The code\b", text, re.M):
         problems.append("tests-blind: the tests packet has a code section")
+    # The packet always holds the change spec, which lists the app files. Only the checks count.
+    start = text.rfind("\n## The checks\n")
+    checks = text[start:] if start >= 0 else ""
+    checks = checks.split("\n## Surviving mutants", 1)[0]
     for path in re.findall(r"^-\s+`?([^`\s]+)`?", section(change.text, "Files"), re.M):
-        if path.lower() != "none" and path in text:
+        path = path.rstrip(":")
+        if path.lower() != "none" and path in checks:
             problems.append("tests-blind: the tests packet shows the app file %s" % path)
     return problems
 
@@ -847,9 +852,9 @@ GATES = {
 }
 
 
-def merge_gates(data):
-    """The gates of the workflow that run at the merge, in order."""
-    on = engine().effective(data)["gates"]
+def merge_gates(data, facts=None):
+    """The gates of the workflow that run at the merge and match the facts of the change, in order."""
+    on = engine().effective(data, facts=facts)["gates"]
     return [g for g in data.get("gates", []) if g["id"] in on and g.get("at") == "merge"]
 
 
@@ -890,9 +895,10 @@ def approval(root, folder, data):
 def check_change(root, folder):
     """A list of problems with one change. Empty means it may merge."""
     data = load_workflow(root)
-    change = Change(root, folder, remits(root, data))
+    facts = risk_facts(root, folder, data)
+    change = Change(root, folder, remits(root, data, facts))
     problems = []
-    for gate in merge_gates(data):
+    for gate in merge_gates(data, facts):
         run = GATES.get(gate["kind"])
         if run is None:
             problems.append("the gate %s has the kind %s, and check_merge.py has no code for it"

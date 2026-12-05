@@ -79,7 +79,8 @@ hand-off between the prompts and the scripts.
 test order.
 `WORKFLOW.md` shows the workflow as a diagram and tables.
 
-For a team, the preset `team` gives each slice its own branch and pull request. A person approves
+For a team, the preset `team` gives each slice its own branch and pull request. Each slice builds
+on the slice before it, so its pull request targets the branch of that slice. A person approves
 only the pull request of a high-risk slice. Apply it with `{"presets": ["team"]}` in
 `slice/workflow.json`. In CI, run this line for the slice of the pull request. It runs each refusal
 of `slice.py commit`, commits nothing, and exits 1 when a gate fails:

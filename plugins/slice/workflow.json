@@ -133,5 +133,5 @@
     "delivery": "commit-on-branch",
     "test_order": "blind-after"
   },
-  "outcomes": {"slices": {"unit": "Slice", "link": "Slice"}}
+  "outcomes": {"slices": {"unit": "Slice", "link": "Slice", "within": "Spec"}}
 }

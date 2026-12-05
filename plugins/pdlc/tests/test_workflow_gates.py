@@ -183,6 +183,19 @@ class MergeGates(CopiedBin):
         self.assertEqual(code, 1)
         self.assertIn("src/mail.py", out)
 
+    def test_blind_after_ignores_the_change_spec_in_the_packet(self):
+        self.put("pdlc/workflow.json", json.dumps({"policy": {"test_order": "blind-after"}}))
+        self.put("pdlc/changes/CH-0001-email-templates/change.md",
+                 CHANGE + "\n## Files\n\n- `src/mail.py`: the mail sender\n")
+        packet = "pdlc/changes/CH-0001-email-templates/review/tests/packet.md"
+        spec = "## The change spec\n\n```\n## Files\n\n- `src/mail.py`: the mail sender\n```\n"
+        self.put(packet, "# Review packet\n\n" + spec + "\n## The checks\n\ntests/test_mail.py\n")
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.put(packet, "# Review packet\n\n" + spec + "\n## The checks\n\nsrc/mail.py\n")
+        code, out = self.run_check()
+        self.assertIn("tests-blind: the tests packet shows the app file src/mail.py", out)
+
     def test_red_first_has_no_blind_gate(self):
         code, out = self.run_check()
         self.assertEqual(code, 0, out)

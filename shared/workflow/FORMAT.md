@@ -34,7 +34,8 @@ The merge has four rules:
 - A list of objects that each have an `id` merges by `id`. A new `id` goes at the end. A known `id`
   merges into the old item.
 - An item with `"remove": true` removes the item with the same `id`.
-- Any other value replaces the old value.
+- Any other value replaces the old value. Thus an empty list, for example `"checkpoints": []`,
+  clears the list.
 
 An override cannot remove or change a barrier of the default. The engine refuses such a workflow.
 A barrier also protects its side doors:
@@ -68,7 +69,7 @@ generated `WORKFLOW.md` shows each note.
 | `risk` | `tiers`, the `default` tier, `reviewer_can_raise`, and ordered `rules` with a `tier` and a `match` |
 | `policy_types` | The type of each policy key: `enum` (with `values`), `bool`, `int`, or `delivery` (with optional `values`). An `enum` can have `layers` |
 | `policy` | The value of each policy key |
-| `outcomes` | Each group of outcome counts: its `unit` trailer and its `link` trailer |
+| `outcomes` | Each group of outcome counts: its `unit` trailer, its `link` trailer, and an optional `within` trailer that scopes both, for example the spec of a slice |
 | `presets` | Named layers that a project can apply |
 
 A barrier with `deny: read` also stops a write, because a role that writes a file can read it.

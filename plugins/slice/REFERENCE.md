@@ -7,7 +7,7 @@ This page holds the details of `bin/slice.py`, the guard hook, and the test name
 - `bin/slice.py`: `status`, `next`, `set`, `round`, `resume`, `test`, `scan`, and `commit`. Run it with
   `python3 ${CLAUDE_PLUGIN_ROOT}/bin/slice.py`. It gives 5 test rounds and 3 review rounds
   for each slice. A slice commit has the subject "Slice Sn: <title>", a body from `--summary` or
-  the slice's story and requirements, and the trailer `Slice: Sn`. It holds the records, the
+  the slice's story and requirements, and the trailers `Spec: NNN-name` and `Slice: Sn`. It holds the records, the
   source folders, the unit tests folder, the source files, and the tests folder.
 - `commit Sn` refuses when tests are missing or fail, or when a regression or security scan
   fails. It also refuses when a major finding is open in `review/Sn.md` or `review/Sn.tests.md`.

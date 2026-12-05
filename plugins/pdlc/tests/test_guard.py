@@ -64,6 +64,12 @@ class Guard(unittest.TestCase):
         self.assertFalse(self.ok("pdlc:test-writer", "Read",
                                  file_path="pdlc/changes/CH-0001-x/review/security/packet.md"))
 
+    def test_test_writer_cannot_grep_a_folder_that_holds_reviews(self):
+        for folder in ("pdlc", "pdlc/changes", "pdlc/changes/CH-0001-x/review", "pdlc/acceptance"):
+            self.assertFalse(self.ok("pdlc:test-writer", "Grep", pattern="Wrong", path=folder), folder)
+        self.assertTrue(self.ok("pdlc:test-writer", "Grep", pattern="Wrong", path="pdlc/specs"))
+        self.assertTrue(self.ok("pdlc:test-writer", "Glob", pattern="pdlc/changes/*/change.md"))
+
     def test_test_writer_writes_only_checks(self):
         self.assertTrue(self.ok("pdlc:test-writer", "Write", file_path="test/cli.test.js"))
         self.assertFalse(self.ok("pdlc:test-writer", "Write", file_path="src/cli.js"))
