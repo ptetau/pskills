@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-84a0e5e5-hwv6dd` · **Plan location:** `plans/a2h-congruence.plan.md`
-**Progress:** `█░░░░░░░░░` `1/7 steps completed (14%)`
+**Progress:** `███░░░░░░░` `2/7 steps completed (29%)`
 
 ## How to use this document (read this first, every session)
 
@@ -148,7 +148,7 @@ incorrect, the grouping does the wrong thing, and nothing shows the error.
 - **Touches:** `plugins/a2h/**`
 - **Depends on:** none
 
-### Step 2: state the layers, and teach the linter · `[ ]` AUTO · Parallel group: none
+### Step 2: state the layers, and teach the linter · `[x]` AUTO · Parallel group: none
 
 - **Do:**
   - Add the layering statement to "Where these guidelines apply" in
@@ -283,4 +283,5 @@ The log has one entry for each step. Add each entry at execution time, not befor
 
 ```
 2026-12-05 Step 1 done. Decisions: D-A = B (sync a copy), D-B = B (neutral reader), D-C = B (rule G2). PROTOCOL.md 1.3.0 has G1 to G8 and obeys the linter after Step 2. The seed overrides follow G2.
+2026-12-05 Step 2 done. The layering order is in WRITING-GUIDELINES.md. The linter accepts a described trace badge and flags the five vague A2H phrases (5 new cases). sync_shared.py copies the protocol to references/a2h-protocol.md of each skill. known.json has the new hash of DES-writing-style.
 ```

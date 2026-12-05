@@ -45,6 +45,23 @@ These items are not prose. Do not change them to obey the rules:
 - Quoted text. For example, the words of a user, or the trigger phrases in the description
   of a skill.
 - The names of products, organisations, and published works.
+- The tags and badges of a reply protocol. Examples are the A2H turn types (`[DECIDE]`),
+  the label `[RECOMMENDED]`, the anchor line, and the trace badges (`[O01]`).
+
+#### These guidelines and the A2H protocol
+
+These guidelines govern the sentences: the words, the grammar, the references, and the
+descriptions of IDs. The A2H protocol (`plugins/a2h/PROTOCOL.md`) governs the turn: its
+type, its medium, its length, its order, and the code that it shows. When the two apply
+to the same text, use this order:
+
+1. A script contract or an exact format of a skill wins. Examples are a header field, an
+   ID form, and a commit subject.
+2. Then the A2H protocol and your file of A2H overrides govern the shape of the turn.
+3. Then these guidelines govern the words.
+
+When the protocol permits a sentence that is less exact than these guidelines permit,
+these guidelines win. For example, write the metric, not "improved performance".
 
 ### Part 1: STE rules
 
@@ -229,6 +246,8 @@ An ID is a short code that names an item, for example "B2", "R3", "V1", "UC2", "
 - When the reader must select an alternative, give each alternative its ID and its
   description in the question. Do not ask "B1, B2, or B3?".
 - In a table, a row that gives the ID and the description is sufficient for that row.
+- A trace badge on its own block has the block as its description. For example, `[O01]`
+  (a badge) can start a decision option.
 - A header field, for example `Intent: IN-0001`, holds only the ID. Do not add a
   description to the ID there.
 - Make each description short and simple: two to eight words.

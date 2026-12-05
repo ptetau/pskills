@@ -160,6 +160,7 @@ PASSIVE_MODAL = re.compile(r"\b(must|should|can|will|may|needs to|has to|have to
 NO_THAT = re.compile(r"\b(make sure|makes sure)\s+(?!that\b|of\b|to\b)(the|a|an|it|you|we|they|this|these|all|each|every|no|nothing|your|its|their|[A-Z]|X\b)", re.I)
 START_PRONOUN = re.compile(r"^(?:It|Its|They|Them|Their|He|She|His|Her)\b|^(?:This|That|These|Those)\b(?=\s*(?:[.,;:)!?]|$|\s+(?:is|are|was|were|will|can|must|means|makes|gives|shows|lets|keeps|also|does|did|has|had|happens|works|needs|way)\b))")
 FORMER_LATTER = re.compile(r"\bthe (former|latter)\b", re.I)
+VAGUE = re.compile(r"\b(improved maintainability|refactored for clarity|cleaned up|handled edge cases|enhanced robustness)\b", re.I)   # the banned phrases of the A2H protocol
 ID_TOKEN = re.compile(r"(?<![\w#/.-])((?:[A-Z]{1,4}-?\d{1,3}[a-z]?)|#\d+)(?![\w-])")
 ID_EXEMPT = set("""C4 Z3 H1 H2 H3 H4 H5 H6 S3 EC2 ES5 ES6 ES2020 IPV4 IPV6 IPv4 IPv6 SHA1 SHA256 MD5
 UTF8 UTF-8 HTTP2 OAUTH2 OAuth2 X509 B2B B2C P2P MP3 MP4 A4 A3 L1 L2 L3 CO2 G7 G20 Q1 Q2 Q3 Q4
@@ -362,6 +363,10 @@ def described(sent, m):
         return True
     if before.rstrip().endswith("(") or re.search(r"\([^)]*$", before):    # "the question order (R5)"
         return True
+    if re.match(r"\]\s*(\(|:|—|–|-\s)", after):      # an A2H trace badge: "[O01] (a decision option)"
+        return True
+    if re.fullmatch(r"\s*\[", before) and after.startswith("]"):    # a badge on its own block: "[O01] A: keep it"
+        return True
     if re.fullmatch(r"(?:\s*(?:[A-Z]{1,4}-?\d{1,3}[a-z]?|#\d+|and|to|,))*\s*", before) and \
             re.match(r"\s*(and|,|to)?\s*[A-Za-z]", after):        # a label: "R3 Exactly one …", "GR-3, GR-4 If …"
         return True
@@ -456,6 +461,9 @@ def check(text, dictionary=None, max_grade=9.0, require_glossary=False):
                 add("reference", line, "starts with a pronoun that refers back; write the full noun (local references)", raw)
             for m in FORMER_LATTER.finditer(nocode):
                 add("reference", line, "'%s' makes the reader look back; write the noun (local references)" % m.group(0), raw)
+            for m in VAGUE.finditer(nocode):
+                add("vague", line, "'%s' is not an accurate fact; name the symbol, the invariant, or the metric (4.1)"
+                    % m.group(0), raw)
             unwrap = lambda m: "X" if (m.group(1).startswith("-") or " " in m.group(1)) else m.group(1)   # a command example
             plain = re.sub(r"\"[^\"]*\"|“[^”]*”", "Q", re.sub(r"`([^`]*)`", unwrap, raw))
             for m in ID_TOKEN.finditer(plain):

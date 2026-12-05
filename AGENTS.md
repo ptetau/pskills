@@ -9,6 +9,9 @@ Write all text to `WRITING-GUIDELINES.md`. This includes these types of text:
 - The text of a skill, an agent definition, or a prompt for a different agent.
 - Commit messages and pull request text.
 
+The A2H protocol (`plugins/a2h/PROTOCOL.md`) sets the shape of each reply. The guidelines
+set the words. `WRITING-GUIDELINES.md` gives the order when the two apply.
+
 The three most important rules for a conversation are these:
 
 - Write short sentences in the active voice. Give the answer first.

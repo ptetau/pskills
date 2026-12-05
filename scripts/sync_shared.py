@@ -14,6 +14,8 @@ skills/improve-writing/scripts/check_writing.py
                                      skills/blueprint/scripts/check_writing.py
                                      skills/quiz-visual/scripts/check_writing.py
 skills/decompose/references/c4.md    skills/blueprint/references/c4.md
+plugins/a2h/PROTOCOL.md              skills/<skill>/references/a2h-protocol.md, for each skill
+                                     (with the paths of a copy install: ~/.a2h, /a2h-plan)
 
 Usage:
   python scripts/sync_shared.py           write each copy
@@ -21,6 +23,7 @@ Usage:
 """
 
 import argparse
+import importlib.util
 import re
 import sys
 from pathlib import Path
@@ -50,6 +53,14 @@ This rule is a copy of `WRITING-GUIDELINES.md` from the pskills repository.
 """
 
 
+def a2h_protocol():
+    """The A2H protocol, with the paths of an install that is not a plugin (bin/install.py)."""
+    spec = importlib.util.spec_from_file_location("a2h_install", ROOT / "plugins/a2h/bin/install.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.render((ROOT / "plugins/a2h/PROTOCOL.md").read_text(encoding="utf-8"), "~/.a2h")
+
+
 def skills():
     return sorted(p.parent for p in ROOT.glob("skills/*/SKILL.md"))
 
@@ -65,8 +76,10 @@ def copies():
     """[(destination, text)] for each copy."""
     out = []
     text = GUIDELINES.read_text(encoding="utf-8")
+    protocol = a2h_protocol()
     for skill in skills():
         out.append((skill / "references" / "writing-guidelines.md", text))
+        out.append((skill / "references" / "a2h-protocol.md", protocol))
     out.append((DES, des_text()))
     linter = (ROOT / "skills/improve-writing/scripts/check_writing.py").read_text(encoding="utf-8")
     for skill in ("decompose", "blueprint", "quiz-visual"):
