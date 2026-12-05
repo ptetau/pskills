@@ -18,13 +18,13 @@ effort: medium
 
 ## Outputs
 
-- `slice/config.md` from `${CLAUDE_PLUGIN_ROOT}/templates/config.md`, with the ratified stack and a `security scan` command that fits it (`none` if none fits). Read by `slice.py` and the guard.
+- `slice/config.md` from `${CLAUDE_PLUGIN_ROOT}/templates/config.md`, with the ratified stack and a `security scan` command that fits it (else `none`). Read by `slice.py` and the guard.
 - `slice/NNN-<name>/spec.md` from the spec template, with the next NNN. Read by `plan`, `domain`, and agents. `Status: draft`, then `ratified`.
-- The reply names `/slice:plan`.
+- Reply: what `slice.py next` prints.
 
 ## Constraints
 
-- Ask with `AskUserQuestion`: one question at a time, or up to 4 independent ones. Give 2 to 4 answers. Put the recommended one first, marked "(Recommended)", with a reason from the words of the user. With no evidence, recommend none.
+- Ask with `AskUserQuestion` (A2H rules G2 and G3): one question at a time, or up to 4 independent ones. Give 2 to 4 answers. Put the recommended one first, marked "(Recommended)", with a reason from the words of the user.
 - Ask only about an ambiguity that changes the build.
 - If no stack is fixed, recommend a modern, well regarded, minimal, fast, common one, with a reason.
 - Number each requirement and decision.

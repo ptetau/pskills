@@ -100,6 +100,19 @@ class CommitHook(unittest.TestCase):
         self.commit("Lock tests CH-0001")
         self.assertEqual(self.hook(), (0, ""))
 
+    def test_with_provenance_on_a_commit_needs_assisted_by(self):
+        (self.root / "pdlc/workflow.json").write_text(json.dumps({"policy": {"provenance": "on"}}))
+        self.commit("Lock tests CH-0001")
+        code, err = self.hook()
+        self.assertEqual(code, 2)
+        self.assertIn("Assisted-by: <agent>:<model>", err)
+        self.commit("Lock tests CH-0001", "Intent: IN-0001\nChange: CH-0001\nAssisted-by: claude-code:model-x")
+        self.assertEqual(self.hook(), (0, ""))
+
+    def test_with_provenance_off_no_assisted_by_is_needed(self):
+        self.commit("Lock tests CH-0001")
+        self.assertEqual(self.hook(), (0, ""))
+
     def test_a_subject_not_in_the_list_is_named(self):
         self.commit("Lock tests CH-0001 again")
         code, err = self.hook()

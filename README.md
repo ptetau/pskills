@@ -1,9 +1,10 @@
 # pskills
 
-pskills is a collection of Claude Code skills and two plugins. The skills clarify a
+pskills is a collection of agent skills and three Claude Code plugins. The skills clarify a
 request, design a system, check a text, and test a skill. The plugin `pdlc` runs a full
 development lifecycle. The plugin `slice` is a lighter harness that builds a specification
-one slice at a time.
+one slice at a time. The plugin `a2h` sets how an agent talks to you: typed turns, HTML
+pages for large work, and trace IDs that you quote back.
 
 All text in the repository follows `WRITING-GUIDELINES.md`. Short sentences, active voice,
 and the answer first.
@@ -12,41 +13,82 @@ and the answer first.
 
 | You want to | Use | Page |
 |---|---|---|
-| Clarify a request with a few questions | `/quiz` | [quiz/README.md](quiz/README.md) |
-| Clarify a request with a visual page | `/quiz-visual` | [quiz-visual/README.md](quiz-visual/README.md) |
-| Plan a change, then run the plan | `/quiz-plan`, `/quiz-plan-execute` | [quiz-plan/README.md](quiz-plan/README.md), [quiz-plan-execute/README.md](quiz-plan-execute/README.md) |
-| Design a system | `/decompose` | [decompose/README.md](decompose/README.md) |
-| Turn a design into a spec that an agent can build | `/blueprint` | [blueprint/README.md](blueprint/README.md) |
+| Clarify a request with a few questions | `/quiz` | [skills/quiz/README.md](skills/quiz/README.md) |
+| Clarify a request with a visual page | `/quiz-visual` | [skills/quiz-visual/README.md](skills/quiz-visual/README.md) |
+| Plan a change, then run the plan | `/quiz-plan`, `/quiz-plan-execute` | [skills/quiz-plan/README.md](skills/quiz-plan/README.md), [skills/quiz-plan-execute/README.md](skills/quiz-plan-execute/README.md) |
+| Design a system | `/decompose` | [skills/decompose/README.md](skills/decompose/README.md) |
+| Turn a design into a spec that an agent can build | `/blueprint` | [skills/blueprint/README.md](skills/blueprint/README.md) |
 | Turn a spec into code, with the full lifecycle | `pdlc` | [plugins/pdlc/README.md](plugins/pdlc/README.md) |
 | Turn a spec into code, with a light harness | `slice` | [plugins/slice/README.md](plugins/slice/README.md) |
-| Find contradictions in a text | `/argue` | [argue/README.md](argue/README.md) |
-| Rewrite a text to the writing guidelines | `/improve-writing` | [improve-writing/README.md](improve-writing/README.md) |
-| Hunt for bugs in a running app | `/probe` | [probe/README.md](probe/README.md) |
-| Show data, findings, or a diff as a checked page | `/soft-ui` | [soft-ui/README.md](soft-ui/README.md) |
-| Check a skill for quality and stability | `/vet` | [vet/README.md](vet/README.md) |
+| Find contradictions in a text | `/argue` | [skills/argue/README.md](skills/argue/README.md) |
+| Rewrite a text to the writing guidelines | `/improve-writing` | [skills/improve-writing/README.md](skills/improve-writing/README.md) |
+| Hunt for bugs in a running app | `/probe` | [skills/probe/README.md](skills/probe/README.md) |
+| Show data, findings, or a diff as a checked page | `/soft-ui` | [skills/soft-ui/README.md](skills/soft-ui/README.md) |
+| Check a skill for quality and stability | `/vet` | [skills/vet/README.md](skills/vet/README.md) |
+| Make agents talk to you in a fixed, quick-to-check form | `a2h` | [plugins/a2h/README.md](plugins/a2h/README.md) (for persons), [plugins/a2h/PROTOCOL.md](plugins/a2h/PROTOCOL.md) (for agents) |
 
 Words that you do not know are in [docs/GLOSSARY.md](docs/GLOSSARY.md).
 
 ## Install
 
-A skill installs by copy. Copy its folder into `~/.claude/skills/`. Claude Code then finds
-it. For example:
+The repository uses the common layout for agent skills. Each standalone skill is a folder
+in `skills/`, with a `SKILL.md` that follows the [Agent Skills](https://agentskills.io)
+specification. Each plugin is a folder in `plugins/`. The marketplace file
+`.claude-plugin/marketplace.json` lists all of them.
 
-```
-cp -r quiz ~/.claude/skills/
-```
+### Claude Code
 
-A plugin installs from the marketplace of this repository
-(`.claude-plugin/marketplace.json`). Run these commands:
+Add the marketplace one time. Then install what you want:
 
 ```
 /plugin marketplace add ptetau/pskills
-claude plugin install pdlc@pskills --scope project
-claude plugin install slice@pskills --scope project
+/plugin install pskills@pskills          # the 10 standalone skills
+/plugin install a2h@pskills              # the agent-to-human protocol
+/plugin install pdlc@pskills             # the full lifecycle
+/plugin install slice@pskills            # the light harness
 ```
 
-Install only the plugin that you want. `plugins/pdlc/INSTALL.md` gives the full steps for
-`pdlc`.
+A plugin installs in the user scope. To add a plugin to one repository for each person who
+opens the repository, add `--scope project`. The plugin names each skill with a prefix,
+for example `/pskills:quiz`.
+
+### Claude Cowork and claude.ai
+
+In "Customize > Plugins", add the marketplace `ptetau/pskills`. Then install the plugins that
+you want. To add one skill alone, upload a ZIP file of its folder, for example
+`skills/quiz/`.
+
+### Other agents
+
+Codex, Gemini CLI, GitHub Copilot, Cursor, and other agents read the same `skills/`
+folder. Use one of these installers:
+
+```
+npx skills add ptetau/pskills                 # all standalone skills
+npx skills add ptetau/pskills --skill quiz    # one skill
+gh skill install ptetau/pskills quiz          # GitHub CLI
+```
+
+Codex and the Copilot CLI also read the marketplace file:
+`codex plugin marketplace add ptetau/pskills`, or
+`copilot plugin marketplace add ptetau/pskills`.
+
+### By copy
+
+Each skill folder is complete. Copy the folder into the skills folder of your agent, for
+example:
+
+```
+cp -r skills/quiz ~/.claude/skills/      # Claude Code: the skill is /quiz
+cp -r skills/quiz ~/.agents/skills/      # Codex, Gemini CLI, Copilot
+```
+
+### Plugin notes
+
+Install only the plugins that you want. `plugins/pdlc/INSTALL.md` gives the full steps for
+`pdlc`. The `a2h` plugin applies to each session, so install it in the user scope.
+`plugins/a2h/README.md` gives the steps for one repository and for agents that do not use
+plugins.
 
 ## pdlc or slice?
 
@@ -85,7 +127,7 @@ that the skills write. It has the 53 rules of ASD-STE100 Simplified Technical En
 file, run:
 
 ```
-python3 improve-writing/scripts/check_writing.py FILE.md
+python3 skills/improve-writing/scripts/check_writing.py FILE.md
 ```
 
 Each skill has a copy of the guidelines in `references/writing-guidelines.md`. Edit only
@@ -101,9 +143,10 @@ echo '@~/.claude/WRITING-GUIDELINES.md' >> ~/.claude/CLAUDE.md
 
 | Folder | Holds |
 |---|---|
-| `argue/`, `blueprint/`, `decompose/`, `improve-writing/`, `probe/`, `quiz/`, `quiz-plan/`, `quiz-plan-execute/`, `quiz-visual/`, `vet/` | One skill each, with its own `README.md` |
+| `skills/` | The 10 standalone skills, one folder each, with its own `README.md` |
 | `plugins/pdlc/` | The pdlc plugin |
 | `plugins/slice/` | The slice plugin |
+| `plugins/a2h/` | The a2h plugin: the agent-to-human protocol |
 | `.claude-plugin/` | The marketplace file |
 | `docs/` | The glossary, and the notes on the chain |
 | `plans/` | Plans for changes to this repository. See `plans/README.md` |

@@ -25,7 +25,7 @@ change starts.
 
 - The intent is `building`, with `Branch:`, `Acceptance-File:`, and `Acceptance-Locked:`.
 - Four commits and a handoff. The packet of the review comes from `python3 pdlc/bin/make_packets.py IN-xxxx`.
-- `pdlc.py set`. `pdlc.py commit` kinds in order: acceptance, lock-acceptance, review-acceptance, acceptance-reviewed. `pdlc.py handoff IN-xxxx acceptance tests`, or `acceptance build` after a send-back.
+- `pdlc.py set`. `pdlc.py commit` kinds in order: acceptance, lock-acceptance, review-acceptance, acceptance-reviewed. `pdlc.py handoff IN-xxxx acceptance`, or `acceptance build` after a send-back.
 
 ## Constraints
 
@@ -33,7 +33,7 @@ change starts.
   `python3 pdlc/bin/make_packets.py IN-xxxx --brief`.
 - Add a missing "acceptance file" or "acceptance" line of `pdlc/config.md` in the first commit.
 - A missing "Interface" item goes into its spec and change spec as `proposed`. Only the third failed review stops the stage.
-- The final reply names `/pdlc:tests` as next, or `/pdlc:build` after a send-back.
+- The final reply names what `pdlc.py next` prints.
 
 ## Done when
 

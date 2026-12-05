@@ -24,9 +24,16 @@ Ticket: PROJ-88
   checks, the README). A commit that changes only files in `pdlc/` has no `Req`.
   Examples are a commit that starts a branch, logs progress, or sets statuses.
 
+When the policy `provenance` of the workflow is `on`, every pdlc commit also carries
+`Assisted-by: <agent>:<model>`, for example `Assisted-by: claude-code:claude-sonnet-5-5`.
+The hook checks it. Add it to each commit with `git config pdlc.trailer "Assisted-by: ..."`.
+
+`pdlc.py outcomes` reads these trailers. For each change, it counts the reverts of its commits.
+It also counts the later "Fix" commits that name one of its requirements.
+
 Keep all trailers in one block at the end of the message. Put the trailers in this order:
-`Intent`, `Change`, `Req`, `Ticket`, `Review` (the GIF of the visual review), and then
-any other trailers (for example `Co-Authored-By`). Then git shows them all as trailers.
+`Intent`, `Change`, `Req`, `Ticket`, `Review` (the GIF of the visual review), and `Assisted-by`.
+Put any other trailers after them, for example `Co-Authored-By`. Then git shows them all as trailers.
 For the trace, the important point is that the lines are in the message.
 
 ## Subjects

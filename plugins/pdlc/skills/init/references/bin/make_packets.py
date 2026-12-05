@@ -2,15 +2,19 @@
 """pdlc review packets. Builds one packet per review remit for a change.
 
 Usage:
-  python3 pdlc/bin/make_packets.py CH-0001            every remit in pdlc/config.md
-  python3 pdlc/bin/make_packets.py CH-0001 --verify   every remit in pdlc/config.md except
-                                                      tests and visual, for the verify stage
+  python3 pdlc/bin/make_packets.py CH-0001            every remit
+  python3 pdlc/bin/make_packets.py CH-0001 --verify   every remit except tests and visual,
+                                                      for the verify stage
   python3 pdlc/bin/make_packets.py CH-0001 visual     the visual packet, for the show stage
   python3 pdlc/bin/make_packets.py CH-0001 tests      one remit
   python3 pdlc/bin/make_packets.py IN-0001            the tests packet for the acceptance
                                                       checks of an intent
   python3 pdlc/bin/make_packets.py CH-0001 --brief    the brief of the test writer: each
   python3 pdlc/bin/make_packets.py IN-0001 --brief    input of its checks, in one file
+
+The remits are those of the "remits:" line of pdlc/config.md. When the config has no such
+line, the remits are the reviews of the workflow: workflow.json beside this script, with the
+override pdlc/workflow.json of the project.
 
 A change with "Tests-Locked: acceptance" has no tests packet. The acceptance checks of its
 intent are also its checks, and the packet of the intent is their review.
@@ -29,9 +33,13 @@ holds:
     remit, visual.json and the frames; for every other remit, the changed app files and
     nothing else. The acceptance files of an intent are
     checks, so no packet of a change holds them.
-The compliance remit gets a result in place of a packet when its remit file still says
-"Rules: none listed yet." and the change touches no dependency file. Then the script
-writes result.md with "Result: pass" and the reason, and no reviewer is needed.
+A remit gets a result in place of a packet when the "when" of its review in the workflow
+does not match the facts of the change. The script gives two facts. "rules_listed" is false
+when the compliance remit file still says "Rules: none listed yet.", and "dependency_files" is
+true when the change touches a dependency file. The default workflow skips compliance when both
+are false.
+Then the script writes result.md with "Result: pass" and the reason, and no reviewer is
+needed.
 The specification packet also holds the writing check. The writing check is the output of
 check_writing.py for the lines this change wrote in its .md files: README, docs, specs and
 the change spec.
@@ -71,16 +79,17 @@ app code and no review. The test writer reads the brief in place of these files.
 Run it from the project root, on the change's branch. For an intent, run it on the newest
 branch of the intent.
 """
+import json
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # do not leave a __pycache__ in pdlc/bin of the project
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 from pdlclib import field, section  # noqa: E402
 
-DEFAULT_REMITS = ["tests", "specification", "security", "quality", "compliance", "privacy", "visual"]
 KINDS = {"JOB": "jobs", "CAP": "capabilities", "DES": "design"}
 WRITING_CHECK = Path(__file__).parent / "check_writing.py"
 # Files that declare dependencies. When a project lists no compliance rules, a change that
@@ -106,13 +115,61 @@ def show(root, ref, path):
     return out.stdout if out.returncode == 0 else None
 
 
-def remits(root):
+def engine():
+    """The workflow engine, workflow.py beside this script, imported when a packet needs it."""
+    import workflow
+    return workflow
+
+
+def load_workflow(root):
+    """The effective workflow: workflow.json beside this script, with the project override
+    pdlc/workflow.json when the project has one."""
+    return engine().load(HERE / "workflow.json", root / "pdlc" / "workflow.json")
+
+
+def remits(root, data=None):
+    """The review remits: the "remits:" line of pdlc/config.md, else each review of the
+    workflow."""
     config = root / "pdlc" / "config.md"
     text = config.read_text() if config.exists() else ""
     line = re.search(r"^- remits:\s*(.+)$", section(text, "Reviews"), re.M)
     if not line:
-        return DEFAULT_REMITS
+        return engine().effective(data or load_workflow(root))["reviews"]
     return [r.strip() for r in line.group(1).split(",") if r.strip() and r.strip() != "none"]
+
+
+def mutation_gate(data):
+    """The mutation-score gate of the effective workflow, or None when the policy is off."""
+    on = engine().effective(data)["gates"]
+    return next((g for g in data.get("gates", []) if g.get("kind") == "mutation-score" and g["id"] in on), None)
+
+
+def mutation_report(root, folder, data):
+    """With the mutation-score gate on, run the mutation command of config.md, write the result to
+    review/tests/mutation.json, and return the section of the tests packet that lists each
+    surviving mutant. With the gate off, return None and write nothing."""
+    gate = mutation_gate(data)
+    if gate is None:
+        return None
+    config = root / "pdlc" / "config.md"
+    text = config.read_text() if config.exists() else ""
+    line = re.search(r"^- %s:\s*`([^`]+)`" % re.escape(gate["config"]), text, re.M)
+    if not line:
+        return ("## Surviving mutants\n\nThe policy `mutation` is on, but config.md has no `%s:` command."
+                % gate["config"])
+    done = subprocess.run(line.group(1), shell=True, cwd=root, capture_output=True, text=True)
+    try:
+        score, survivors, total = engine().mutation_result(done.stdout, gate["format"])
+    except engine().WorkflowError as e:
+        return "## Surviving mutants\n\nThe mutation command gave no result: %s." % e
+    target = folder / "review" / "tests"
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "mutation.json").write_text(json.dumps(
+        {"score": score, "survivors": survivors, "total": total, "min_score": gate["min_score"]}, indent=2) + "\n")
+    lines = ["## Surviving mutants", "",
+             "The mutation tool caught %d%% of %d mutants. For each survivor below, no check fails. "
+             "Judge if a check is missing." % (score, total), ""]
+    return "\n".join(lines + (["- %s" % s for s in survivors] or ["- none"]))
 
 
 def acceptance_file(root):
@@ -146,9 +203,29 @@ def tests_lock(text):
     return found[-1] if found else None
 
 
-def compliance_applies(remit_text, changed):
-    """False when the project lists no compliance rules and no dependency file changed."""
-    return NO_RULES not in remit_text or any(DEPENDENCY_FILES.search(f) for f in changed)
+def review_facts(root, changed):
+    """The facts that the "when" of a review reads: does the project list compliance rules
+    ("rules_listed"), and does the change touch a dependency file ("dependency_files")."""
+    remit_file = root / "pdlc" / "reviews" / "compliance.md"
+    remit_text = remit_file.read_text() if remit_file.exists() else ""
+    return {"rules_listed": NO_RULES not in remit_text,
+            "dependency_files": any(DEPENDENCY_FILES.search(f) for f in changed)}
+
+
+def skipped_reviews(data, facts):
+    """The reviews of the workflow whose "when" does not match the facts, by id."""
+    on = engine().effective(data, facts=facts)["reviews"]
+    return {r["id"]: r for r in data.get("reviews", []) if r["id"] not in on}
+
+
+def skip_result(review, facts):
+    """The result that stands for a review that does not apply to the change."""
+    used = {name: facts[name] for name in review.get("when", {}) if name in facts}
+    return ("Result: pass\n\nRemit: %s\n\nProblems: none\n\nFollow-ups: none\n\nNotes:\n"
+            "- Not applicable. %s\n- The facts: %s.\n"
+            "- make_packets.py wrote this result, so no reviewer is needed.\n"
+            % (review["id"], review.get("note", "The workflow skips this review."),
+               json.dumps(used, sort_keys=True)))
 
 
 def spec_file(root, spec_id):
@@ -477,28 +554,30 @@ def main(argv, root=Path(".")):
     frames = sorted((folder / "frames").glob("*.png")) if (folder / "frames").exists() else []
     script = (folder / "visual.json").relative_to(root).as_posix()
     head = git(root, "rev-parse", "HEAD").strip()
+    data = load_workflow(root)
     if verify:
-        chosen = [r for r in remits(root) if r not in ("tests", "visual")] + args[1:]
+        chosen = [r for r in remits(root, data) if r not in ("tests", "visual")] + args[1:]
     else:
-        chosen = args[1:] or remits(root)
+        chosen = args[1:] or remits(root, data)
+    facts = review_facts(root, changed)
+    skipped = skipped_reviews(data, facts)
     if tests_lock(change) == "acceptance" and "tests" in chosen:
         chosen = [r for r in chosen if r != "tests"]
         print("%s uses the acceptance checks of its intent (Tests-Locked: acceptance). Their packet "
               "comes from python3 pdlc/bin/make_packets.py %s."
               % (args[0], field(change, "Intent") or "IN-xxxx"))
+    if verify and mutation_report(root, folder, data) and (folder / "review/tests/mutation.json").exists():
+        print("wrote %s" % (folder / "review/tests/mutation.json").relative_to(root).as_posix())
     for remit in dict.fromkeys(chosen):
         remit_file = root / "pdlc" / "reviews" / (remit + ".md")
         remit_text = remit_file.read_text() if remit_file.exists() else "# Remit: %s\n" % remit
         target = folder / "review" / remit
-        if remit == "compliance" and not compliance_applies(remit_text, changed):
+        if remit in skipped:
             target.mkdir(parents=True, exist_ok=True)
             (target / "packet.md").unlink(missing_ok=True)
-            (target / "result.md").write_text(
-                "Result: pass\n\nRemit: compliance\n\nProblems: none\n\nFollow-ups: none\n\nNotes:\n"
-                "- Not applicable. The project lists no compliance rules, and the change touches no\n"
-                "  dependency file. make_packets.py wrote this result, so no reviewer is needed.\n")
-            print("wrote %s (compliance does not apply: no rules and no dependency file. Start no reviewer for it.)"
-                  % (target / "result.md").relative_to(root).as_posix())
+            (target / "result.md").write_text(skip_result(skipped[remit], facts))
+            print("wrote %s (%s does not apply to this change. Start no reviewer for it.)"
+                  % ((target / "result.md").relative_to(root).as_posix(), remit))
             continue
         if remit == "visual" and not frames:
             print("%s has no frames yet. The visual review runs in /pdlc:show, after the recording."
@@ -523,6 +602,9 @@ def main(argv, root=Path(".")):
             out += [remit_text.strip() + "\n", spec_for["specification" if remit == "specification" else "other"]]
         if remit == "tests":
             out.append(material(root, base, tests, "The checks"))
+            mutants = mutation_report(root, folder, data)
+            if mutants:
+                out.append(mutants)
         elif remit == "visual":
             out.append("## The script of the recording\n")
             out.append(fence((root / script).read_text()) if (root / script).exists() else "(no visual.json)")

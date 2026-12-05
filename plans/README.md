@@ -11,6 +11,7 @@ To make a plan, run `/quiz-plan`. To run a plan, run `/quiz-plan-execute`.
 |---|---|---|
 | [tidy-up.plan.md](tidy-up.plan.md) | open | Gives the repository one front door, one place for plans, and smaller eval and bench data. |
 | [soft-ui-80ms.plan.md](soft-ui-80ms.plan.md) | draft | Rewrites soft-ui in Go. A page builds in 80 ms, and is drawn in 80 ms on a desktop and on a phone. |
+| [a2h-congruence.plan.md](a2h-congruence.plan.md) | done (not measured by /vet) | Moves the generic rules for how an agent talks to a person into the A2H protocol, and keeps only the overrides in each skill. |
 
 ## Archive
 
@@ -23,5 +24,7 @@ To make a plan, run `/quiz-plan`. To run a plan, run `/quiz-plan-execute`.
 | [archive/align.plan.md](archive/align.plan.md) | done | Aligned decompose, blueprint, and pdlc with shared words and a hand-off. | #19 (the plan), #20 (the change) |
 | [archive/pdlc-declarative-map.md](archive/pdlc-declarative-map.md) | done | A rule map from the old pdlc skill text (0.3.0) to the declarative text (0.4.0). | #21 (pdlc 0.4.0) |
 | [archive/slice-harness.plan.md](archive/slice-harness.plan.md) | done | Built the `slice` plugin. | #28, #29, #30, #31 |
+| [archive/workflow-schema.plan.md](archive/workflow-schema.plan.md) | done | Gave pdlc and slice one workflow schema and engine, and added eight best-practice changes as policies and presets. | #37 |
+| [archive/workflow-schema-map.md](archive/workflow-schema-map.md) | done | A rule map from the skill lines that named a next stage to the workflow schema. | #37 |
 
 The state of `align.plan.md` in its own header says "Proposal". Pull request #20 built it.

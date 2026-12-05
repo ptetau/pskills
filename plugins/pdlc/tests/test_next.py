@@ -1,5 +1,6 @@
 """Tests for `pdlc.py next`: the next stage and its target, from the records.
 Run: python3 -m unittest discover plugins/pdlc/tests"""
+import json
 import os
 import subprocess
 import sys
@@ -41,7 +42,9 @@ def handoff_file(n, stage, nxt, reason=None, time="2026-10-10T10:00:00Z"):
     return text
 
 
-class Next(unittest.TestCase):
+class Records(unittest.TestCase):
+    """A temporary pdlc project, and helpers that write its records."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -113,6 +116,8 @@ class Next(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         return done.stdout.strip()
 
+
+class Next(Records):
     def test_no_intent_is_done(self):
         self.assertEqual(self.next(), "done")
 
@@ -249,6 +254,26 @@ class Next(unittest.TestCase):
         with tempfile.TemporaryDirectory() as empty:
             done = subprocess.run([sys.executable, str(SCRIPT), "next"], cwd=empty, capture_output=True, text=True)
             self.assertEqual(done.returncode, 4)
+
+
+
+class BlindAfter(Records):
+    """The project override sets test_order to blind-after: code first, then blind checks."""
+
+    def setUp(self):
+        super().setUp()
+        self.write("pdlc/workflow.json", json.dumps({"schema": "pskills-workflow/1",
+                                                     "policy": {"test_order": "blind-after"}}))
+        self.put_intent(1, status="ready", changes=["CH-0001"], locked="abc123")
+
+    def test_a_planned_change_is_built_before_its_tests(self):
+        self.put_change(1, 1)
+        self.assertEqual(self.next(), "build CH-0001")
+
+    def test_the_build_hands_off_to_the_tests_and_the_tests_to_verify(self):
+        for handoff, want in [(("build", "tests"), "tests CH-0001"), (("tests", "verify"), "verify CH-0001")]:
+            self.put_change(1, 1, "building", handoff)
+            self.assertEqual(self.next(), want, handoff)
 
 
 if __name__ == "__main__":

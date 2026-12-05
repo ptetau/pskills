@@ -1,0 +1,5 @@
+{
+  "schema": "pskills-workflow/1",
+  "note": "The project override of the pdlc workflow. It changes only what the project needs: see pdlc/bin/workflow.json for the default, and FORMAT.md of the engine for the keys. Name presets in \"presets\". Run python3 pdlc/bin/workflow.py explain pdlc/bin/workflow.json --override pdlc/workflow.json to see the result.",
+  "presets": []
+}

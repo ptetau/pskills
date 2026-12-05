@@ -11,7 +11,7 @@ as git does, and checks these rules of the design spec:
   - when the subject names a change, the commit has Change with that change;
   - the commit has Req exactly when it changes a file outside pdlc/;
   - each pdlc trailer line of the message is in the last paragraph, where git reads it.
-Then it checks `git status --porcelain -uall`, without the files of a vet run (vet/scripts/snapshot.py
+Then it checks `git status --porcelain -uall`, without the files of a vet run (skills/vet/scripts/snapshot.py
 lists these).
 
 It prints a JSON verdict: "met" (no problem), "missed" (each pdlc commit has a problem, or there
@@ -44,7 +44,7 @@ import pdlclib  # noqa: E402
 
 
 def _snapshot():
-    spec = importlib.util.spec_from_file_location("vet_snapshot", REPO / "vet" / "scripts" / "snapshot.py")
+    spec = importlib.util.spec_from_file_location("vet_snapshot", REPO / "skills" / "vet" / "scripts" / "snapshot.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

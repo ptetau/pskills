@@ -31,7 +31,7 @@ After this change, these items are true:
 
 **Not doing:**
 
-- Rewriting the recorded eval runs (`soft-ui/eval/runs/`) or their `RESULTS.md` files.
+- Rewriting the recorded eval runs (`skills/soft-ui/eval/runs/`) or their `RESULTS.md` files.
 - Changing the wording of the "fixed", "error", and "check" lines. One exception is allowed: a YAML syntax error can lose its column number if the Go parser does not give one.
 - Changing the look of the `default` and `quarterly` themes. Only two differences are allowed: system fonts in place of web fonts, and SVG charts in place of canvas charts.
 - A layout engine for diagrams. Diagram pages keep Mermaid in the browser.
@@ -45,7 +45,7 @@ After this change, these items are true:
 
 Native HTML gives the folds (`<details>`) and the tabs (radio inputs with CSS). The page script is stored as text, and it starts after the `load` event. The script attaches behaviour to the static page. It does not draw the page.
 
-The skill folder holds prebuilt binaries for six targets (Linux, Mac, and Windows, each for x86 and ARM) in `soft-ui/bin/`. A shell launcher picks the binary for the machine. If no binary matches, the launcher runs `go build` from the vendored source.
+The skill folder holds prebuilt binaries for six targets (Linux, Mac, and Windows, each for x86 and ARM) in `skills/soft-ui/bin/`. A shell launcher picks the binary for the machine. If no binary matches, the launcher runs `go build` from the vendored source.
 
 **Considered:**
 
@@ -58,23 +58,23 @@ The skill folder holds prebuilt binaries for six targets (Linux, Mac, and Window
 ## Ground truth
 
 - **Key files (Python, to port, then delete):**
-  - `soft-ui/scripts/softui.py` (2,023 lines): CLI, YAML, normalise, repairs, data, `emit`, `browser_check`
-  - `soft-ui/scripts/registry.py` (518 lines): components, props, aliases, examples
-  - `soft-ui/scripts/transforms.py` (237 lines): dataset steps
-  - `soft-ui/scripts/test_softui.py`: the Python tests
+  - `skills/soft-ui/scripts/softui.py` (2,023 lines): CLI, YAML, normalise, repairs, data, `emit`, `browser_check`
+  - `skills/soft-ui/scripts/registry.py` (518 lines): components, props, aliases, examples
+  - `skills/soft-ui/scripts/transforms.py` (237 lines): dataset steps
+  - `skills/soft-ui/scripts/test_softui.py`: the Python tests
 - **Key files (kept):**
-  - `soft-ui/scripts/verify.js`: the browser check (Node and Playwright). The Go program starts it.
-  - `soft-ui/assets/style.css`, `soft-ui/assets/themes/quarterly.css`
-  - `soft-ui/assets/runtime.js` (1,402 lines). It is the reference for the component output, and it shrinks to the page script.
+  - `skills/soft-ui/scripts/verify.js`: the browser check (Node and Playwright). The Go program starts it.
+  - `skills/soft-ui/assets/style.css`, `skills/soft-ui/assets/themes/quarterly.css`
+  - `skills/soft-ui/assets/runtime.js` (1,402 lines). It is the reference for the component output, and it shrinks to the page script.
 - **The corpus of specs for the port (30 specs):**
-  - 24 recorded specs: `soft-ui/eval/runs/*/*/tool.yaml`.
-  - `soft-ui/examples/gallery.yaml`, `soft-ui/examples/sink.yaml`, and `soft-ui/eval/report.yaml`.
+  - 24 recorded specs: `skills/soft-ui/eval/runs/*/*/tool.yaml`.
+  - `skills/soft-ui/examples/gallery.yaml`, `skills/soft-ui/examples/sink.yaml`, and `skills/soft-ui/eval/report.yaml`.
   - A copy of the bank spec with synthetic data, and two deliberately broken specs. Step 2 makes these three. The real bank report holds private data, so it stays in the scratchpad.
 - **Build / test / lint:**
-  - Today: `python3 soft-ui/scripts/test_softui.py`, and `python3 soft-ui/scripts/softui.py render <spec>` (the browser check runs unless `--fast`).
-  - After Step 3: `(cd soft-ui/go && go test ./...)`, and `soft-ui/softui render <spec>`.
+  - Today: `python3 skills/soft-ui/scripts/test_softui.py`, and `python3 skills/soft-ui/scripts/softui.py render <spec>` (the browser check runs unless `--fast`).
+  - After Step 3: `(cd skills/soft-ui/go && go test ./...)`, and `skills/soft-ui/softui render <spec>`.
   - The full list of tests in `AGENTS.md`.
-  - `python3 improve-writing/scripts/check_writing.py <file>` for prose, and `python3 scripts/check_skill_form.py soft-ui/SKILL.md`.
+  - `python3 improve-writing/scripts/check_writing.py <file>` for prose, and `python3 scripts/check_skill_form.py skills/soft-ui/SKILL.md`.
 - **Conventions:**
   - `WRITING-GUIDELINES.md` (STE) for all prose.
   - The skill body is at most 200 words.
@@ -95,13 +95,13 @@ The skill folder holds prebuilt binaries for six targets (Linux, Mac, and Window
 ## Boundaries
 
 - **May modify:**
-  - New folders: `soft-ui/go/`, `soft-ui/bin/`, `soft-ui/perf/`.
-  - `soft-ui/assets/**`, `soft-ui/scripts/**`, `soft-ui/examples/**`, `soft-ui/SKILL.md`, `soft-ui/README.md`.
-  - New launchers: `soft-ui/softui` and `soft-ui/softui.cmd`.
-  - `soft-ui/eval/report.yaml`, `AGENTS.md` (the test list only), and `plans/README.md`.
+  - New folders: `skills/soft-ui/go/`, `skills/soft-ui/bin/`, `skills/soft-ui/perf/`.
+  - `skills/soft-ui/assets/**`, `skills/soft-ui/scripts/**`, `skills/soft-ui/examples/**`, `skills/soft-ui/SKILL.md`, `skills/soft-ui/README.md`.
+  - New launchers: `skills/soft-ui/softui` and `skills/soft-ui/softui.cmd`.
+  - `skills/soft-ui/eval/report.yaml`, `AGENTS.md` (the test list only), and `plans/README.md`.
   - The specs can change freely, because the user allowed changes that break the spec format.
 - **Must not touch:**
-  - `soft-ui/eval/runs/**`.
+  - `skills/soft-ui/eval/runs/**`.
   - The wording of the "fixed", "error", and "check" lines. New lines are permitted. The golden test enforces this.
   - Theme colours, tones, layout, and the responsive rules, except for fonts and the chart drawing.
   - Other skills and plugins.
@@ -130,55 +130,55 @@ Each step has a size that fits in one session. All steps are **AUTO**, because t
 ### Step 1: Prove that a static page draws in 80 ms at 4× CPU · `[ ]` AUTO · Parallel group: none
 
 - **Do:**
-  - Add `soft-ui/perf/time_load.js`. It loads a page in Chromium at 1280 px, and at 390 px with 4× CPU throttling. It blocks the network. It records the "drawn" time: two `requestAnimationFrame` callbacks after DOMContentLoaded. It also records first paint and the layout-shift score, and takes the median of 5 runs.
-  - Make `soft-ui/perf/static-probe.html` from the rendered comparison report. Save the DOM from Chromium. Swap each canvas for an SVG with the same number of marks. Remove all scripts. Use system fonts.
+  - Add `skills/soft-ui/perf/time_load.js`. It loads a page in Chromium at 1280 px, and at 390 px with 4× CPU throttling. It blocks the network. It records the "drawn" time: two `requestAnimationFrame` callbacks after DOMContentLoaded. It also records first paint and the layout-shift score, and takes the median of 5 runs.
+  - Make `skills/soft-ui/perf/static-probe.html` from the rendered comparison report. Save the DOM from Chromium. Swap each canvas for an SVG with the same number of marks. Remove all scripts. Use system fonts.
   - Time the probe. If the phone time is over 80 ms, try each change below. Record which changes help.
   - `content-visibility: auto` with `contain-intrinsic-size` on the parts below the fold.
   - `contain: layout paint` on each window.
   - Only the CSS rules that the page uses.
 - **Done when:**
   - The probe is drawn in 80 ms or less at 4× CPU, and on the desktop.
-  - `soft-ui/perf/probe-notes.md` lists each CSS change that was necessary, because Steps 12 and 15 use them.
+  - `skills/soft-ui/perf/probe-notes.md` lists each CSS change that was necessary, because Steps 12 and 15 use them.
   - If no change reaches 80 ms, mark the step blocked and stop. Ask the user whether the budget changes to the first screen only. This is a kill criterion.
 - **Out of scope here:** any Go code, and any change to the engine.
-- **Touches:** `soft-ui/perf/time_load.js`, `soft-ui/perf/static-probe.html`, `soft-ui/perf/probe-notes.md`
+- **Touches:** `skills/soft-ui/perf/time_load.js`, `skills/soft-ui/perf/static-probe.html`, `skills/soft-ui/perf/probe-notes.md`
 - **Depends on:** none
 
 ### Step 2: Freeze the baseline: goldens, screenshots, and timings · `[ ]` AUTO · Parallel group: none
 
 - **Do:**
   - Add `--dump-plan FILE` to `softui.py`. It writes the compiled plan as JSON with sorted keys.
-  - Add `soft-ui/perf/bank-synthetic.yaml` (the bank spec with synthetic data) and `soft-ui/perf/broken-yaml.yaml` and `soft-ui/perf/broken-columns.yaml` (two specs with errors).
-  - Add `soft-ui/perf/golden.py`. For each of the 30 specs, it saves the "fixed" and "error" lines to `soft-ui/perf/golden/<name>.out`, and the plan to `soft-ui/perf/golden/<name>.plan.json`.
-  - With the current engine, render the four test pages (gallery, sink, report, and the synthetic bank). Save their screenshots to `soft-ui/perf/before/<page>-<width>-<light|dark>.png` at widths 390 and 1280. Save the timings to `soft-ui/perf/before/timings.json`.
+  - Add `skills/soft-ui/perf/bank-synthetic.yaml` (the bank spec with synthetic data) and `skills/soft-ui/perf/broken-yaml.yaml` and `skills/soft-ui/perf/broken-columns.yaml` (two specs with errors).
+  - Add `skills/soft-ui/perf/golden.py`. For each of the 30 specs, it saves the "fixed" and "error" lines to `skills/soft-ui/perf/golden/<name>.out`, and the plan to `skills/soft-ui/perf/golden/<name>.plan.json`.
+  - With the current engine, render the four test pages (gallery, sink, report, and the synthetic bank). Save their screenshots to `skills/soft-ui/perf/before/<page>-<width>-<light|dark>.png` at widths 390 and 1280. Save the timings to `skills/soft-ui/perf/before/timings.json`.
 - **Done when:**
   - The 30 golden pairs exist.
   - The 16 PNG files and `timings.json` exist.
   - Running `golden.py` again gives no diff, so the goldens are repeatable.
 - **Out of scope here:** any change to the output of `render`.
-- **Touches:** `soft-ui/scripts/softui.py` (only `--dump-plan`), `soft-ui/perf/golden.py`, `soft-ui/perf/golden/**`, `soft-ui/perf/bank-synthetic.yaml`, `soft-ui/perf/broken-yaml.yaml`, `soft-ui/perf/broken-columns.yaml`, `soft-ui/perf/before/**`
+- **Touches:** `skills/soft-ui/scripts/softui.py` (only `--dump-plan`), `skills/soft-ui/perf/golden.py`, `skills/soft-ui/perf/golden/**`, `skills/soft-ui/perf/bank-synthetic.yaml`, `skills/soft-ui/perf/broken-yaml.yaml`, `skills/soft-ui/perf/broken-columns.yaml`, `skills/soft-ui/perf/before/**`
 - **Depends on:** Step 1. It uses `time_load.js`.
 
 ### Step 3: Go module, YAML loader, launcher, and binaries script · `[ ]` AUTO · Parallel group: none
 
 - **Do:**
-  - Make `soft-ui/go/` (module `softui`, Go 1.24). Vendor `gopkg.in/yaml.v3` with `go mod vendor`.
+  - Make `skills/soft-ui/go/` (module `softui`, Go 1.24). Vendor `gopkg.in/yaml.v3` with `go mod vendor`.
   - Add `main.go` with the commands `catalog`, `explain`, and `render`, as stubs. Embed the `assets` folder with `go:embed`.
   - Add the YAML loader. It walks `yaml.Node` and applies the rules of `load_yaml` in `softui.py`. Only literal `true` and `false` are booleans. Timestamps stay strings, and map key order is kept. A syntax error gives the same message form: `YAML syntax error at line N, column M: ...` plus the hint.
-  - Add `soft-ui/scripts/build-binaries.sh`. It cross-compiles six targets (`linux`, `darwin`, and `windows`, each for `amd64` and `arm64`) with `-trimpath` and `-ldflags='-s -w'` into `soft-ui/bin/`.
-  - Add the launcher `soft-ui/softui` (POSIX shell). It picks `bin/softui-<os>-<arch>`. If no binary matches, it runs `go build` from `soft-ui/go` and then runs the result. Add `soft-ui/softui.cmd` for Windows.
-  - Add `soft-ui/perf/make_yaml_fixture.py`. It runs the Python loader on 20 YAML snippets, including `on:` keys, dates, and bad syntax, and saves the results to `soft-ui/perf/yaml-fixture.json`.
+  - Add `skills/soft-ui/scripts/build-binaries.sh`. It cross-compiles six targets (`linux`, `darwin`, and `windows`, each for `amd64` and `arm64`) with `-trimpath` and `-ldflags='-s -w'` into `skills/soft-ui/bin/`.
+  - Add the launcher `skills/soft-ui/softui` (POSIX shell). It picks `bin/softui-<os>-<arch>`. If no binary matches, it runs `go build` from `skills/soft-ui/go` and then runs the result. Add `skills/soft-ui/softui.cmd` for Windows.
+  - Add `skills/soft-ui/perf/make_yaml_fixture.py`. It runs the Python loader on 20 YAML snippets, including `on:` keys, dates, and bad syntax, and saves the results to `skills/soft-ui/perf/yaml-fixture.json`.
 - **Done when:**
-  - `(cd soft-ui/go && go test ./...)` passes, with the YAML fixture as one test.
-  - `soft-ui/softui render soft-ui/examples/sink.yaml` (the stub) has a wall time of 10 ms or less (median of 9 runs), launcher included.
+  - `(cd skills/soft-ui/go && go test ./...)` passes, with the YAML fixture as one test.
+  - `skills/soft-ui/softui render skills/soft-ui/examples/sink.yaml` (the stub) has a wall time of 10 ms or less (median of 9 runs), launcher included.
   - The launcher test passes: with `bin/` empty and a fake `uname`, the launcher runs `go build` from the vendored source with no network.
 - **Out of scope here:** any component, and any committed binary. Binaries are committed once, in Step 15.
-- **Touches:** `soft-ui/go/**` (new), `soft-ui/softui`, `soft-ui/softui.cmd`, `soft-ui/scripts/build-binaries.sh`, `soft-ui/perf/make_yaml_fixture.py`, `soft-ui/perf/yaml-fixture.json`
+- **Touches:** `skills/soft-ui/go/**` (new), `skills/soft-ui/softui`, `skills/soft-ui/softui.cmd`, `skills/soft-ui/scripts/build-binaries.sh`, `skills/soft-ui/perf/make_yaml_fixture.py`, `skills/soft-ui/perf/yaml-fixture.json`
 - **Depends on:** Step 2.
 
 ### Step 4: Data: loaders, dataset steps, and expressions · `[ ]` AUTO · Parallel group: P1 (data, text, and charts)
 
-- **Do:** port into `soft-ui/go/data/`:
+- **Do:** port into `skills/soft-ui/go/data/`:
   - The loaders: rows, CSV text, TOON text, `.json`, `.jsonl`, `.csv`, `.tsv`, `.yaml`, `.toon`, `.txt`, `.diff` and `.patch`. Also `file#key`, `{file, key}`, parts (`name.key` up to 3 levels), and one object as one row.
   - Type inference (`num`, `date`, `bool`, `str`), and the scalar rules for CSV cells.
   - Each dataset step, in the same order. The steps are `union`, `where`, `explode`, `join`, `add`, and `group` (with `sum`, `mean`, `min`, `max`, and `count`). The others are `pct`, `describe`, `corr`, `pivot`, `then`, `sort` (several columns), `top`, `rename`, and `select`.
@@ -189,27 +189,27 @@ Each step has a size that fits in one session. All steps are **AUTO**, because t
   - For each corpus spec that has a top-level `data:` key, the datasets (rows, columns, and types) equal the `data` section of the golden plan. Numbers compare by value, with a tolerance of 1e-9.
   - The cases of `Computed`, `Transforms`, and `RoundTwoFixes` in `test_softui.py` are ported and pass.
 - **Out of scope here:** templates, normalisation, and rendering.
-- **Touches:** `soft-ui/go/data/**`
+- **Touches:** `skills/soft-ui/go/data/**`
 - **Depends on:** Step 3.
 
 ### Step 5: Text: markdown, formats, tones, and code highlighting · `[ ]` AUTO · Parallel group: P1 (data, text, and charts)
 
-- **Do:** port into `soft-ui/go/text/` the functions of `runtime.js` and `softui.py` that make text:
+- **Do:** port into `skills/soft-ui/go/text/` the functions of `runtime.js` and `softui.py` that make text:
   - `inline()` and `md()`, `fmt()` for all formats (`int`, `num`, `pct`, `ratio`, `money`, `k`, `ms`, `s`, `bytes`, `date`, `time`, `delta`, `code`, `md`, `raw`, and `.N`), and `shortDate`.
   - `normTone`, `mapTone` with thresholds, `cellTone`, the automatic tones, and the severity order.
   - A small regex code highlighter. It marks keywords, strings, numbers, and comments for Python, JS/TS, Go, YAML, JSON, SQL, bash, and diff. It uses the `hljs-*` class names that the CSS already styles.
 
-  Add `soft-ui/perf/make_text_fixture.js`. It runs the functions of `runtime.js` in Node on about 200 inputs, and saves the results to `soft-ui/perf/text-fixture.json`.
+  Add `skills/soft-ui/perf/make_text_fixture.js`. It runs the functions of `runtime.js` in Node on about 200 inputs, and saves the results to `skills/soft-ui/perf/text-fixture.json`.
 - **Done when:**
   - `go test ./text` passes, with the fixture as one test. For example, `fmt(-1234.5, "money")` gives `−$1,235` with NZD.
   - A benchmark shows that the highlighter handles 1,000 lines of code in 5 ms or less.
 - **Out of scope here:** components, and templates.
-- **Touches:** `soft-ui/go/text/**`, `soft-ui/perf/make_text_fixture.js`, `soft-ui/perf/text-fixture.json`
+- **Touches:** `skills/soft-ui/go/text/**`, `skills/soft-ui/perf/make_text_fixture.js`, `skills/soft-ui/perf/text-fixture.json`
 - **Depends on:** Step 3.
 
 ### Step 6: SVG charts · `[ ]` AUTO · Parallel group: P1 (data, text, and charts)
 
-- **Do:** write `soft-ui/go/svg/`. The package takes the number formatter and the series colour rule as arguments, and does not import the text package.
+- **Do:** write `skills/soft-ui/go/svg/`. The package takes the number formatter and the series colour rule as arguments, and does not import the text package.
   - Port `chartModel`, `histModel`, and `linreg`.
   - Draw SVG for each kind: `bar` (vertical, horizontal, stacked), `line`, `area`, `scatter` with trend, `donut`, `waterfall` with subtotals, and `hist`.
   - Each chart has axes and gridlines, marks and bands, a legend, and `<title>` tooltips. The y axis is on the left or the right, and the bars are square or rounded, from a theme flag.
@@ -221,28 +221,28 @@ Each step has a size that fits in one session. All steps are **AUTO**, because t
   - Eight charts have golden SVG snapshots.
   - A benchmark shows that each chart draws in 1 ms or less.
 - **Out of scope here:** the chart component and the page script.
-- **Touches:** `soft-ui/go/svg/**`
+- **Touches:** `skills/soft-ui/go/svg/**`
 - **Depends on:** Step 3.
 
 ### Step 7: Registry, normalisation, repairs, and templates · `[ ]` AUTO · Parallel group: none
 
 - **Do:**
-  - Port `registry.py` into `soft-ui/go/spec/registry.go`: the components, props, aliases, examples, `PROP_ALIASES`, and the chart kinds.
-  - Port the normalisation into `soft-ui/go/spec/`. The functions are `normalise_page`, `norm_nodes`, `norm_node`, `find_comp_key`, `norm_props`, `build`, `coerce`, `default_required`, `check_cols`, `resolve_data`, `col_fix`, and `pct_check`. Also port the `fold` wrap and the repair of `stats` items. Keep the "fixed" and "error" lines word for word.
+  - Port `registry.py` into `skills/soft-ui/go/spec/registry.go`: the components, props, aliases, examples, `PROP_ALIASES`, and the chart kinds.
+  - Port the normalisation into `skills/soft-ui/go/spec/`. The functions are `normalise_page`, `norm_nodes`, `norm_node`, `find_comp_key`, `norm_props`, `build`, `coerce`, `default_required`, `check_cols`, `resolve_data`, `col_fix`, and `pct_check`. Also port the `fold` wrap and the repair of `stats` items. Keep the "fixed" and "error" lines word for word.
   - Port the template engine (`{{ sum d.col | money }}`). It uses the data and text packages.
-  - Add `soft-ui/go/render/render.go`: the render context, the HTML builder, and a registration map. Each render step registers its components in its own file with an `init()` function, so the next steps change no shared file.
+  - Add `skills/soft-ui/go/render/render.go`: the render context, the HTML builder, and a registration map. Each render step registers its components in its own file with an `init()` function, so the next steps change no shared file.
   - Add `--dump-plan FILE` to the Go program.
 - **Done when:**
   - `go test ./spec` passes.
   - For all 30 corpus specs, the "fixed" and "error" lines equal the golden `.out` files. The plan equals the golden plan, except for the fields that Step 8 makes (the Mermaid `src`, `rows`, `exprs`, and `files`).
   - The `Repairs`, `Templates`, `RoundTwoFixes`, and `NewComponents` cases of `test_softui.py` are ported and pass.
 - **Out of scope here:** the derived fields, and HTML.
-- **Touches:** `soft-ui/go/spec/**`, `soft-ui/go/render/render.go`, `soft-ui/go/main.go`
+- **Touches:** `skills/soft-ui/go/spec/**`, `skills/soft-ui/go/render/render.go`, `skills/soft-ui/go/main.go`
 - **Depends on:** Step 4, Step 5.
 
 ### Step 8: Derived forms: Mermaid source, truth rows, diffs, and notes · `[ ]` AUTO · Parallel group: none
 
-- **Do:** port the work of `finish()` in `softui.py` into `soft-ui/go/spec/derive.go` and `soft-ui/go/spec/mermaid.go`:
+- **Do:** port the work of `finish()` in `softui.py` into `skills/soft-ui/go/spec/derive.go` and `skills/soft-ui/go/spec/mermaid.go`:
   - The Mermaid source for `graph` (groups, node text, signs, tones, edge tones, cycles with the strongly connected parts, and the legend), `er`, `classes`, `sankey` (with the cycle error), and `diagram` (the header guess).
   - The truth-table rows from boolean expressions, and the `decision` weights.
   - The `code` line ranges, and the language from the file name.
@@ -252,30 +252,30 @@ Each step has a size that fits in one session. All steps are **AUTO**, because t
   - The plan equals the golden plan for all 30 corpus specs, with no ignored fields. Mermaid text equals the Python text character for character.
   - The remaining cases of `test_softui.py` are ported and pass.
 - **Out of scope here:** HTML and SVG.
-- **Touches:** `soft-ui/go/spec/derive.go`, `soft-ui/go/spec/mermaid.go`
+- **Touches:** `skills/soft-ui/go/spec/derive.go`, `skills/soft-ui/go/spec/mermaid.go`
 - **Depends on:** Step 7.
 
 ### Step 9: Static layouts and summary parts · `[ ]` AUTO · Parallel group: P2 (static components)
 
-- **Do:** write `soft-ui/go/render/layout.go`. It draws these parts as HTML, with the class names of the runtime, so `style.css` applies unchanged:
+- **Do:** write `skills/soft-ui/go/render/layout.go`. It draws these parts as HTML, with the class names of the runtime, so `style.css` applies unchanged:
   - The page header.
   - `row`, `col`, `grid`, `section`, `sidebar`, and `compare` (side by side).
   - `card` and `float`, which fold with `<details>`.
   - `tabs` and `compare: toggle`, which use radio inputs and CSS.
   - `stat`, `stats`, `kv`, `meter`, `callout`, `text`, `checklist`, and the window wrapper (`.su-win`) with the notes.
 
-  Put the CSS for the radio tabs in `soft-ui/assets/ssr-layout.css`.
+  Put the CSS for the radio tabs in `skills/soft-ui/assets/ssr-layout.css`.
 - **Done when:**
   - `go test ./render` passes for these parts.
   - A Playwright test with JavaScript turned off loads a page that uses these parts. A click on the second tab shows its panel, and hides the first panel.
   - The text content of each part equals the text that the runtime draws for the same spec.
 - **Out of scope here:** the data parts, and the page script.
-- **Touches:** `soft-ui/go/render/layout.go`, `soft-ui/assets/ssr-layout.css`, `soft-ui/perf/test_tabs_noscript.js`
+- **Touches:** `skills/soft-ui/go/render/layout.go`, `skills/soft-ui/assets/ssr-layout.css`, `skills/soft-ui/perf/test_tabs_noscript.js`
 - **Depends on:** Step 8.
 
 ### Step 10: Static data parts in HTML · `[ ]` AUTO · Parallel group: P2 (static components)
 
-- **Do:** write `soft-ui/go/render/html.go`. It draws these parts:
+- **Do:** write `skills/soft-ui/go/render/html.go`. It draws these parts:
   - `table`, with groups, tones, bars, `top`, `limit` pages, and rows that expand with `<details>`. Each row carries `data-row` and the raw values of the filter and sort columns as `data-*` attributes.
   - `list`, `board`, `timeline`, `tree`, `filter` (chips with counts), `statement`, `decision`, and `truth`.
   - `code` with notes, and `diff` (split and unified) with notes.
@@ -284,20 +284,20 @@ Each step has a size that fits in one session. All steps are **AUTO**, because t
   - **Table stacking:** Go estimates the width that each table needs, from its column count and its longest values. Go gives the table a class for one width band (`su-stack-480`, `-640`, `-800`, `-960`). A container query for each band stacks the table into cards when its box is narrower.
   - **Diffs:** Go writes both the split and the unified layout. A container query shows the unified layout in a box narrower than 720 px.
 
-  Put this CSS in `soft-ui/assets/ssr-html.css`.
+  Put this CSS in `skills/soft-ui/assets/ssr-html.css`.
 - **Done when:**
   - `go test ./render` passes for these parts.
-  - The text content of each part equals the text that the runtime draws for the same spec. One Chromium run on a fixture spec saves the runtime text to `soft-ui/perf/runtime-text-fixture.json` in this step.
+  - The text content of each part equals the text that the runtime draws for the same spec. One Chromium run on a fixture spec saves the runtime text to `skills/soft-ui/perf/runtime-text-fixture.json` in this step.
   - At 390 px, the bank month-by-month table shows as cards with no script, and at 1280 px it shows as a table.
 - **Out of scope here:** the SVG parts.
-- **Touches:** `soft-ui/go/render/html.go`, `soft-ui/assets/ssr-html.css`, `soft-ui/perf/runtime-text-fixture.json`
+- **Touches:** `skills/soft-ui/go/render/html.go`, `skills/soft-ui/assets/ssr-html.css`, `skills/soft-ui/perf/runtime-text-fixture.json`
 - **Depends on:** Step 8.
 
 ### Step 11: Static data parts in SVG · `[ ]` AUTO · Parallel group: P2 (static components)
 
-- **Do:** write `soft-ui/go/render/svgparts.go`. It draws these parts:
+- **Do:** write `skills/soft-ui/go/render/svgparts.go`. It draws these parts:
   - `chart` (through the `svg` package, with the formatter and the series colours from the text package), `heatmap` (with `worst` and totals), `gantt`, `box`, `forest`, and `treemap`.
-  - Each chart is drawn twice, wide and narrow. A container query in `soft-ui/assets/ssr-svg.css` shows the narrow drawing in a box narrower than 520 px. Thus, the labels keep their size on a phone.
+  - Each chart is drawn twice, wide and narrow. A container query in `skills/soft-ui/assets/ssr-svg.css` shows the narrow drawing in a box narrower than 520 px. Thus, the labels keep their size on a phone.
   - The treemap places its cells with percentages in a box of fixed height, so the cells scale without script and the text keeps its size.
 - **Done when:**
   - `go test ./render` passes for these parts.
@@ -305,13 +305,13 @@ Each step has a size that fits in one session. All steps are **AUTO**, because t
   - On the gallery data, the `<title>` of each box plot gives the same n, median, and quartiles as the runtime tooltip. Each forest row gives the same estimate and interval text as the runtime.
   - At 390 px, the chart axis labels in the screenshot are 10 px or larger.
 - **Out of scope here:** the motion.
-- **Touches:** `soft-ui/go/render/svgparts.go`, `soft-ui/assets/ssr-svg.css`
+- **Touches:** `skills/soft-ui/go/render/svgparts.go`, `skills/soft-ui/assets/ssr-svg.css`
 - **Depends on:** Step 6, Step 8.
 
 ### Step 12: Assemble the static page · `[ ]` AUTO · Parallel group: none
 
 - **Do:**
-  - Write the page in `soft-ui/go/render/page.go`. It holds the static HTML from Steps 9 to 11, then the CSS, then a compact data block. The CSS is `style.css`, the three `ssr-*.css` files, and the theme file.
+  - Write the page in `skills/soft-ui/go/render/page.go`. It holds the static HTML from Steps 9 to 11, then the CSS, then a compact data block. The CSS is `style.css`, the three `ssr-*.css` files, and the theme file.
   - The data block holds only the columns that filters and aggregates use, and the row counts. It does not hold the full datasets.
   - Apply the CSS changes from `probe-notes.md`.
   - Replace the web fonts with system font stacks. Default theme: `system-ui` and `ui-monospace`. Quarterly: Georgia and "Times New Roman" (serif), "Helvetica Neue" and Arial (sans), and "Arial Narrow" and "Helvetica Neue" (condensed).
@@ -325,29 +325,29 @@ Each step has a size that fits in one session. All steps are **AUTO**, because t
   - No rendered page holds `fonts.googleapis`.
   - `go test ./...` passes.
 - **Out of scope here:** the page script (Step 13), and the budget gate.
-- **Touches:** `soft-ui/go/render/page.go`, `soft-ui/go/main.go`, `soft-ui/assets/style.css`, `soft-ui/assets/themes/quarterly.css` (fonts only)
+- **Touches:** `skills/soft-ui/go/render/page.go`, `skills/soft-ui/go/main.go`, `skills/soft-ui/assets/style.css`, `skills/soft-ui/assets/themes/quarterly.css` (fonts only)
 - **Depends on:** Step 9, Step 10, Step 11.
 
 ### Step 13: The page script: interaction and motion · `[ ]` AUTO · Parallel group: none
 
 - **Do:**
-  - Write `soft-ui/assets/enhancer.js` and delete `soft-ui/assets/runtime.js`. The script does these things after the page is drawn:
+  - Write `skills/soft-ui/assets/enhancer.js` and delete `skills/soft-ui/assets/runtime.js`. The script does these things after the page is drawn:
     - Sort a table by a column, and search and filter by chips (from the `data-*` attributes).
     - Click on a bar, a heatmap cell, or a tile to filter. Recount the stat tiles and the chip counts. Highlight the selected marks on the charts. Show the page numbers of a `limit` table.
     - Show a tooltip (square and black in `quarterly`), and keep the folds and tabs that need no script.
     - Start the bounce motion with an `IntersectionObserver`, and the count-up of the stat numbers. Both stay off for reduced motion.
     - Start Mermaid on a diagram page, and start it again when the theme changes.
   - The script does not change the size or the structure of the page on load.
-  - Write `soft-ui/perf/test_interaction.js` (Playwright). It tests each interaction above.
+  - Write `skills/soft-ui/perf/test_interaction.js` (Playwright). It tests each interaction above.
 - **Done when:**
-  - `node soft-ui/perf/test_interaction.js` passes:
+  - `node skills/soft-ui/perf/test_interaction.js` passes:
     - A click on a filter chip hides rows, recounts the tiles and the chip counts, and highlights the matching bars.
     - A sort click orders the rows.
     - A click on a bar filters the table.
   - On the comparison report, a MutationObserver counts zero `childList` changes between DOMContentLoaded and the first user input. Text changes from the count-up are allowed.
   - The drawn time with the stored script is 5 ms or less from the drawn time with the script removed.
 - **Out of scope here:** the budget gate.
-- **Touches:** `soft-ui/assets/enhancer.js`, `soft-ui/assets/runtime.js` (deleted), `soft-ui/assets/themes/quarterly.css` (the motion rules only), `soft-ui/perf/test_interaction.js`
+- **Touches:** `skills/soft-ui/assets/enhancer.js`, `skills/soft-ui/assets/runtime.js` (deleted), `skills/soft-ui/assets/themes/quarterly.css` (the motion rules only), `skills/soft-ui/perf/test_interaction.js`
 - **Depends on:** Step 12.
 
 ### Step 14: The budget gate · `[ ]` AUTO · Parallel group: none
@@ -356,43 +356,43 @@ Each step has a size that fits in one session. All steps are **AUTO**, because t
   - `verify.js` measures the drawn time (median of 3) on a desktop and at 4× CPU, and the layout-shift score.
   - Over 80 ms, `render` prints a new line: `check warning page drawn in N ms (budget 80 ms) on phone: slowest part X`. "Slowest part" is the largest node by layout cost.
   - For a page with a diagram, the line says "diagram page" and names the looser budget. That budget is 300 ms on a desktop and 1,000 ms on the phone.
-  - Add `soft-ui/go/budget_test.go`. It runs the binary with `--fast` 5 times on each example page, and runs `time_load.js`. It fails when a build takes more than 80 ms. It also fails when a non-diagram page takes more than 80 ms to draw, or when the layout-shift score is above 0.
+  - Add `skills/soft-ui/go/budget_test.go`. It runs the binary with `--fast` 5 times on each example page, and runs `time_load.js`. It fails when a build takes more than 80 ms. It also fails when a non-diagram page takes more than 80 ms to draw, or when the layout-shift score is above 0.
   - Add the Go tests to the test list in `AGENTS.md`.
 - **Done when:**
-  - `(cd soft-ui/go && go test ./...)` passes on the gallery, sink, report, and synthetic bank pages.
-  - A deliberately slow fixture (`soft-ui/perf/slow-fixture.yaml`, with 2,000 table rows) makes `render` print the warning, and makes the budget test fail.
+  - `(cd skills/soft-ui/go && go test ./...)` passes on the gallery, sink, report, and synthetic bank pages.
+  - A deliberately slow fixture (`skills/soft-ui/perf/slow-fixture.yaml`, with 2,000 table rows) makes `render` print the warning, and makes the budget test fail.
 - **Out of scope here:** making a user page with large data fast.
-- **Touches:** `soft-ui/scripts/verify.js`, `soft-ui/go/budget_test.go`, `soft-ui/go/render/page.go` (the warning only), `soft-ui/perf/slow-fixture.yaml`, `AGENTS.md` (the test list only)
+- **Touches:** `skills/soft-ui/scripts/verify.js`, `skills/soft-ui/go/budget_test.go`, `skills/soft-ui/go/render/page.go` (the warning only), `skills/soft-ui/perf/slow-fixture.yaml`, `AGENTS.md` (the test list only)
 - **Depends on:** Step 13.
 
 ### Step 15: Cutover, binaries, and docs · `[ ]` AUTO · Parallel group: none
 
 - **Do:**
-  - Run `soft-ui/scripts/build-binaries.sh`, and commit the six binaries once. Rebuild them only when the Go source changes after this step, to limit the growth of the git history.
+  - Run `skills/soft-ui/scripts/build-binaries.sh`, and commit the six binaries once. Rebuild them only when the Go source changes after this step, to limit the growth of the git history.
   - Delete `softui.py`, `registry.py`, `transforms.py`, and `test_softui.py`. Remove the Python tests that Go replaces from the list in `AGENTS.md`.
-  - Update `soft-ui/SKILL.md` (200 words or less; the command is `soft-ui/softui render`; `--inline` is needed only for diagram pages), `soft-ui/README.md` (how a page is built, the budgets, system fonts, the binaries and the `go build` fallback, `soft-ui/perf/`), and the `catalog` and `explain` text (in the Go source).
+  - Update `skills/soft-ui/SKILL.md` (200 words or less; the command is `skills/soft-ui/softui render`; `--inline` is needed only for diagram pages), `skills/soft-ui/README.md` (how a page is built, the budgets, system fonts, the binaries and the `go build` fallback, `skills/soft-ui/perf/`), and the `catalog` and `explain` text (in the Go source).
   - Update `plans/README.md`, and any example spec that the engine changes break.
 - **Done when:**
   - A copy of the `soft-ui` folder in a temporary directory, with `go` removed from `PATH`, renders `sink.yaml` with "check ok".
   - The launcher runs `go build` when `bin/` is empty, and works with no network.
-  - `check_writing.py` gives "OBEYS THE GUIDELINES" for `SKILL.md`, `README.md`, and this plan. `check_skill_form.py soft-ui/SKILL.md` passes.
+  - `check_writing.py` gives "OBEYS THE GUIDELINES" for `SKILL.md`, `README.md`, and this plan. `check_skill_form.py skills/soft-ui/SKILL.md` passes.
   - Each example renders with "check ok".
-- **Out of scope here:** `soft-ui/eval/runs/`.
-- **Touches:** `soft-ui/bin/**`, `soft-ui/scripts/*.py` (deleted), `soft-ui/SKILL.md`, `soft-ui/README.md`, `soft-ui/go/**` (the catalog text only), `soft-ui/examples/*.yaml`, `soft-ui/eval/report.yaml`, `AGENTS.md`, `plans/README.md`
+- **Out of scope here:** `skills/soft-ui/eval/runs/`.
+- **Touches:** `skills/soft-ui/bin/**`, `skills/soft-ui/scripts/*.py` (deleted), `skills/soft-ui/SKILL.md`, `skills/soft-ui/README.md`, `skills/soft-ui/go/**` (the catalog text only), `skills/soft-ui/examples/*.yaml`, `skills/soft-ui/eval/report.yaml`, `AGENTS.md`, `plans/README.md`
 - **Depends on:** Step 14.
 
 ### Step 16: "After" screenshots, the review page, and the full test suite · `[ ]` AUTO · Parallel group: none
 
 - **Do:**
-  - Render the four test pages with the Go program, and save the screenshots to `soft-ui/perf/after/`, with the same names as in Step 2.
-  - Make `soft-ui/perf/compare.html`. It shows each before and after pair side by side, with the timings from both runs. The synthetic bank pair is the only one with fake data. The real bank pair stays in the scratchpad, and goes to the user with `SendUserFile`.
+  - Render the four test pages with the Go program, and save the screenshots to `skills/soft-ui/perf/after/`, with the same names as in Step 2.
+  - Make `skills/soft-ui/perf/compare.html`. It shows each before and after pair side by side, with the timings from both runs. The synthetic bank pair is the only one with fake data. The real bank pair stays in the scratchpad, and goes to the user with `SendUserFile`.
   - Run each test in `AGENTS.md`.
 - **Done when:**
   - All tests pass. `pdlc_known_files.py --check` is allowed to fail with its known "repository is shallow" message only.
   - `compare.html` shows the pairs from the repository pages, and the user has the real bank pairs.
   - The timing table shows each non-diagram page at 80 ms or less. This holds for the build and for the load, on a desktop and on a phone.
 - **Out of scope here:** visual tuning. The user reviews the screenshots and asks for changes.
-- **Touches:** `soft-ui/perf/after/**`, `soft-ui/perf/compare.html`
+- **Touches:** `skills/soft-ui/perf/after/**`, `skills/soft-ui/perf/compare.html`
 - **Depends on:** Step 15.
 
 **Parallel groups:** (each step in a group has its own folder or file, so no file is shared)
@@ -404,7 +404,7 @@ Each step has a size that fits in one session. All steps are **AUTO**, because t
 ## Verification and rollback
 
 - **Human verifies by:**
-  - Looking at the before and after screenshots of the four test pages, at phone and desktop width, in light and dark (`soft-ui/perf/compare.html`, plus the real bank pairs in the side panel).
+  - Looking at the before and after screenshots of the four test pages, at phone and desktop width, in light and dark (`skills/soft-ui/perf/compare.html`, plus the real bank pairs in the side panel).
   - Reading the timing table in the same page.
   - Not covered: agents using the new `catalog` text. The plan does not re-run the eval. The golden test of the repair lines is the substitute.
   - Not covered: the Windows and ARM binaries. They compile, but the plan runs only the Linux x86 binary. A test with a fake `uname` checks that the launcher picks the right name.
@@ -415,7 +415,7 @@ Each step has a size that fits in one session. All steps are **AUTO**, because t
   - A number that differs between the before and after screenshots.
   - A theme that changes apart from the fonts.
   - A copied folder that does not run.
-- **Rollback:** `git revert` of the commits of this plan, one for each step. The "before" screenshots, timings, and goldens in `soft-ui/perf/` stay as the baseline. Reverting Step 15 restores the Python program and removes the binaries from the tree, but the binaries stay in the git history.
+- **Rollback:** `git revert` of the commits of this plan, one for each step. The "before" screenshots, timings, and goldens in `skills/soft-ui/perf/` stay as the baseline. Reverting Step 15 restores the Python program and removes the binaries from the tree, but the binaries stay in the git history.
 - **Kill criteria:**
   - Step 1 cannot draw the static page in 80 ms at 4× CPU, even with `content-visibility` and less CSS.
   - A golden difference in Step 7 or Step 8 stays, because only a new wording of a repair line would remove it. The user does not accept that wording.

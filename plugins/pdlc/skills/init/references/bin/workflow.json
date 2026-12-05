@@ -1,0 +1,161 @@
+{
+  "schema": "pskills-workflow/1",
+  "harness": "pdlc",
+  "note": "The default workflow of pdlc. A project changes it with pdlc/workflow.json, not by editing this file.",
+  "entities": {
+    "intent": {"statuses": ["new", "specifying", "ready", "building", "in review", "done", "paused", "cancelled"]},
+    "change": {"statuses": ["planned", "testing", "building", "in review", "merged", "cancelled"]}
+  },
+  "stages": [
+    {"id": "intake", "next": "ready", "entity": "intent", "skill": "pdlc:intake", "note": "Your words become spec patches."},
+    {"id": "ready", "next": "change", "entity": "intent", "skill": "pdlc:ready", "note": "Clarify each unclear item, and find contradictions."},
+    {"id": "change", "next": "acceptance", "entity": "intent", "skill": "pdlc:change", "note": "Divide the intent into changes: one job, capability, or design spec each."},
+    {"id": "acceptance", "next": "tests", "sends_back": ["build"], "entity": "intent", "skill": "pdlc:acceptance", "note": "Write and lock the acceptance checks of the intent."},
+    {"id": "tests", "next": "build", "entity": "change", "skill": "pdlc:tests", "note": "Write and lock the component checks of the change, before code."},
+    {"id": "build", "next": "verify", "sends_back": ["tests", "acceptance"], "entity": "change", "skill": "pdlc:build", "note": "Write app code until the locked checks pass."},
+    {"id": "verify", "next": "show", "sends_back": ["tests", "build", "acceptance"], "entity": "change", "skill": "pdlc:verify", "note": "Run the checks and the independent reviews."},
+    {"id": "show", "next": "user", "sends_back": ["build"], "entity": "change", "skill": "pdlc:show", "note": "Record the change, have the recording reviewed, and propose the merge."}
+  ],
+  "routes": {
+    "intent": [
+      {"id": "finished", "when": {"status": ["done", "paused", "cancelled", "in review"]}, "then": "skip"},
+      {"id": "awaits-approval", "when": {"awaits_approval": true}, "then": "skip"},
+      {"id": "resume", "when": {"handoff.next": "user", "resume": true}, "then": {"fact": "handoff.stage"},
+       "note": "After the user answers, the stage that stopped runs again."},
+      {"id": "stopped", "when": {"handoff.next": "user"}, "then": "stop"},
+      {"id": "new", "when": {"status": "new"}, "then": "intake"},
+      {"id": "specifying", "when": {"status": "specifying"}, "then": "ready"},
+      {"id": "no-changes", "when": {"has_changes": false}, "then": "change"},
+      {"id": "no-acceptance", "when": {"acceptance_locked": false}, "then": "acceptance",
+       "note": "The acceptance checks of the intent come before the checks of its first change."},
+      {"id": "changes", "then": {"each": "change"}, "note": "The changes run in stack order, bottom first."}
+    ],
+    "change": [
+      {"id": "finished", "when": {"status": ["merged", "cancelled"]}, "then": "skip"},
+      {"id": "resume", "when": {"handoff.next": "user", "handoff.stage": {"not": "show"}, "resume": true},
+       "then": {"fact": "handoff.stage"}},
+      {"id": "resume-show", "when": {"handoff.next": "user", "handoff.stage": "show", "handoff.has_reason": true,
+                                     "resume": true}, "then": {"fact": "handoff.stage"}},
+      {"id": "stopped", "when": {"handoff.next": "user", "handoff.stage": {"not": "show"}}, "then": "stop"},
+      {"id": "stopped-show", "when": {"handoff.next": "user", "handoff.stage": "show", "handoff.has_reason": true},
+       "then": "stop", "note": "A stop at show has a reason. A proposal has none."},
+      {"id": "proposed", "when": {"handoff.next": "user", "handoff.stage": "show"}, "then": "skip",
+       "note": "The merge waits for the user."},
+      {"id": "verified", "when": {"handoff.stage": "verify", "handoff.next": "show"}, "then": "show"},
+      {"id": "in-review", "when": {"status": "in review"}, "then": "skip"},
+      {"id": "planned", "when": {"status": "planned"}, "then": "tests"},
+      {"id": "handed-back", "when": {"handoff.next": "acceptance", "intent_handoff.stage": "acceptance",
+                                     "intent_handoff.next": {"not": ["user", "acceptance", null]},
+                                     "intent_handoff.newer": true},
+       "then": {"fact": "intent_handoff.next"},
+       "note": "A send-back to acceptance continues where the acceptance stage sent it."},
+      {"id": "send-back", "when": {"handoff.next": "acceptance"}, "then": "acceptance", "target": "intent"},
+      {"id": "handoff", "when": {"handoff.next": {"not": ["user", null]}}, "then": {"fact": "handoff.next"},
+       "note": "Each stage names the next stage in its handoff."},
+      {"id": "testing", "when": {"status": "testing"}, "then": "tests"},
+      {"id": "building", "then": "build"}
+    ]
+  },
+  "gates": [
+    {"id": "requirements-verified", "kind": "requirements-verified", "at": "merge",
+     "note": "Each requirement of the change is verified, each retired one is gone from its spec, and each assumption marker starts with \"(assumed\"."},
+    {"id": "interface-in-specs", "kind": "interface-in-specs", "at": "merge",
+     "note": "Each Interface entry of the change is in the Interface of its spec, with the same errors, and is not proposed there."},
+    {"id": "lock-unchanged", "kind": "lock-unchanged", "at": "merge",
+     "note": "The checks of the change are locked, and no check file changed after the lock."},
+    {"id": "review-passed", "kind": "review-passed", "at": "merge",
+     "note": "Each review that runs passed. The tests review judged the current lock, and names a wrong version for each check."},
+    {"id": "stack-ready", "kind": "stack-ready", "at": "merge",
+     "note": "Each other change of the intent is in review, merged, or cancelled, so the changes of the intent merge together."},
+    {"id": "acceptance-passed", "kind": "acceptance-passed", "at": "merge",
+     "note": "The acceptance checks of the intent are locked, reviewed at the lock, unchanged, and passed at the top of the stack."}
+  ],
+  "checkpoints": [
+    {"id": "approve-merge", "kind": "approve-merge", "stage": "show",
+     "note": "A person approves the merge. /pdlc:show proposes it and stops. The preset risk-tiered asks only for a high-risk change."}
+  ],
+  "risk": {
+    "tiers": ["low", "standard", "high"], "default": "standard", "reviewer_can_raise": true,
+    "note": "The first rule that matches sets the tier. A review result with the line \"Risk: high\" raises it. Nothing lowers a tier.",
+    "rules": [
+      {"id": "sensitive-paths", "tier": "high",
+       "match": {"paths": ["auth/*", "*/auth/*", "*login*", "*password*", "*secret*", "*crypto*", "*payment*",
+                          "*billing*", "*permission*", "migrations/*", "*/migrations/*", ".github/*"]},
+       "note": "Access, money, secrets, data migrations, and the CI of the project."},
+      {"id": "dependencies", "tier": "high", "match": {"dependency_files": true},
+       "note": "The change adds or changes a dependency."},
+      {"id": "large", "tier": "high", "match": {"diff_lines_over": 400},
+       "note": "The change is too large to review with care."},
+      {"id": "docs-only", "tier": "low", "match": {"only_paths": ["*.md", "docs/*", "*.txt"]},
+       "note": "The change touches only documents."}
+    ]
+  },
+  "presets": {
+    "risk-tiered": {
+      "note": "A person approves only a high-risk merge. Any other change merges when each gate passes.",
+      "checkpoints": [{"id": "approve-merge", "when": {"risk": "high"}}]
+    }
+  },
+  "policy_types": {
+    "delivery": {
+      "type": "delivery", "values": ["stacked-branches", "native-stack"],
+      "note": "How the delivery-github adapter proposes the changes of an intent. stacked-branches: a pull request for each change, and the person merges them bottom first. native-stack: the same pull requests make one GitHub stack (native_stack.py), and the stack lands through the merge queue."
+    },
+    "provenance": {
+      "type": "enum", "values": ["off", "on"],
+      "note": "on: each pdlc commit carries the trailer Assisted-by: <agent>:<model>, and the commit hook checks it. Add it with --trailer, or once with git config pdlc.trailer.",
+      "layers": {
+        "on": {
+          "gates": [
+            {"id": "provenance", "kind": "trailers-present", "at": "commit",
+             "trailers": {"Assisted-by": "<agent>:<model>"},
+             "note": "Each pdlc commit names the agent and the model that helped write it."}
+          ]
+        }
+      }
+    },
+    "mutation": {
+      "type": "enum", "values": ["off", "on"],
+      "note": "on: a mutation tool runs on the code of the change. The tests packet lists each surviving mutant, and the merge needs a minimum score. The command is the mutation line of the Checks section of config.md.",
+      "layers": {
+        "on": {
+          "gates": [
+            {"id": "mutation-score", "kind": "mutation-score", "at": "merge", "config": "mutation",
+             "format": "mutmut", "min_score": 80,
+             "note": "The checks kill at least 80% of the mutants. make_packets.py writes the result to review/tests/mutation.json. A project changes the format or the score in its override."}
+          ]
+        }
+      }
+    },
+    "test_order": {
+      "type": "enum", "values": ["red-first", "blind-after"],
+      "note": "red-first: the component checks are written and locked before any app code. blind-after: the app code comes first, then a test writer that cannot see the code writes the checks. The acceptance checks come first in both, because a person approved their scenarios.",
+      "layers": {
+        "blind-after": {
+          "stages": [
+            {"id": "acceptance", "next": "build"},
+            {"id": "build", "next": "tests", "sends_back": ["acceptance"]},
+            {"id": "tests", "next": "verify", "sends_back": ["build"]}
+          ],
+          "routes": {"change": [{"id": "planned", "then": "build"}]},
+          "gates": [
+            {"id": "tests-blind", "kind": "tests-blind", "at": "merge",
+             "note": "The tests packet holds the checks and the specs, and no app file of the change. It replaces the guarantee of the red-first lock: the checks were not fitted to the code."}
+          ]
+        }
+      }
+    }
+  },
+  "policy": {"delivery": "stacked-branches", "test_order": "red-first", "mutation": "off", "provenance": "off"},
+  "outcomes": {"changes": {"unit": "Change", "link": "Req"}, "intents": {"unit": "Intent", "link": "Req"}},
+  "reviews": [
+    {"id": "tests", "raises_risk": true, "note": "Judges the checks against the spec, without the code, and names a wrong version that each check fails on."},
+    {"id": "specification", "raises_risk": true, "note": "Judges if the code does what the spec says, and the writing of the change."},
+    {"id": "security", "raises_risk": true, "note": "Judges if the change is safe."},
+    {"id": "quality", "raises_risk": true, "note": "Judges if the code is easy to read and change."},
+    {"id": "compliance", "raises_risk": true, "when": {"unless": {"rules_listed": false, "dependency_files": false}},
+     "note": "Judges the change against the rules of the project. Skipped when the project lists no rules and the change touches no dependency file: make_packets.py then writes a pass result."},
+    {"id": "privacy", "raises_risk": true, "note": "Judges how the change treats personal data."},
+    {"id": "visual", "note": "Judges the frames of the recording, in /pdlc:show."}
+  ]
+}

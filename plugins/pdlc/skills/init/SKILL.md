@@ -22,7 +22,7 @@ The project has `pdlc/` with stub specs, conventions, working checks, and adapte
 
 ## Outputs
 
-- `pdlc/` gets `references/templates/README.md`, `references/templates/config.md`,
+- `pdlc/` gets `references/templates/README.md`, `config.md`, `workflow.json`,
   `templates/`, `ports/`, `adapters/`, `bin/`, `reviews/`, and `references/defaults/` in
   `specs/design/` without `## Question`. Empty `inbox/`, `changes/`, `specs/jobs/`,
   `specs/capabilities/` get `.gitkeep`.

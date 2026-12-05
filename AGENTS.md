@@ -9,6 +9,9 @@ Write all text to `WRITING-GUIDELINES.md`. This includes these types of text:
 - The text of a skill, an agent definition, or a prompt for a different agent.
 - Commit messages and pull request text.
 
+The A2H protocol (`plugins/a2h/PROTOCOL.md`) sets the shape of each reply. The guidelines
+set the words. `WRITING-GUIDELINES.md` gives the order when the two apply.
+
 The three most important rules for a conversation are these:
 
 - Write short sentences in the active voice. Give the answer first.
@@ -75,21 +78,28 @@ skills yet.
 Run these tests before you commit:
 
 ```
-python3 improve-writing/scripts/test_check_writing.py
-python3 improve-writing/scripts/test_compare_vet.py
+python3 skills/improve-writing/scripts/test_check_writing.py
+python3 skills/improve-writing/scripts/test_compare_vet.py
 python3 scripts/test_check_skill_form.py
 python3 scripts/check_skill_form.py
 python3 scripts/test_check_pipeline.py
 python3 scripts/check_pipeline.py
-python3 vet/scripts/test_fingerprint.py
-python3 vet/scripts/test_suite_check.py
-python3 vet/scripts/test_snapshot.py
+python3 skills/vet/scripts/test_fingerprint.py
+python3 skills/vet/scripts/test_suite_check.py
+python3 skills/vet/scripts/test_snapshot.py
 python3 scripts/sync_shared.py --check
-python3 quiz-visual/scripts/test_quiz_visual.py
+python3 skills/quiz-visual/scripts/test_quiz_visual.py
+python3 skills/soft-ui/scripts/test_softui.py
 python3 bench/test_bench.py
 python3 scripts/pdlc_known_files.py --check
 (cd plugins/pdlc && python3 -m unittest discover -s tests)
 (cd plugins/slice && python3 -m unittest discover -s tests)
-python3 blueprint/scripts/check_blueprint.py blueprint/references/notifications.blueprint.md \
-  --design decompose/references/notifications.design.md
+(cd plugins/a2h && python3 -m unittest discover -s tests)
+python3 shared/workflow/test_workflow.py
+python3 shared/workflow/workflow.py render plugins/pdlc/skills/init/references/bin/workflow.json \
+  --out plugins/pdlc/WORKFLOW.md --check
+python3 shared/workflow/workflow.py render plugins/slice/workflow.json \
+  --out plugins/slice/WORKFLOW.md --check
+python3 skills/blueprint/scripts/check_blueprint.py skills/blueprint/references/notifications.blueprint.md \
+  --design skills/decompose/references/notifications.design.md
 ```

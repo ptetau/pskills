@@ -24,14 +24,14 @@ Make the locked checks of one change pass with app code.
 - Commits: `pdlc.py commit build` (the app files), then `pdlc.py commit built` (specs,
   change spec, handoff).
 - `pdlc.py set CH-xxxx --reqs built` (also ticks the steps, logs the build). A `(retire)` requirement leaves its spec.
-- The handoff `build → verify`.
-- The reply names `/pdlc:verify`.
+- `pdlc.py handoff CH-xxxx build`.
+- Reply: what `pdlc.py next` prints.
 
 ## Constraints
 
 - Follow `pdlc/README.md`: "Bookkeeping on main", "Who does what", "Where pdlc commits",
   "Acceptance checks", "Interfaces", "Rounds", "Commits".
-- `Tests-Locked:` with no hash and no `acceptance`: stop. `/pdlc:tests` comes first.
+- With red-first, `Tests-Locked:` with no hash and no `acceptance`: stop.
 - New base commits: merge the base with `git merge --no-ff -F` and `pdlc.py message merge --base`.
 - The builder changes only app files under "Files". Ask the user about another file.
 - A check called incorrect stays. Send the reason: `pdlc.py handoff CH-xxxx build tests` (or `build acceptance`), then `pdlc.py commit update CH-xxxx --text "<check> sent back"`.

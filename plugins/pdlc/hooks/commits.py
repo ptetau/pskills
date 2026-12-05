@@ -139,7 +139,7 @@ def problems(root):
     if not found:
         # Off a pdlc branch (for example intake on main), only a pdlc subject makes it pdlc's.
         if any(regex.match(subject) for _, regex in shapes(text)):
-            return block_problems(root)
+            return block_problems(root) + gate_problems(root)
         return []
     kind, spec_id = found
     # Trailer lines count wherever they sit in the message, as the trace finds them.
@@ -163,7 +163,35 @@ def problems(root):
         wrong.append("it changes %s, outside pdlc/, so it needs a Req trailer" % outside[0])
     if not outside and "Req" in trailers:
         wrong.append("it changes only pdlc/ files, so it carries no Req trailer")
-    return wrong + block_problems(root)
+    return wrong + block_problems(root) + gate_problems(root)
+
+
+PLUGIN_BIN = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "skills", "init", "references", "bin")
+
+
+def gate_problems(root):
+    """The trailers that a trailers-present gate at commit needs and the newest commit lacks. The
+    engine and the default come from pdlc/bin of the project when it has them, else from the
+    plugin. The override is pdlc/workflow.json."""
+    import importlib.util
+    here = os.path.join(root, "pdlc", "bin")
+    bin_dir = here if all(os.path.exists(os.path.join(here, n)) for n in ("workflow.py", "workflow.json")) else PLUGIN_BIN
+    try:
+        spec = importlib.util.spec_from_file_location("pdlc_commits_workflow", os.path.join(bin_dir, "workflow.py"))
+        engine = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(engine)
+        data = engine.load(os.path.join(bin_dir, "workflow.json"), os.path.join(root, "pdlc", "workflow.json"))
+    except Exception as error:  # a broken workflow is a problem to fix, not a pass
+        return ["the workflow of pdlc cannot load: %s" % error]
+    gates = [g for g in data.get("gates", []) if g.get("kind") == "trailers-present" and g.get("at") == "commit"]
+    if not gates:
+        return []
+    trailers = {}
+    for name, value in re.findall(r"^([\w-]+):\s*(.*?)\s*$",
+                                  git(root, "log", "-1", "--format=%(trailers:only,unfold)") or "", re.M):
+        trailers.setdefault(name, []).append(value)
+    return ["the gate %s needs the trailer %s" % (gate["id"], need)
+            for gate in gates for need in engine.missing_trailers(gate, trailers)]
 
 
 def block_problems(root):

@@ -26,7 +26,10 @@ may read (never write) files matching `boundary files:`. The runner is not block
 The review files are hidden the same way, each from the other side: the implementer does not see
 slice/NNN-<name>/review/Sn.tests.md (the test findings), and the test writer does not see
 review/Sn.md (the code findings). The reviewer writes both.
-Every other agent, and the main session, is left alone. The check is by name and by
+The roles, their path sets, and the barriers come from workflow.json at the plugin root: a role
+that has a barrier is guarded, and every other agent, and the main session, is left alone. When the
+workflow cannot load, the guard denies each call of the implementer and the test writer.
+The check is by name and by
 resolved path, so a command that builds the folder name at run time gets through. That is a
 known limit.
 
@@ -43,6 +46,16 @@ import os
 import re
 import shlex
 import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True  # leave no __pycache__ in the bin folder of the plugin
+PLUGIN_ROOT = Path(__file__).resolve().parent.parent
+WORKFLOW = PLUGIN_ROOT / "workflow.json"
+sys.path.insert(0, str(PLUGIN_ROOT / "bin"))
+try:
+    import workflow  # the shared engine; a synced copy of shared/workflow/workflow.py
+except Exception:  # noqa: BLE001  (decide() denies the guarded agents when the engine is missing)
+    workflow = None
 
 READS = {"Read", "Glob", "Grep"}
 WRITES = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
@@ -50,10 +63,12 @@ DEFAULT_FOLDERS = ["test", "tests", "spec", "__tests__"]
 DEFAULT_SOURCES = ["src", "lib", "app"]
 IMPLEMENTER = "slice:implementer"
 TEST_WRITER = "slice:test-writer"
+PROTECTED = (IMPLEMENTER, TEST_WRITER)  # denied everything when the workflow cannot load
 HINTS = {
     IMPLEMENTER: "run `python3 ${CLAUDE_PLUGIN_ROOT}/bin/slice.py test <Sn>` for the results",
     TEST_WRITER: "take the call forms from spec.md, domain.md, and any configured boundary files",
 }
+OTHER_HINT = "ask the main session for what you need"
 RECURSIVE = {"find", "tree", "rg", "ag", "ack", "du", "fd", "grep", "egrep", "fgrep", "ls", "cp", "tar",
              "zip", "xargs", "rsync"}
 # These recurse only with a flag. tar and rsync always recurse, and find and the rest too.
@@ -68,6 +83,42 @@ WRAPPERS = {"npx", "uvx", "uv", "poetry", "pipenv", "pipx", "run", "exec", "env"
 SHELLS = {"sh", "bash", "zsh", "dash"}
 GIT_SHOWS = {"diff", "show", "log", "grep", "blame", "cat-file", "stash", "archive", "format-patch",
              "whatchanged", "difftool", "restore", "checkout"}
+
+
+class Rules:
+    """What the workflow lets one agent do: the path sets of its role that a barrier hides (deny read),
+    and the path sets that the role can read and write."""
+
+    def __init__(self, agent, role, paths, hidden, read, write):
+        self.agent, self.role, self.paths = agent, role, paths
+        self.hidden, self.read, self.write = hidden, read, write
+
+    def configs(self, names):
+        return [self.paths[n].get("config") for n in names if n in self.paths]
+
+    def hides(self, key):
+        """True when a barrier hides the path set of this config field."""
+        return key in self.configs(self.hidden)
+
+    def hides_set(self, name):
+        return name in self.hidden
+
+
+def rules_for(agent):
+    """The Rules of an agent, or None when no barrier of the workflow names its role. Raises an
+    error when the workflow cannot load."""
+    if workflow is None:
+        raise ImportError("the engine bin/workflow.py is missing")
+    data = workflow.load(WORKFLOW)
+    for name, role in data.get("roles", {}).items():
+        if role.get("agent") != agent:
+            continue
+        barriers = [b for b in data.get("barriers", []) if b.get("role") == name]
+        if not barriers:
+            return None
+        hidden = [b["paths"] for b in barriers if b.get("deny") == "read"]
+        return Rules(agent, name, data.get("paths", {}), hidden, role.get("read", []), role.get("write", []))
+    return None
 
 
 def project_root(path):
@@ -218,32 +269,77 @@ def glob_folders(base, pattern):
     return out
 
 
-def review_files(agent, root):
-    """The review files that this agent may not see, as paths relative to the project: the test
-    findings (review/Sn.tests.md) for the implementer, the code findings (review/Sn.md) for the
-    test writer. Only the files that exist now: the reviewer writes them before another agent reads."""
+def owner_set(rel, paths):
+    """The glob path set that owns a file: the set with the longest glob that matches it."""
+    found = [(len(g), name) for name, spec in paths.items() for g in spec.get("globs", [])
+             if fnmatch.fnmatch(rel, g)]
+    return max(found)[1] if found else None
+
+
+def glob_files(root, name, paths):
+    """The files of the glob path set `name` that exist now, as paths relative to the project. The
+    review files are such sets: the test findings (review/Sn.tests.md) and the code findings
+    (review/Sn.md). The reviewer writes them before another agent reads."""
     out = []
-    for path in sorted(glob.glob(os.path.join(root, "slice", "*", "review", "*.md"))):
-        tests_file = path.endswith(".tests.md")
-        if tests_file == (agent == IMPLEMENTER):
-            out.append(os.path.relpath(path, root).replace(os.sep, "/"))
+    for pattern in paths[name]["globs"]:
+        for path in sorted(glob.glob(os.path.join(root, pattern))):
+            rel = os.path.relpath(path, root).replace(os.sep, "/")
+            if rel not in out and owner_set(rel, paths) == name:
+                out.append(rel)
     return out
 
 
-def hidden_folders(agent, root):
-    base = (test_folders(root) if agent == IMPLEMENTER
-            else source_folders(root) + source_file_folders(root) + unit_test_folders(root))
-    return base + review_files(agent, root)
-
-def label(agent):
-    return "implementer" if agent == IMPLEMENTER else "test writer"
+# The folders of the path sets that a config field gives.
+CONFIG_FOLDERS = {"tests folder": test_folders, "source folders": source_folders,
+                  "unit tests folder": unit_test_folders, "source files": source_file_folders}
 
 
-def what(agent):
-    return "tests" if agent == IMPLEMENTER else "app code"  # the review files of each side count too
+def set_folders(root, name, paths):
+    spec = paths.get(name, {})
+    key = spec.get("config")
+    if key:
+        return CONFIG_FOLDERS[key](root) if key in CONFIG_FOLDERS else optional_entries(root, key)
+    return glob_files(root, name, paths)
 
 
-def file_decision(call, cwd, root, folders, agent=IMPLEMENTER):
+def hidden_folders(rules, root):
+    """The folders and files that a barrier hides from this agent: the config path sets first, in the
+    order of the barriers, then the files of the glob path sets."""
+    config_sets = [n for n in rules.hidden if rules.paths.get(n, {}).get("config")]
+    glob_sets = [n for n in rules.hidden if n not in config_sets]
+    return [f for n in config_sets + glob_sets for f in set_folders(root, n, rules.paths)]
+
+
+def may_write(path, root, rules):
+    """True when the path is in a path set that the role can write."""
+    for name in rules.write:
+        key = rules.paths.get(name, {}).get("config")
+        if key == "source files":
+            if source_file_match(path, root):
+                return True
+        elif key:
+            if inside(path, root, set_folders(root, name, rules.paths)):
+                return True
+        else:
+            rel = os.path.relpath(path, root).replace(os.sep, "/")
+            if any(fnmatch.fnmatch(rel, g) for g in rules.paths.get(name, {}).get("globs", [])):
+                return True
+    return False
+
+
+def hint_of(rules):
+    return HINTS.get(rules.agent, OTHER_HINT)
+
+
+def label(rules):
+    return rules.role.replace("-", " ")
+
+
+def what(rules):
+    return "tests" if rules.hides("tests folder") else "app code"  # the review files of each side count too
+
+
+def file_decision(call, cwd, root, folders, rules):
     tool, args = call.get("tool_name"), call.get("tool_input") or {}
     base = args.get("file_path") or args.get("notebook_path") or args.get("path") or cwd
     base = os.path.realpath(os.path.join(cwd, os.path.expanduser(base)))
@@ -258,18 +354,16 @@ def file_decision(call, cwd, root, folders, agent=IMPLEMENTER):
         paths = [base]
     for path in paths:
         root_of = project_root(path) or root
-        if agent == TEST_WRITER and tool in READS and boundary_file_match(path, root_of):
+        if tool in READS and "boundary files" in rules.configs(rules.read) and boundary_file_match(path, root_of):
             continue
-        hidden = hidden_folders(agent, root_of)
-        if hits(path, root_of, hidden) or (agent == TEST_WRITER and source_file_match(path, root_of)):
+        hidden = hidden_folders(rules, root_of)
+        if hits(path, root_of, hidden) or (rules.hides("source files") and source_file_match(path, root_of)):
             return False, "the %s may not use the %s (%s): %s" % (
-                label(agent), what(agent), os.path.relpath(path, root_of), HINTS[agent])
-    if tool in WRITES:
-        allowed = test_folders(root) if agent == TEST_WRITER else source_folders(root) + unit_test_folders(root)
-        if not inside(base, root, allowed) and not (agent == IMPLEMENTER and source_file_match(base, root)):
-            return False, "the %s writes only in the %s folders (%s): %s" % (
-                label(agent), "tests" if agent == TEST_WRITER else "source", os.path.relpath(base, root),
-                HINTS[agent])
+                label(rules), what(rules), os.path.relpath(path, root_of), hint_of(rules))
+    if tool in WRITES and not may_write(base, root, rules):
+        return False, "the %s writes only in the %s folders (%s): %s" % (
+            label(rules), "tests" if "tests folder" in rules.configs(rules.write) else "source",
+            os.path.relpath(base, root), hint_of(rules))
     return True, ""
 
 def words(command):
@@ -409,11 +503,12 @@ def segment_matches_test_cmd(seg, toks, root):
     return sig in flat_seg or sig in normal
 
 
-def bash_decision(call, cwd, root, folders, agent=IMPLEMENTER):
+def bash_decision(call, cwd, root, folders, rules):
     command = (call.get("tool_input") or {}).get("command") or ""
-    hint, noun = HINTS[agent], what(agent)
-    if agent == IMPLEMENTER and ".tests.md" in command:
-        return False, "the implementer does not read the test findings: %s" % hint
+    hint, noun = hint_of(rules), what(rules)
+    no_tests = rules.hides("tests folder")  # no direct test run, and slice.py test only
+    if rules.hides_set("test_findings") and ".tests.md" in command:
+        return False, "the %s does not read the test findings: %s" % (label(rules), hint)
     tops = [os.path.realpath(os.path.join(root, f)) for f in folders]
     tokens = words(command)
     # The folder name, in the raw text and in each word after the shell removes quotes.
@@ -423,7 +518,7 @@ def bash_decision(call, cwd, root, folders, agent=IMPLEMENTER):
         return False, "the command names the %s folder (%s): %s" % (noun, found, hint)
     # A shell wildcard that can match or list a hidden folder, in a path word.
     for token in tokens:
-        if re.search(r"[*?\[]", token) and wildcard_hit(token, cwd, root, folders, agent == TEST_WRITER):
+        if re.search(r"[*?\[]", token) and wildcard_hit(token, cwd, root, folders, rules.hides("source files")):
             return False, "a wildcard in the command can match or list the %s folder: %s" % (noun, hint)
     # Paths, recursive search, and git content commands, judged by where they point.
     segments = [s for s in re.split(r"\|\||&&|[|;&\n]", command) if s.strip()]
@@ -441,10 +536,10 @@ def bash_decision(call, cwd, root, folders, agent=IMPLEMENTER):
                 return False, "cd leads into the %s folder: %s" % (noun, hint)
             continue
         prog = os.path.basename(toks[0])
-        if agent == IMPLEMENTER and (segment_matches_test_cmd(seg, toks, root) or starts_runner(toks)):
+        if no_tests and (segment_matches_test_cmd(seg, toks, root) or starts_runner(toks)):
             if not allows_unit_runner(seg, toks, here, root):
-                return False, "the implementer does not run the tests directly: %s" % hint
-        if agent == IMPLEMENTER and any(os.path.basename(t) == "slice.py" for t in toks):
+                return False, "the %s does not run the tests directly: %s" % (label(rules), hint)
+        if no_tests and any(os.path.basename(t) == "slice.py" for t in toks):
             after = toks[[os.path.basename(t) for t in toks].index("slice.py") + 1:]
             sub = []
             skip = False
@@ -457,13 +552,13 @@ def bash_decision(call, cwd, root, folders, agent=IMPLEMENTER):
                     sub.append(t)
                     break
             if sub != ["test"]:
-                return False, "the implementer runs only `slice.py test`: %s" % hint
+                return False, "the %s runs only `slice.py test`: %s" % (label(rules), hint)
             if any(t == "--full" for t in after):
-                return False, "the implementer may not use --full: it prints the withheld messages: %s" % hint
+                return False, "the %s may not use --full: it prints the withheld messages: %s" % (label(rules), hint)
         if not any(os.path.basename(t) == "slice.py" for t in toks):
             for a in path_args(toks if "/" in toks[0] else toks[1:], here):
                 target = os.path.realpath(os.path.join(here, os.path.expanduser(a)))
-                if inside(target, root, folders) or (agent == TEST_WRITER and source_file_match(target, root)):
+                if inside(target, root, folders) or (rules.hides("source files") and source_file_match(target, root)):
                     return False, "a path in the command leads into the %s folder (%s): %s" % (noun, a, hint)
         args = [t for t in toks[1:] if not t.startswith("-")]
         paths = [os.path.realpath(os.path.join(here, os.path.expanduser(a))) for a in args
@@ -492,17 +587,25 @@ def decide(call):
     """(allowed, reason) for one tool call."""
     tool = call.get("tool_name") or ""
     agent = call.get("agent_type")
-    if agent not in HINTS or tool not in READS | WRITES | {"Bash"}:
+    if tool not in READS | WRITES | {"Bash"}:
+        return True, ""
+    try:
+        rules = rules_for(agent)
+    except Exception as error:  # noqa: BLE001  (fail closed: any load error denies a guarded agent)
+        if agent in PROTECTED:
+            return False, "the workflow cannot load, so the guard denies each call: %s" % error
+        return True, ""
+    if rules is None:
         return True, ""
     cwd = os.path.realpath(call.get("cwd") or os.getcwd())
     args = call.get("tool_input") or {}
     probe = args.get("file_path") or args.get("notebook_path") or args.get("path") or ""
     probe = os.path.realpath(os.path.join(cwd, os.path.expanduser(probe))) if probe else cwd
     root = project_root(probe) or project_root(cwd) or cwd
-    folders = hidden_folders(agent, root)
+    folders = hidden_folders(rules, root)
     if tool == "Bash":
-        return bash_decision(call, cwd, root, folders, agent)
-    return file_decision(call, cwd, root, folders, agent)
+        return bash_decision(call, cwd, root, folders, rules)
+    return file_decision(call, cwd, root, folders, rules)
 
 
 def main():
@@ -510,7 +613,11 @@ def main():
         call = json.load(sys.stdin)
     except ValueError:
         return 0
-    allowed, reason = decide(call)
+    try:
+        allowed, reason = decide(call)
+    except Exception as error:  # noqa: BLE001  (a crash exits 1, which does not block: fail closed)
+        allowed = call.get("agent_type") not in PROTECTED
+        reason = "the guard failed, so it denies the call: %s" % error
     log = os.environ.get("SLICE_GUARD_LOG")
     if log:
         try:

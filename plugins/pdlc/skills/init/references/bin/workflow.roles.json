@@ -1,0 +1,53 @@
+{
+  "paths": {
+    "pdlc": {"globs": ["pdlc", "pdlc/**"],
+             "note": "The pdlc folder: the config, the specs, the intents, the changes, and the reviews."},
+    "reviews": {"globs": ["pdlc/changes/*/review/**", "pdlc/acceptance/*/review/**"],
+                "note": "The review folders: one for each change, and one for the acceptance checks of each intent."},
+    "packets": {"globs": ["pdlc/changes/*/review/*/packet.md", "pdlc/acceptance/*/review/*/packet.md"],
+                "note": "The packet of each review remit."},
+    "results": {"globs": ["pdlc/changes/*/review/*/result.md", "pdlc/acceptance/*/review/*/result.md"],
+                "note": "The result of each review remit."},
+    "frames": {"globs": ["pdlc/changes/*/frames/*"],
+               "note": "The key frames of the recording of a change."},
+    "checks": {"config": "check folders",
+               "note": "The check folders of the config. Without the line: test, tests, spec, and __tests__."},
+    "acceptance": {"config": "acceptance file",
+                   "note": "The acceptance file path of the config ({intent} is any intent ID), and each file whose name holds \"acceptance\" and an intent ID."},
+    "app": {"globs": ["**"],
+            "note": "The app code: each file that the builder can change. The barriers of the builder take out the checks and the pdlc folder."},
+    "anything": {"globs": ["**"],
+                 "note": "Each file, in the project or outside it."}
+  },
+  "roles": {
+    "test-writer": {"agent": "pdlc:test-writer", "read": ["pdlc", "checks", "acceptance"], "write": ["checks", "acceptance"],
+                    "note": "Writes the checks from the spec only. It sees the specs and the existing checks, and never reads app code."},
+    "builder": {"agent": "pdlc:builder", "read": ["anything"], "write": ["app"],
+                "note": "Writes app code until the locked checks pass."},
+    "reviewer": {"agent": "pdlc:reviewer", "read": ["packets", "frames"], "write": ["results"],
+                 "note": "One fresh reviewer for each remit. It reads only its packet and the frames, and writes only its result."},
+    "recon": {"agent": "pdlc:recon", "read": ["anything"], "write": [],
+              "note": "Maps the existing code at init. It only reads."}
+  },
+  "barriers": [
+    {"id": "test-writer-reads-no-reviews", "role": "test-writer", "deny": "read", "paths": "reviews",
+     "note": "The test writer does not see a review, so the review of its checks stays independent."},
+    {"id": "builder-changes-no-checks", "role": "builder", "deny": "write", "paths": "checks",
+     "note": "The builder never changes a check. If a check looks wrong, stop and say why."},
+    {"id": "builder-changes-no-acceptance", "role": "builder", "deny": "write", "paths": "acceptance",
+     "note": "An acceptance file is a check, so the builder never changes it."},
+    {"id": "builder-changes-no-pdlc", "role": "builder", "deny": "write", "paths": "pdlc",
+     "note": "The builder does not change the specs, the locks, or the reviews."},
+    {"id": "reviewer-changes-no-packet", "role": "reviewer", "deny": "write", "paths": "packets",
+     "note": "A reviewer judges its packet as make_packets.py built it."},
+    {"id": "recon-writes-nothing", "role": "recon", "deny": "write", "paths": "anything",
+     "note": "Recon only maps the code."}
+  ],
+  "stages": [
+    {"id": "acceptance", "role": "test-writer"},
+    {"id": "tests", "role": "test-writer"},
+    {"id": "build", "role": "builder"},
+    {"id": "verify", "role": "reviewer"},
+    {"id": "show", "role": "reviewer"}
+  ]
+}

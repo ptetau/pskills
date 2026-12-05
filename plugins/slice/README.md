@@ -8,8 +8,8 @@ time. A slice is a user story through every layer.
 1. Install the plugin: `claude plugin install slice@pskills --scope project`. The marketplace is
    `ptetau/pskills`.
 2. Open Claude Code in a git project, and run `/slice:run <your specification, or its file path>`.
-3. Answer the questions of `/slice:spec`, one at a time. Then confirm the summary. This is the
-   only stop: you ratify the spec. The skill sets `Status: ratified` in
+3. Answer the questions of `/slice:spec`, one at a time. Then confirm the summary: you ratify the spec. This is
+   the only planned stop. A gap in the spec, or a slice that fails its rounds, can also stop the run. The skill sets `Status: ratified` in
    `slice/NNN-<name>/spec.md`.
 4. Wait while `/slice:plan` and `/slice:domain` write `slices.md` and `domain.md`. They ask nothing.
 5. Wait while `/slice:build` builds each slice, writes its acceptance tests, and reviews both. To see where the run is, run
@@ -59,8 +59,9 @@ lasts one turn, and an allowlist or auto mode can drop it.
 
 The Workflow script `workflows/slice-build.js` runs the build with this routing. It starts the plugin
 agents by type (`slice:test-writer`, `slice:implementer`, `slice:reviewer`), so the guard hook applies
-when the plugin is loaded. The script names the paths of one project (`docs/`, `tests/Rail.Tests`, C#
-test files). Copy it and change those paths for another project.
+when the plugin is loaded. The script reads the paths and commands of the project from
+`slice/config.md`, through `slice.py config --json`. These are the tests folder, and the optional
+`build command`, `test build command`, and `references`.
 
 ## Records
 
@@ -70,6 +71,33 @@ Each spec has a folder, `slice/NNN-<name>/`, with `spec.md`, `slices.md`, `domai
 `review/Sn.md`, and `review/Sn.tests.md`. The scripts use the highest number, or
 the folder that `--spec` names. The templates are in `templates/`. `contracts.json` lists each
 hand-off between the prompts and the scripts.
+
+## The workflow
+
+`workflow.json` at the plugin root holds the order of the stages, the gates of
+`slice.py commit`, and the policy. The policy holds the round limits, the delivery, and the
+test order.
+`WORKFLOW.md` shows the workflow as a diagram and tables.
+
+For a team, the preset `team` gives each slice its own branch and pull request. A person approves
+only the pull request of a high-risk slice. Apply it with `{"presets": ["team"]}` in
+`slice/workflow.json`. In CI, run this line for the slice of the pull request. It runs each refusal
+of `slice.py commit`, commits nothing, and exits 1 when a gate fails:
+
+```
+python3 <the slice plugin>/bin/slice.py gate Sn
+```
+
+Two more lessons need only an override. `{"policy": {"mutation": "on"}}` makes `slice.py commit`
+refuse a slice whose tests kill too few mutants. `slice.py outcomes` counts the commits, the
+reverts, and the fix commits of each slice. The `outcomes` key of the workflow names the
+trailers that it reads.
+
+A project changes the workflow
+with an optional `slice/workflow.json`, which holds only what changes. An override cannot
+weaken a barrier. A skill does not name the next
+stage. Its reply names what `slice.py next` prints. `slice.py next --json` also gives the
+effective policy of that stage.
 
 ## Script, hook, and test names
 

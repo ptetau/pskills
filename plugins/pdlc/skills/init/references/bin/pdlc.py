@@ -29,6 +29,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import pdlclib  # noqa: E402
+import workflow  # noqa: E402
 
 EXIT_DONE, EXIT_CONTRACT, EXIT_USAGE, EXIT_GIT, EXIT_NOT_PROJECT = 0, 1, 2, 3, 4
 
@@ -43,6 +44,7 @@ SUBCOMMANDS = {
     "start": "start a change: work out its Branch and Base, make the branch, commit the start",
     "red": "run the checks of a change and prove that they are red; --record writes the Red: line",
     "next": "print the next stage and its target, or done, or stopped <ID>: <reason>",
+    "outcomes": "count the commits, reverts, and fix commits of each change and intent, from git log",
 }
 
 
@@ -652,8 +654,9 @@ def handle_handoff(args, extra):
     root = project()
     os.chdir(str(root))
     data = read_json(args.json)
-    path, _ = write_handoff(root, args.id, args.stage, args.next, data)
-    print("wrote the handoff %s \u2192 %s in %s" % (args.stage, args.next, path.relative_to(root).as_posix()))
+    next_ = args.next or import_check_handoff().NEXT.get(args.stage, [None])[0]
+    path, _ = write_handoff(root, args.id, args.stage, next_, data)
+    print("wrote the handoff %s \u2192 %s in %s" % (args.stage, next_, path.relative_to(root).as_posix()))
     return EXIT_DONE
 
 
@@ -720,7 +723,7 @@ def options_handoff(parser):
     parser.add_argument("id", help="IN-xxxx or CH-xxxx")
     parser.add_argument("stage", choices=["intake", "ready", "change", "acceptance", "tests",
                                           "build", "verify", "show"])
-    parser.add_argument("next", help="the next stage, or user")
+    parser.add_argument("next", nargs="?", help="the next stage, or user (default: the next of the stage in workflow.json)")
     parser.add_argument("--json", required=True, metavar="FILE|-", help="the content, as JSON")
 
 
@@ -1482,56 +1485,64 @@ def change_record(root, change_id):
     return pdlclib.field(text, "Status") or "planned", text, read_on(root, branch, path.parent / "handoff.md")
 
 
+WORKFLOW = HERE / "workflow.json"
+
+
+def load_workflow(root):
+    """The effective workflow: the default beside this script, and the project override
+    pdlc/workflow.json when it exists."""
+    return workflow.load(WORKFLOW, Path(root) / "pdlc" / "workflow.json")
+
+
+def handoff_facts(prefix, last):
+    """The facts of the last handoff `last` (stage, next, reason, time), under the name `prefix`."""
+    if not last:
+        return {}
+    return {prefix + ".stage": last[0], prefix + ".next": last[1], prefix + ".has_reason": last[2] is not None}
+
+
+def step_of(result, own_id, ids, last):
+    """The next step from a route result: (stage, ID), ("stopped", reason), or None."""
+    if result is None:
+        return None
+    kind, stage, target = result
+    if kind == "stop":
+        return ("stopped", "%s: %s" % (own_id, reason_of(last)))
+    return (stage, ids.get(target, own_id))
+
+
 def change_step(root, change_id, intent_id, resume, intent_text):
     """The next step for one change: (stage, ID), ("stopped", reason), or None when it is proposed."""
     status, text, handoff = change_record(root, change_id)
-    if status in ("merged", "cancelled"):
-        return None
     last = last_handoff(handoff) if handoff else None
-    stopped = last and last[1] == "user" and (last[0] != "show" or last[2] is not None)
-    if stopped:
-        return (last[0], change_id) if resume else ("stopped", "%s: %s" % (change_id, reason_of(last)))
-    if last and last[0] == "show" and last[1] == "user":
-        return None
-    if last and last[0] == "verify" and last[1] == "show":
-        return ("show", change_id)
-    if status == "in review":
-        return None
-    if status == "planned":
-        return ("tests", change_id)
-    if last and last[1] != "user":
-        if last[1] == "acceptance":
-            sent = last_handoff(pdlclib.section(intent_text, "Handoff"))
-            if sent and sent[0] == "acceptance" and sent[1] not in ("user", "acceptance") \
-                    and handoff_newer(sent, last):
-                return (sent[1], change_id)
-            return ("acceptance", intent_id)
-        return (last[1], change_id)
-    return ("tests" if status == "testing" else "build", change_id)
+    sent = last_handoff(pdlclib.section(intent_text, "Handoff"))
+    facts = dict(status=status, resume=resume, **handoff_facts("handoff", last))
+    facts.update(handoff_facts("intent_handoff", sent))
+    facts["intent_handoff.newer"] = bool(sent and last and handoff_newer(sent, last))
+    result = workflow.route(load_workflow(root), "change", facts)
+    return step_of(result, change_id, {"intent": intent_id}, last)
 
 
 def intent_step(root, intent_id, resume):
     text = newest_intent_text(root, intent_id)
-    status = pdlclib.field(text, "Status") or "new"
-    if status in SKIPPED_INTENT or awaits_approval(text):
-        return None
     last = last_handoff(pdlclib.section(text, "Handoff"))
-    if last and last[1] == "user":
-        return (last[0], intent_id) if resume else ("stopped", "%s: %s" % (intent_id, reason_of(last)))
-    if status == "new":
-        return ("intake", intent_id)
-    if status == "specifying":
-        return ("ready", intent_id)
     changes = changes_in(text)
-    if not changes:
-        return ("change", intent_id)
-    if (pdlclib.field(text, "Acceptance-Locked") or "none") == "none":
-        return ("acceptance", intent_id)
-    for change_id in changes:
-        step = change_step(root, change_id, intent_id, resume, text)
-        if step:
-            return step
-    return None
+    facts = dict(status=pdlclib.field(text, "Status") or "new", resume=resume,
+                 awaits_approval=awaits_approval(text), has_changes=bool(changes),
+                 acceptance_locked=(pdlclib.field(text, "Acceptance-Locked") or "none") != "none",
+                 **handoff_facts("handoff", last))
+
+    def each(entity):
+        for change_id in changes:
+            step = change_step(root, change_id, intent_id, resume, text)
+            if step:
+                return ("step", step, None)
+        return None
+
+    result = workflow.route(load_workflow(root), "intent", facts, each)
+    if result and result[0] == "step":
+        return result[1]
+    return step_of(result, intent_id, {}, last)
 
 
 def handle_next(args, extra):
@@ -1549,16 +1560,53 @@ def handle_next(args, extra):
     for intent_id in wanted:
         step = intent_step(root, intent_id, args.resume)
         if step:
-            print(" ".join(step))
+            say_next(root, " ".join(step), step, args.json)
             return EXIT_DONE
-    print("done")
+    say_next(root, "done", None, args.json)
     return EXIT_DONE
+
+
+def say_next(root, line, step, as_json):
+    """Print the next step. With --json, also the stage, the ID, and the effective policy of the
+    stage (`workflow.py explain`), so that a skill reads its policy and its next stage there."""
+    if not as_json:
+        print(line)
+        return
+    stage = step[0] if step and step[0] != "stopped" else None
+    found = {"next": line, "stage": stage, "id": step[1].split(":")[0] if step else None, "effective": None}
+    if stage:
+        found["effective"] = workflow.effective(load_workflow(root), stage=stage)
+    print(json.dumps(found, indent=2, sort_keys=True))
 
 
 def options_next(parser):
     parser.add_argument("id", nargs="?", help="IN-xxxx or CH-xxxx: look only at this intent")
     parser.add_argument("--resume", action="store_true",
                         help="a stopped stage runs again, after the user answered")
+    parser.add_argument("--json", action="store_true",
+                        help="print the step, and the effective policy of its stage, as JSON")
+
+
+def handle_outcomes(args, extra):
+    """The outcomes of the work: for each change and intent, its commits, the reverts of them,
+    and the later fix commits that name one of its requirements (Req). The "outcomes" key of the
+    workflow names the trailers."""
+    reject_extra(extra)
+    root = project()
+    found = workflow.outcome_counts(load_workflow(root), workflow.read_commits(str(root)))
+    if args.json:
+        print(json.dumps(found, indent=2, sort_keys=True))
+        return EXIT_DONE
+    for group in found.values():
+        for name, n in sorted(group.items()):
+            print("%s · commits %d · reverts %d · fixes %d" % (name, n["commits"], n["reverts"], n["fixes"]))
+    if not any(found.values()):
+        print("no commit names a change or an intent")
+    return EXIT_DONE
+
+
+def options_outcomes(parser):
+    parser.add_argument("--json", action="store_true", help="print the counts as JSON")
 
 
 # ---------------------------------------------------------------------------------------
@@ -1584,12 +1632,13 @@ HANDLERS["change"] = handle_change
 HANDLERS["start"] = handle_start
 HANDLERS["red"] = handle_red
 HANDLERS["next"] = handle_next
+HANDLERS["outcomes"] = handle_outcomes
 
 OPTIONS = {"commit": add_commit_options, "message": add_commit_options,
            "handoff": options_handoff, "stop": options_stop,
            "set": options_set, "intent": options_intent,
            "change": options_change, "start": options_start, "red": options_red,
-           "next": options_next}
+           "next": options_next, "outcomes": options_outcomes}
 
 
 def build_parser():

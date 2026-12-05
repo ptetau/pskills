@@ -116,8 +116,10 @@ def check(plugin):
                         for flag in sorted(parsers[sub][1] - {"--json"}):
                             if flag not in flags:
                                 problems.append("%s · 2 · pdlc.py %s with an ID lacks %s" % (where, sub, flag))
-                    if sub == "handoff" and len(words) >= 3 and words[1] in handoff.NEXT:
-                        named.add((words[1], words[2]))
+                    if sub == "handoff" and len(words) >= 2 and words[1] in handoff.NEXT:
+                        given = words[2] if len(words) >= 3 and words[2] in handoff.NEXT[words[1]] else None
+                        # With no next stage, the script writes the default: the first of NEXT.
+                        named.add((words[1], given or handoff.NEXT[words[1]][0]))
                     if sub in ("set", "intent"):
                         kind = "Intent" if re.search(r"\bIN-", rest) else "Change" if re.search(r"\bCH-", rest) else None
                         status = re.search(r'--status\s+("[^"]+"|\S+)', rest)

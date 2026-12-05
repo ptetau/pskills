@@ -76,6 +76,8 @@ Result: pass | fail
 
 Remit: <remit>
 
+Risk: high
+
 Problems:
 - <file>:<line> · <what is wrong> · <the acceptance line, design spec or remit rule>
 
@@ -88,6 +90,11 @@ Follow-ups:
 Notes:
 - <anything else worth knowing>
 ```
+
+Write the "Risk: high" line only when the change can do more harm than its files show. An
+example is a change to access, money, or personal data in a file with a plain name. Otherwise,
+leave the line out. The line can raise the risk tier of the change, so a person approves the
+merge. Nothing lowers the tier.
 
 Write the "Wrong versions" heading for the tests remit only. For any other remit, do not
 write it. If a heading has nothing under it, write "none" under the heading. For example,

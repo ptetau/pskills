@@ -6,7 +6,7 @@ Status: agreed · Default: yes · Ask at init: yes
 
 How do you want to name the branches for changes?
 
-- A · pdlc/<change>-<name> (recommended): for example `pdlc/CH-0031-email-templates`.
+- A · pdlc/<change>-<name> [RECOMMENDED]: for example `pdlc/CH-0031-email-templates`.
   These names are easy to see, and they sort the pdlc work together.
 - B · your own pattern: tell pdlc the pattern that your team already uses.
 

@@ -13,7 +13,7 @@ description: >
 ## Goal
 
 The board agrees with pdlc. Each intent and change that is not `cancelled` has one
-card, in the column of its status. pdlc is the truth.
+card, in the column of its status.
 
 ## Inputs
 
@@ -23,8 +23,8 @@ card, in the column of its status. pdlc is the truth.
 
 ## Outputs
 
-- With `dry-run`: a table of card key (or `none`), current column, correct column
-  for each item. Nothing changes.
+- With `dry-run`: a table of card key (or `none`), current column, and correct column.
+  Nothing changes.
 - Else **show intent** for each intent, then **show change** for each of its changes.
   Each new card key goes into the item's `Ticket`, where the item lives (its own unmerged branch, else main): `pdlc.py set <ID> --ticket <key>`,
   then `pdlc.py commit board`.
@@ -35,7 +35,8 @@ card, in the column of its status. pdlc is the truth.
 - The adapter `none`, a missing setting, or a missing column stops the skill.
 - With `dry-run` and no board access, skip the column check. Columns show "unknown".
 - Only write to the board. Delete no card.
-- The card of a cancelled item moves to a `cancelled` column if there is one.
+- A cancelled item's card moves to a `cancelled` column, if one exists.
+- Each card shows the counts of `pdlc.py outcomes`.
 
 ## Done when
 
