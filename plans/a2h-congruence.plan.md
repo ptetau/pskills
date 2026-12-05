@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-84a0e5e5-hwv6dd` · **Plan location:** `plans/a2h-congruence.plan.md`
-**Progress:** `███████░░░` `5/7 steps completed (71%)`
+**Progress:** `█████████░` `6/7 steps completed (86%)`
 
 ## How to use this document (read this first, every session)
 
@@ -233,7 +233,7 @@ incorrect, the grouping does the wrong thing, and nothing shows the error.
   `scripts/skill_budgets.json`
 - **Depends on:** Step 3
 
-### Step 6: slice · `[ ]` AUTO · Parallel group: P1
+### Step 6: slice · `[x]` AUTO · Parallel group: P1
 
 - **Do:**
   - In `spec`, mark the picker rule as an override (G3).
@@ -287,4 +287,5 @@ The log has one entry for each step. Add each entry at execution time, not befor
 2026-12-05 Step 3 edits done: the summary card and the next-steps list became an [INFORM] and a [DECIDE] that keep the skill's own counts and options. Deviation: /vet did not run. evals/decompose has no baseline run, and a measure needs two full vet runs (4 design prompts each). Status: not measured. The owner decides on the vet run.
 2026-12-05 Step 4 done. quiz and quiz-plan use [RECOMMENDED]. quiz-plan closes with five lines and an [AUTHORIZE]. quiz-plan-execute finishes with a lettered [DECIDE] (A squash, B PR). argue and probe and vet give the verdict first. blueprint uses [INFORM] and [DECIDE] as decompose does. quiz-visual and the vet review gate are labelled overrides. Six rubric items (argue R6, blueprint R6, decompose R6, quiz R6, quiz-plan R6, quiz-plan-execute R9) now test the new forms. /vet did not run: not measured.
 2026-12-05 Step 5 done. The project README template holds the A2H form of a pdlc question (letters, a reason each, [RECOMMENDED] on evidence), and lines for G5 (autonomy), G6 (anchor mode), G7 (stop as [ESCALATE]), and the merge proposal as [AUTHORIZE]. The DES question blocks use [RECOMMENDED]. The dashboard rule waits for a yes on an [AUTHORIZE], and lists A2H pages as deliverables. trace and conventions lost their duplicate rules. ship and dashboard stay in budget (209 and 198 words). The handoff triple stays the same.
+2026-12-05 Step 6 done. slice spec points to rules G2 and G3 and drops the evidence sentence that G2 now states. The picker label (Recommended) stays, because a slice test pins it. build stops with an [ESCALATE] and recaps with the test count and the commit. run uses [ESCALATE] for a stop. README no longer says that the spec is the only stop. All slice skills stay in budget.
 ```
