@@ -89,6 +89,7 @@ python3 skills/vet/scripts/test_suite_check.py
 python3 skills/vet/scripts/test_snapshot.py
 python3 scripts/sync_shared.py --check
 python3 skills/quiz-visual/scripts/test_quiz_visual.py
+python3 skills/soft-ui/scripts/test_softui.py
 python3 bench/test_bench.py
 python3 scripts/pdlc_known_files.py --check
 (cd plugins/pdlc && python3 -m unittest discover -s tests)
