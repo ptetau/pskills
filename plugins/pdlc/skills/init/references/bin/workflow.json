@@ -1,0 +1,59 @@
+{
+  "schema": "pskills-workflow/1",
+  "harness": "pdlc",
+  "note": "The default workflow of pdlc. A project changes it with pdlc/workflow.json, not by editing this file.",
+  "entities": {
+    "intent": {"statuses": ["new", "specifying", "ready", "building", "in review", "done", "paused", "cancelled"]},
+    "change": {"statuses": ["planned", "testing", "building", "in review", "merged", "cancelled"]}
+  },
+  "stages": [
+    {"id": "intake", "entity": "intent", "skill": "pdlc:intake", "note": "Your words become spec patches."},
+    {"id": "ready", "entity": "intent", "skill": "pdlc:ready", "note": "Clarify each unclear item, and find contradictions."},
+    {"id": "change", "entity": "intent", "skill": "pdlc:change", "note": "Divide the intent into changes: one job, capability, or design spec each."},
+    {"id": "acceptance", "entity": "intent", "skill": "pdlc:acceptance", "note": "Write and lock the acceptance checks of the intent."},
+    {"id": "tests", "entity": "change", "skill": "pdlc:tests", "note": "Write and lock the component checks of the change, before code."},
+    {"id": "build", "entity": "change", "skill": "pdlc:build", "note": "Write app code until the locked checks pass."},
+    {"id": "verify", "entity": "change", "skill": "pdlc:verify", "note": "Run the checks and the independent reviews."},
+    {"id": "show", "entity": "change", "skill": "pdlc:show", "note": "Record the change, have the recording reviewed, and propose the merge."}
+  ],
+  "routes": {
+    "intent": [
+      {"id": "finished", "when": {"status": ["done", "paused", "cancelled", "in review"]}, "then": "skip"},
+      {"id": "awaits-approval", "when": {"awaits_approval": true}, "then": "skip"},
+      {"id": "resume", "when": {"handoff.next": "user", "resume": true}, "then": {"fact": "handoff.stage"},
+       "note": "After the user answers, the stage that stopped runs again."},
+      {"id": "stopped", "when": {"handoff.next": "user"}, "then": "stop"},
+      {"id": "new", "when": {"status": "new"}, "then": "intake"},
+      {"id": "specifying", "when": {"status": "specifying"}, "then": "ready"},
+      {"id": "no-changes", "when": {"has_changes": false}, "then": "change"},
+      {"id": "no-acceptance", "when": {"acceptance_locked": false}, "then": "acceptance",
+       "note": "The acceptance checks of the intent come before the checks of its first change."},
+      {"id": "changes", "then": {"each": "change"}, "note": "The changes run in stack order, bottom first."}
+    ],
+    "change": [
+      {"id": "finished", "when": {"status": ["merged", "cancelled"]}, "then": "skip"},
+      {"id": "resume", "when": {"handoff.next": "user", "handoff.stage": {"not": "show"}, "resume": true},
+       "then": {"fact": "handoff.stage"}},
+      {"id": "resume-show", "when": {"handoff.next": "user", "handoff.stage": "show", "handoff.has_reason": true,
+                                     "resume": true}, "then": {"fact": "handoff.stage"}},
+      {"id": "stopped", "when": {"handoff.next": "user", "handoff.stage": {"not": "show"}}, "then": "stop"},
+      {"id": "stopped-show", "when": {"handoff.next": "user", "handoff.stage": "show", "handoff.has_reason": true},
+       "then": "stop", "note": "A stop at show has a reason. A proposal has none."},
+      {"id": "proposed", "when": {"handoff.next": "user", "handoff.stage": "show"}, "then": "skip",
+       "note": "The merge waits for the user."},
+      {"id": "verified", "when": {"handoff.stage": "verify", "handoff.next": "show"}, "then": "show"},
+      {"id": "in-review", "when": {"status": "in review"}, "then": "skip"},
+      {"id": "planned", "when": {"status": "planned"}, "then": "tests"},
+      {"id": "handed-back", "when": {"handoff.next": "acceptance", "intent_handoff.stage": "acceptance",
+                                     "intent_handoff.next": {"not": ["user", "acceptance", null]},
+                                     "intent_handoff.newer": true},
+       "then": {"fact": "intent_handoff.next"},
+       "note": "A send-back to acceptance continues where the acceptance stage sent it."},
+      {"id": "send-back", "when": {"handoff.next": "acceptance"}, "then": "acceptance", "target": "intent"},
+      {"id": "handoff", "when": {"handoff.next": {"not": ["user", null]}}, "then": {"fact": "handoff.next"},
+       "note": "Each stage names the next stage in its handoff."},
+      {"id": "testing", "when": {"status": "testing"}, "then": "tests"},
+      {"id": "building", "then": "build"}
+    ]
+  }
+}

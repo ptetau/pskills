@@ -1,8 +1,8 @@
 # Change Plan: one workflow schema for pdlc and slice, and the best-practice changes as policies
 
-**Owner:** `you` · **Status:** Draft
+**Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** ░░░░░░░░░░░░ 0/16 steps completed (0%)
+**Progress:** █░░░░░░░░░░░ 1/16 steps completed (6%)
 
 ## How to use this document (read this first, every session)
 
@@ -187,7 +187,7 @@ Each step also declares a **Touches** footprint and **Depends on** edges.
 `/quiz-plan-execute` diffs these fields to decide which not-done steps can run as a
 parallel group.
 
-### Step 1: Prove that the engine can drive pdlc `next` · `[ ]` AUTO · Parallel group: none
+### Step 1: Prove that the engine can drive pdlc `next` · `[x]` AUTO · Parallel group: none
 
 - **Do:**
   1. Write the smallest form of `shared/workflow/workflow.py`. It loads one JSON workflow,
@@ -545,4 +545,28 @@ The log has one entry for each step. Add each entry at execution time, not befor
 Changed: [the files that you touched, in one line]
 Decided: [the choices that you made and why, so that the next session does not argue them again]
 Surprises: [each thing that did not match the ground truth or the plan]
+```
+
+```
+[2026-12-05] Step 1: done
+Changed: shared/workflow/workflow.py (new), plugins/pdlc/skills/init/references/bin/workflow.py
+  (copy), bin/workflow.json (new), bin/pdlc.py, tests/test_workflow_next.py (new),
+  skills/upgrade/references/known.json
+Decided: the pdlc default workflow lives at plugins/pdlc/skills/init/references/bin/workflow.json,
+  not plugins/pdlc/workflow.json. Init copies bin/ into each project as pdlc/bin/, so the default
+  must be there. Later steps that name plugins/pdlc/workflow.json mean this file. The same holds
+  for workflow.roles.json in step 5.
+Decided: the schema has "routes" (an ordered rule list for each entity) next to "stages". A rule
+  has "when" and "then". "then" is a stage id, "skip", "stop", {"fact": name}, or {"each": entity}.
+  An optional "target" names the entity that the stage acts on (a change can send back to the
+  acceptance stage of its intent).
+Decided: matchers are three: equals a scalar, is one of a list, and {"not": matcher}. A missing
+  fact is null.
+Decided: the facts are status, resume, awaits_approval, has_changes, acceptance_locked,
+  handoff.stage, handoff.next, handoff.has_reason, intent_handoff.stage, intent_handoff.next, and
+  intent_handoff.newer. No fact hides a decision, so the kill criterion does not apply.
+Surprises: each new file in bin/ needs a known.json update (scripts/pdlc_known_files.py), or
+  test_upgrade.KnownFiles fails. Each later step that changes bin/ must run it.
+Surprises: the entity name "change" is also a stage name. The no-stage-names test ignores the
+  entity argument of workflow.route.
 ```
