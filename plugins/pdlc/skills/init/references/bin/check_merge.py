@@ -795,6 +795,25 @@ def acceptance_gate(change):
     return acceptance_problems(change.root, change.folder, change.text, change.reqs)
 
 
+def tests_blind_gate(change):
+    """tests-blind: the tests packet holds no app code. It must not have a code section, or name
+    an app file that the "Files" section of the change lists."""
+    if change.by_acceptance:
+        return []
+    packet = change.folder / "review" / "tests" / "packet.md"
+    if not packet.exists():
+        return ["tests-blind: the tests review has no packet. Run python3 pdlc/bin/make_packets.py %s tests"
+                % change_id(change.folder)]
+    text = packet.read_text()
+    problems = []
+    if re.search(r"^## The code\b", text, re.M):
+        problems.append("tests-blind: the tests packet has a code section")
+    for path in re.findall(r"^-\s+`?([^`\s]+)`?", section(change.text, "Files"), re.M):
+        if path.lower() != "none" and path in text:
+            problems.append("tests-blind: the tests packet shows the app file %s" % path)
+    return problems
+
+
 # The code of each gate kind that this script runs. The workflow names the gates.
 GATES = {
     "requirements-verified": requirements_gate,
@@ -803,6 +822,7 @@ GATES = {
     "review-passed": review_gate,
     "stack-ready": stack_gate,
     "acceptance-passed": acceptance_gate,
+    "tests-blind": tests_blind_gate,
 }
 
 

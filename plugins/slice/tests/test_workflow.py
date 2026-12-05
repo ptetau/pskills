@@ -149,6 +149,13 @@ class Override(Base):
         found = json.loads(self.p.slice("next", "--json").stdout)
         self.assertEqual(found["effective"]["policy"]["review_rounds"], 2)
 
+    def test_red_first_is_refused_with_the_supported_value(self):
+        self.override({"schema": "pskills-workflow/1", "policy": {"test_order": "red-first"}})
+        r = self.p.slice("next")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("test_order", r.stderr)
+        self.assertIn("supports only blind-after", r.stderr)
+
     def test_an_override_that_breaks_a_barrier_is_a_record_error(self):
         self.override({"schema": "pskills-workflow/1", "barriers": [{"id": "implementer-no-tests", "remove": True}]})
         r = self.p.slice("next")

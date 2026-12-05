@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** ██████░░░░░░ 8/16 steps completed (50%)
+**Progress:** ███████░░░░░ 9/16 steps completed (56%)
 
 ## How to use this document (read this first, every session)
 
@@ -361,7 +361,7 @@ parallel group.
   `plugins/slice/bin/slice.py`, `plugins/pdlc/tests/test_upgrade.py`, `scripts/pdlc_known_files.py`
 - **Depends on:** Step 7
 
-### Step 9: Test order as a policy · `[ ]` AUTO · Parallel group: none
+### Step 9: Test order as a policy · `[x]` AUTO · Parallel group: none
 
 - **Do:**
   1. Add `policy.test_order` with two values. `red-first` is the pdlc default: checks are
@@ -727,4 +727,27 @@ Decided: slice.py loads slice/workflow.json from the project root. The slice gua
   is the same.
 Surprises: init already copied the engine, because the engine lives in bin/. Upgrade already adds
   each new bin/ file to an old project, so the engine needed no new code there.
+```
+
+```
+[2026-12-05] Step 9: done
+Changed: shared/workflow/workflow.py, test_workflow.py, FORMAT.md, the two engine copies,
+  bin/workflow.json, bin/check_merge.py, templates/README.md, the pdlc skills build and tests,
+  tests/test_next.py, tests/test_workflow_gates.py, known.json, plugins/pdlc/WORKFLOW.md,
+  plugins/slice/tests/test_workflow.py
+Decided: a new primitive, the policy layer. An enum policy type can name a layer for each value.
+  The engine merges the layer of the effective value after the presets and before the override,
+  so the override still wins. This keeps test order a configuration change: the blind-after
+  layer of pdlc changes the next of three stages, the "planned" route, and adds a gate.
+Decided: a new gate kind, tests-blind. It passes when the tests packet has no code section and
+  names no app file from the "Files" section of the change.
+Decided: an enum value that a workflow does not support gives "This workflow supports only ...".
+  The slice workflow lists only blind-after, so red-first gets that message.
+Decided: WORKFLOW.md shows a "Policy layers" table with what each layer changes.
+Surprises: the pdlc build and tests skills assumed red-first, and no step of the plan touched
+  them. Without an edit, blind-after routed to build, and build stopped for want of a lock. The
+  shared rule went to README "Checks before code", and each skill line now says "with
+  red-first". No new earned words.
+Surprises: test_next.py had one class. Its helpers moved to a base class, Records, so the new
+  BlindAfter class does not run the red-first tests again.
 ```

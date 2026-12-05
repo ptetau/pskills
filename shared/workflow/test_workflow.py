@@ -187,6 +187,54 @@ class Handoffs(unittest.TestCase):
         self.assertEqual((found["next_stage"], found["sends_back"]), ("check", ["make"]))
 
 
+class PolicyLayers(unittest.TestCase):
+    def data(self):
+        data = copy.deepcopy(BASE)
+        data["policy_types"]["test_order"]["layers"] = {
+            "blind-after": {"routes": {"item": [{"id": "new", "then": "make"}]},
+                            "gates": [{"id": "blind", "kind": "tests-blind", "at": "merge"}]}}
+        return data
+
+    def load(self, data, override=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            default = write(tmp, "workflow.json", data)
+            layer = write(tmp, "override.json", override) if override is not None else None
+            return workflow.load(default, layer)
+
+    def test_the_default_value_applies_no_layer(self):
+        data = self.load(self.data())
+        self.assertEqual(workflow.route(data, "item", {"status": "new"}), ("stage", "check", None))
+        self.assertNotIn("blind", [g["id"] for g in data["gates"]])
+
+    def test_an_override_value_applies_its_layer(self):
+        data = self.load(self.data(), {"policy": {"test_order": "blind-after"}})
+        self.assertEqual(workflow.route(data, "item", {"status": "new"}), ("stage", "make", None))
+        self.assertIn("blind", [g["id"] for g in data["gates"]])
+
+    def test_the_override_wins_over_the_layer(self):
+        data = self.load(self.data(), {"policy": {"test_order": "blind-after"},
+                                       "routes": {"item": [{"id": "new", "then": "check"}]}})
+        self.assertEqual(workflow.route(data, "item", {"status": "new"}), ("stage", "check", None))
+
+    def test_a_layer_for_an_unknown_value_is_refused(self):
+        data = self.data()
+        data["policy_types"]["test_order"]["layers"]["green-first"] = {}
+        self.assertTrue(any("green-first" in p for p in workflow.problems(data)))
+
+    def test_the_view_shows_what_each_layer_changes(self):
+        text = workflow.render(self.data(), "workflow.json")
+        self.assertIn("### Policy layers", text)
+        self.assertIn("| test_order | blind-after |", text)
+        self.assertIn("tests-blind", text)
+
+    def test_an_unsupported_value_names_the_supported_ones(self):
+        data = self.data()
+        data["policy"]["test_order"] = "sideways"
+        found = workflow.problems(data)
+        self.assertIn("policy test_order: 'sideways' is not a permitted value. This workflow supports only "
+                      "red-first, blind-after", found)
+
+
 class Primitives(unittest.TestCase):
     def test_the_registry_holds_the_gates_that_the_harnesses_need(self):
         needed = {"checks-pass", "lock-unchanged", "review-passed", "interface-in-specs", "acceptance-passed",

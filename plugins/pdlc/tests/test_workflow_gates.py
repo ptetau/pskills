@@ -166,6 +166,26 @@ class MergeGates(CopiedBin):
         code, out = self.run_check()
         self.assertEqual(code, 0, out)
 
+    def test_blind_after_needs_a_tests_packet_with_no_app_code(self):
+        self.put("pdlc/workflow.json", json.dumps({"policy": {"test_order": "blind-after"}}))
+        self.put("pdlc/changes/CH-0001-email-templates/change.md", CHANGE + "\n## Files\n\n- `src/mail.py`\n")
+        packet = "pdlc/changes/CH-0001-email-templates/review/tests/packet.md"
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("tests-blind", out)
+        self.put(packet, "# Review packet\n\n## The checks\n\ntests/test_mail.py\n")
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.put(packet, "# Review packet\n\n## The checks\n\nsrc/mail.py\n")
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("src/mail.py", out)
+
+    def test_red_first_has_no_blind_gate(self):
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("tests-blind", out)
+
     def test_a_merge_gate_with_no_code_fails_the_merge(self):
         self.edit_workflow(lambda data: data["gates"].append(
             {"id": "approved", "kind": "human-approval", "at": "merge", "note": "A person approves."}))

@@ -247,6 +247,14 @@ change spec.
   each such result in the progress log, or in the intent "Notes" for acceptance.
 - A check that fails because a command, a route, or a function does not exist yet counts
   as failing. The error comes from the missing interface, not from a mistake in the check.
+- The policy `test_order` sets the order of the component checks. `pdlc.py next --json`
+  gives it. With `red-first`, the default, the rules above hold, and build needs a
+  `Tests-Locked:` hash.
+- With `blind-after`, the acceptance checks still come first, and build comes before the
+  tests stage. Build counts the acceptance checks, as for `Tests-Locked: acceptance`. Then
+  the test writer writes the component checks without the app code. These checks can pass
+  at once, so the tests stage runs no `pdlc.py red`. The `tests-blind` merge gate makes sure
+  that the tests packet shows no app code.
 - Proof: `pdlc.py red CH-xxxx --record` runs the checks and writes a `Red:` line under
   `Tests-Locked:` in the change spec, and the "Lock tests" commit carries it. The verdict
   is `red` (each new check fails, each other check passes), `red-compile` (the checks do

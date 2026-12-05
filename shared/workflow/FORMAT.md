@@ -23,7 +23,8 @@ The engine makes the effective workflow from these layers, in this order:
 1. The default `workflow.json` of the harness.
 2. Each part file beside the default, `workflow.<part>.json`, in name order.
 3. Each preset that the project override names in `presets`, in the given order.
-4. The project override, for example `pdlc/workflow.json`.
+4. The layer of each policy value that has one (see "Policy layers").
+5. The project override, for example `pdlc/workflow.json`.
 
 The merge has four rules:
 
@@ -63,11 +64,21 @@ generated `WORKFLOW.md` shows each note.
 | `reviews` | Each review remit: `id`, optional `when`, and optional `raises_risk` |
 | `checkpoints` | Each human stop: `id`, `kind`, optional `stage` and `when` |
 | `risk` | `tiers`, the `default` tier, `reviewer_can_raise`, and ordered `rules` with a `tier` and a `match` |
-| `policy_types` | The type of each policy key: `enum` (with `values`), `bool`, `int`, or `delivery` |
+| `policy_types` | The type of each policy key: `enum` (with `values`), `bool`, `int`, or `delivery`. An `enum` can have `layers` |
 | `policy` | The value of each policy key |
 | `presets` | Named layers that a project can apply |
 
 A barrier with `deny: read` also stops a write, because a role that writes a file can read it.
+
+## Policy layers
+
+An `enum` policy type can have `layers`: one layer for each value that changes the workflow. The
+engine finds the effective value of the policy, with the override. Then it merges the layer of
+that value before the override, so the override still wins. A layer has the same keys as a
+preset. A layer for a value that is not in `values` is refused.
+
+An example is `test_order` in pdlc. The value `blind-after` moves the `tests` stage after the
+`build` stage, and adds the `tests-blind` gate.
 
 ## Handoffs
 

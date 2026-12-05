@@ -33,6 +33,7 @@ GATE_KINDS = {
     "interface-in-specs": "Each interface entry of the change is in its spec, and not proposed.",
     "acceptance-passed": "The acceptance checks of the intent are locked, reviewed, and passed.",
     "requirements-verified": "Each requirement that the change touches is verified.",
+    "tests-blind": "The reviewer of the tests saw the checks and the specs, and no app code.",
     "stack-ready": "Each other change of the stack is ready to merge too.",
     "trailers-present": "Each commit carries the required trailers.",
     "human-approval": "A person approved the merge.",
@@ -122,13 +123,14 @@ def load(default, override=None):
         raise WorkflowError("%s: schema must be %r" % (default, SCHEMA))
     barriers = copy.deepcopy(data.get("barriers", []))
     protected = protected_parts(data)
-    if override and Path(override).exists():
-        layer = read_json(override)
-        for name in layer.get("presets", []):
-            if name not in data.get("presets", {}):
-                raise WorkflowError("%s: unknown preset %r" % (override, name))
-            data = merge(data, data["presets"][name])
-        data = merge(data, {k: v for k, v in layer.items() if k != "presets"})
+    layer = read_json(override) if override and Path(override).exists() else {}
+    for name in layer.get("presets", []):
+        if name not in data.get("presets", {}):
+            raise WorkflowError("%s: unknown preset %r" % (override, name))
+        data = merge(data, data["presets"][name])
+    own = {k: v for k, v in layer.items() if k != "presets"}
+    data = merge(policy_layers(data, merge(data, own).get("policy", {})), own)
+    if layer:
         data["applied_presets"] = list(layer.get("presets", []))
     found = problems(data) + weakened(protected, data)
     for barrier in barriers:
@@ -137,6 +139,16 @@ def load(default, override=None):
             found.append("barrier %s: an override cannot remove or change a barrier" % barrier["id"])
     if found:
         raise WorkflowError("; ".join(found))
+    return data
+
+
+def policy_layers(data, policy):
+    """Merge the layer of each policy value that has one. A policy type can name a layer for each
+    of its values in "layers". The layers go before the override, so the override still wins."""
+    for name, spec in sorted(data.get("policy_types", {}).items()):
+        part = spec.get("layers", {}).get(policy.get(name)) if isinstance(spec.get("layers"), dict) else None
+        if isinstance(part, dict):
+            data = merge(data, part)
     return data
 
 
@@ -273,10 +285,20 @@ def policy_problems(types, policy):
     for name, spec in types.items():
         if spec.get("type") not in POLICY_TYPES:
             found.append("policy type %s: unknown type %s" % (name, spec.get("type")))
+        layers = spec.get("layers", {})
+        if not isinstance(layers, dict):
+            found.append("policy type %s: layers must be an object" % name)
+            continue
+        for value in layers:
+            if spec.get("type") != "enum" or value not in spec.get("values", []):
+                found.append("policy type %s: a layer needs a value of an enum, not %r" % (name, value))
     for name, value in policy.items():
         spec = types.get(name)
         if spec is None:
             found.append("policy %s: not declared in policy_types" % name)
+        elif spec.get("type") == "enum" and not fits(spec, value):
+            found.append("policy %s: %r is not a permitted value. This workflow supports only %s"
+                         % (name, value, ", ".join(spec.get("values", []))))
         elif not fits(spec, value):
             found.append("policy %s: %r does not fit the type %s" % (name, value, spec.get("type")))
     return found
@@ -565,6 +587,12 @@ def render(data, source):
     out += table(["Key", "Value", "Type", "Note"],
                  [(k, v, types.get(k, {}).get("values") or types.get(k, {}).get("type"), types.get(k, {}).get("note"))
                   for k, v in data.get("policy", {}).items()])
+    layers = [(k, value, layer) for k, spec in sorted(types.items()) if isinstance(spec.get("layers"), dict)
+              for value, layer in spec["layers"].items()]
+    if layers:
+        out += ["", "### Policy layers", "",
+                "A policy value with a layer changes the workflow when a project chooses that value.", ""]
+        out += table(["Key", "Value", "Changes"], layers)
     out += ["", "## Presets", "",
             "A project applies a preset with `\"presets\": [\"<name>\"]` in its override file.", ""]
     out += table(["Preset", "Note", "Changes"],
