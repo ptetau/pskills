@@ -37,7 +37,7 @@ files outside the project.
 - Before the question, tell the user three facts:
   - One page, `.dashboard/index.html`, shows the work. It refreshes every 10 seconds.
   - The helper uses only `.dashboard/` and its memory, by a guard script.
-  - Sessions use the default when they need a decision.
+  - Sessions take the default, except for an `[AUTHORIZE]`.
 - A different existing file: show the diff. Replace it only after the user agrees.
 - A `~/.claude/CLAUDE.md` with a "## Live dashboard" section does not change.
 

@@ -19,7 +19,7 @@ class Layout(unittest.TestCase):
     def test_manifest(self):
         data = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())
         self.assertEqual(data["name"], "slice")
-        self.assertEqual(data["version"], "0.1.0")
+        self.assertEqual(data["version"], "0.2.0")
 
     def test_marketplace_lists_the_plugin(self):
         data = json.loads((REPO / ".claude-plugin/marketplace.json").read_text())

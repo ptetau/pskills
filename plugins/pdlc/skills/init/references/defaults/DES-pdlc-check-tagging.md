@@ -6,7 +6,7 @@ Status: agreed · Default: yes · Ask at init: yes
 
 How do you want each check to show the requirement that it proves?
 
-- A · in the check's name (recommended): the ID starts the test name, for example
+- A · in the check's name [RECOMMENDED]: the ID starts the test name, for example
   `CAP-email.R3 sends from a template`. This form works with almost any test runner, and
   a filter on the name selects the checks of one requirement.
 - B · as a tag or marker: use the tags of the runner, for example a pytest marker. The

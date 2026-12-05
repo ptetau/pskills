@@ -26,7 +26,7 @@ A specification becomes committed slices, with the fewest stops. It stops only f
 
 - Loop on `slice.py next`. Run what it prints, then run it again. Do not choose or reorder the stages.
 - The user ratifies the spec. Do not skip that stop.
-- `stop <Sn>: <reason>` ends the run: show what fails, ask, then run `slice.py resume <Sn>`.
+- `stop <Sn>: <reason>` ends the run: `[ESCALATE]`, then `slice.py resume <Sn>`.
 - Start no stage twice for the same state.
 - Outputs give each reader exactly what it reads: see `contracts.json`.
 
