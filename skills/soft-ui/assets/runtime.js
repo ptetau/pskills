@@ -32,6 +32,16 @@
   const isNum = (v) => typeof v === "number" && isFinite(v);
   const arr = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
   const colKey = (c) => (typeof c === "object" ? c.key : c);
+  // A raw column key as a header: "spec_chars" -> "Spec chars". A key with a capital letter stays as it is.
+  const human = (k) => { const s = String(k ?? ""); return /^[a-z][a-z0-9_]*$/.test(s) ? (s[0].toUpperCase() + s.slice(1)).replace(/_/g, " ") : s; };
+  // Break an axis label into lines of at most n characters (3 lines at most), so it need not turn sideways.
+  const wrapLab = (s, n) => {
+    s = String(s ?? ""); if (s.length <= n) return s;
+    const lines = []; let cur = "";
+    for (const w of s.split(/\s+/)) { if (cur && (cur + " " + w).length > n) { lines.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; }
+    if (cur) lines.push(cur);
+    return lines.length > 3 ? [...lines.slice(0, 2), lines.slice(2).join(" ").slice(0, n - 1) + "…"] : lines;
+  };
 
   function inline(s) {
     const codes = [];
@@ -360,7 +370,7 @@
   };
 
   function headCell(c, ds, p, sortState, redraw) {
-    const key = colKey(c), label = (typeof c === "object" && c.label) || key;
+    const key = colKey(c), label = (typeof c === "object" && c.label) || human(key);
     const th = h("th", { scope: "col", class: typeOf(ds, key) === "num" ? "su-num" : "" }, label);
     if (sortState.k === key) th.setAttribute("aria-sort", sortState.d > 0 ? "ascending" : "descending");
     th.addEventListener("click", () => { sortState.d = sortState.k === key ? -sortState.d : (typeOf(ds, key) === "num" ? -1 : 1); sortState.k = key; redraw(); });
@@ -643,7 +653,7 @@
       const order = p.order ? arr(p.order).map(String).filter((x) => secs.has(x)).concat([...secs.keys()].filter((x) => !arr(p.order).map(String).includes(x))) : [...secs.keys()];
       const variance = p.variance !== false && vals.length === 2;
       const t = h("table", { class: "su-table su-stmt", style: { "--nc": vals.length + (p.variance !== false && vals.length === 2 ? 1 : 0) } });
-      const head = h("tr", null, h("th", null, ""), vals.map((v) => h("th", { class: "su-num" }, (p.labels && p.labels[v]) || v)),
+      const head = h("tr", null, h("th", null, ""), vals.map((v) => h("th", { class: "su-num" }, (p.labels && p.labels[v]) || human(v))),
         variance ? [h("th", { class: "su-num" }, "Variance"), h("th", { class: "su-num" }, "%")] : null);
       t.append(h("thead", null, head));
       const tb = h("tbody"), run = vals.map(() => 0);
@@ -675,6 +685,8 @@
     const q = (p) => { const i = (v.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return v[lo] + (v[hi] - v[lo]) * (i - lo); };
     return { q1: q(0.25), med: q(0.5), q3: q(0.75) };
   }
+  // Redraw a hand-drawn SVG plot when its box changes width, so it is drawn at its real pixel size.
+  const onWidth = (box, draw) => { let w = box.clientWidth; new ResizeObserver(() => { const n = box.clientWidth; if (n && Math.abs(n - w) > 2) { w = n; draw(); } }).observe(box); };
   const svgEl = (w, hgt, inner, cls) => { const s2 = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s2.setAttribute("viewBox", `0 0 ${w} ${hgt}`); s2.setAttribute("width", "100%"); s2.setAttribute("class", cls || ""); s2.innerHTML = inner; return s2; };
   function niceTicks(lo, hi, n) {
     const raw = (hi - lo) / (n || 5) || 1, mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw);
@@ -692,7 +704,7 @@
       if (!stats.length) { box.replaceChildren(h("div", { class: "su-empty" }, "No numeric values.")); return; }
       const all = stats.flatMap((s2) => s2.v), mn = Math.min(...all), mx = Math.max(...all), ticks = niceTicks(mn, mx, 6);
       const lo = Math.min(mn, ticks[0]), hi = Math.max(mx, ticks[ticks.length - 1]);
-      const W = 640, L = 120, R = 16, RH = 44, H = stats.length * RH + 28, X = (x) => L + ((x - lo) / (hi - lo || 1)) * (W - L - R);
+      const W = Math.max(280, box.clientWidth || 640), L = Math.min(120, Math.round(W * 0.24)), R = 16, RH = 44, H = stats.length * RH + 28, X = (x) => L + ((x - lo) / (hi - lo || 1)) * (W - L - R);
       let g = ticks.map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="4" y2="${H - 22}" class="gr"/><text x="${X(t)}" y="${H - 6}" class="tk" text-anchor="middle">${esc(fmt(t, p.fmt))}</text>`).join("");
       const ser = SER();
       stats.forEach((s2, i) => {
@@ -706,21 +718,22 @@
       });
       box.replaceChildren(svgEl(W, H, g, "su-svgplot"), h("div", { class: "su-note" }, `Box = quartiles, line = median, ◆ = mean, whiskers = 1.5 × IQR, ○ = outliers. n = ${stats.map((s2) => `${s2.g} ${s2.v.length}`).join(", ")}.`));
     };
-    draw(); subscribe(ds, draw);
+    draw(); subscribe(ds, draw); onWidth(box, draw);
   };
 
   C.forest = (p, el) => {
     const ds = p.data, box = h("div", { class: "su-forest" }); el.append(box);
-    const draw = () => {
+    let fw = 360;
+    const draw = (again) => {
       const rows = rowsFor(p).filter((r) => isFinite(+r[p.est]));
       const pool = p.pooled && isFinite(+p.pooled.est) ? p.pooled : null;
       const tr = (x) => (p.log ? Math.log(x) : x);
       const all = rows.flatMap((r) => [+r[p.lo], +r[p.hi]]).concat(pool ? [+pool.lo, +pool.hi] : []).concat([p.null ?? (p.log ? 1 : 0)]).filter(isFinite);
       let lo = tr(Math.min(...all)), hi = tr(Math.max(...all)); const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
-      const W = 360, X = (x) => 8 + ((tr(x) - lo) / (hi - lo)) * (W - 16), nul = p.null ?? (p.log ? 1 : 0);
+      const W = fw, X = (x) => 8 + ((tr(x) - lo) / (hi - lo)) * (W - 16), nul = p.null ?? (p.log ? 1 : 0);
       const wmax = p.weight ? Math.max(...rows.map((r) => +r[p.weight] || 0)) || 1 : 1;
       const t = h("table", { class: "su-ftable" });
-      t.append(h("thead", null, h("tr", null, h("th", null, p.label), p.group ? h("th", null, p.group) : null, h("th", { class: "su-fplot" }, ""), h("th", { class: "su-num" }, `${p.est} [95% CI]`), p.weight ? h("th", { class: "su-num" }, p.weight) : null)));
+      t.append(h("thead", null, h("tr", null, h("th", null, human(p.label)), p.group ? h("th", null, human(p.group)) : null, h("th", { class: "su-fplot" }, ""), h("th", { class: "su-num" }, `${human(p.est)} [95% CI]`), p.weight ? h("th", { class: "su-num" }, human(p.weight)) : null)));
       const tb = h("tbody");
       const rowSvg = (e, l, u, size, diamond, tone) => {
         const c = tone ? css("--" + tone) : css("--fg");
@@ -745,8 +758,10 @@
       tb.append(h("tr", { class: "su-faxis" }, h("td"), p.group ? h("td") : null, h("td", { class: "su-fplot" }, svgEl(W, 20, ax, "su-fsvg"),
         p.left || p.right ? h("div", { class: "su-fsides" }, h("span", null, p.left ? "← " + p.left : ""), h("span", null, p.right ? p.right + " →" : "")) : null), h("td"), p.weight ? h("td") : null));
       t.append(tb); box.replaceChildren(h("div", { class: "su-tw" }, t));
+      const pw = (box.querySelector("td.su-fplot")?.clientWidth || 0) - 8;
+      if (pw > 60 && Math.abs(pw - fw) > 2 && again !== false) { fw = pw; draw(false); }
     };
-    draw(); subscribe(ds, draw);
+    draw(); subscribe(ds, draw); onWidth(box, draw);
   };
 
   function squarify(items, x, y, w, hgt) {
@@ -801,7 +816,7 @@
     const sc = (r, c) => +(p.scores ? (r[p.scores] || {})[c] : r[c]);
     const res = rows.map((r) => ({ r, name: r[p.option], total: crit.reduce((a, c) => a + (isFinite(sc(r, c)) ? sc(r, c) : 0) * (W[c] == null ? 1 : +W[c]), 0) / wsum })).sort((a, b) => b.total - a.total);
     const t = h("table", { class: "su-table su-dec" });
-    t.append(h("thead", null, h("tr", null, h("th", null, "Rank"), h("th", null, p.option), crit.map((c) => h("th", { class: "su-num" }, c, h("div", { class: "su-count" }, W[c] != null ? `× ${fmt(+W[c])}` : ""))), h("th", { class: "su-num" }, "Weighted"))));
+    t.append(h("thead", null, h("tr", null, h("th", null, "Rank"), h("th", null, human(p.option)), crit.map((c) => h("th", { class: "su-num" }, c, h("div", { class: "su-count" }, W[c] != null ? `× ${fmt(+W[c])}` : ""))), h("th", { class: "su-num" }, "Weighted"))));
     const tb = h("tbody");
     res.forEach((x, i) => {
       tb.append(h("tr", { class: i === 0 ? "su-win" : "" }, h("td", null, i === 0 ? badge("1st", "good") : String(i + 1)), h("td", { class: "su-strong" }, x.name),
@@ -892,6 +907,19 @@
     const datey = xt === "date" || (keys.length && keys.every((k) => /^\d{4}-\d{2}(-\d{2})?$/.test(String(k))));
     return { labels: keys.map((k) => (datey ? shortDate(k, keys) : fmt(k, null, xt))), keys, sets, xt };
   }
+  // The total in the hole of a donut.
+  const donutMid = {
+    id: "suMid",
+    afterDraw(c, _a, o) {
+      if (c.config.type !== "doughnut" || !o || o.text == null) return;
+      const arc = c.getDatasetMeta(0).data[0], r = arc && arc.innerRadius;
+      if (!r || r < 30) return;
+      const ctx = c.ctx; ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = o.fg; ctx.font = `650 ${Math.min(30, Math.round(r * 0.4))}px ${o.font}`; ctx.fillText(o.text, arc.x, arc.y - Math.min(8, r * 0.12));
+      ctx.fillStyle = o.muted; ctx.font = `${Math.min(12, Math.round(r * 0.18))}px ${o.font}`; ctx.fillText(o.sub, arc.x, arc.y + Math.min(16, r * 0.3));
+      ctx.restore();
+    },
+  };
   const refLines = {
     id: "suRef",
     afterDatasetsDraw(chart, _a, opts) {
@@ -988,9 +1016,10 @@
         }
         if (kind === "waterfall") {
           let cum = 0; const fl = [], cols = [], labs = [];
+          const up = css("--up") || css("--good"), down = css("--down") || css("--bad");
           const subs = arr(p.subtotals);
           s.data.forEach((v, i) => {
-            const a = cum; cum += +v || 0; fl.push([a, cum]); cols.push(css(+v >= 0 ? "--good" : "--bad")); labs.push(m.labels[i]);
+            const a = cum; cum += +v || 0; fl.push([a, cum]); cols.push(+v >= 0 ? up : down); labs.push(m.labels[i]);
             for (const st of subs.filter((x) => String(x.after) === String(m.keys[i]))) { fl.push([0, cum]); cols.push(css("--s1")); labs.push(st.label || "Subtotal"); }
           });
           if (p.total) { fl.push([0, cum]); cols.push(css("--s1")); labs.push(p.total); }
@@ -1012,8 +1041,10 @@
       const narrow = box.clientWidth < 520;
       const tick = (v) => fmt(v, p.fmt);
       const vAxis = { beginAtZero: p.zero !== false, stacked: !!p.stack, grid: { color: grid, drawTicks: false }, border: { display: false }, ticks: { color: fg, padding: 6, callback: tick, maxTicksLimit: narrow ? 4 : 6, maxRotation: 0, font: { size: narrow ? 10.5 : 12 }, precision: m.sets.every((s) => s.data.every((v) => v == null || Number.isInteger(v))) ? 0 : undefined } };
+      const flow = kind === "line" || kind === "area" || kind0 === "hist", few = m.labels.length <= 24;
       const cAxis = { stacked: !!p.stack, grid: { display: false }, border: { color: axisC, width: yRight ? 1.5 : 1 },
-        ticks: { color: fg, autoSkip: true, autoSkipPadding: 6, maxRotation: narrow ? 50 : 40, minRotation: 0, font: { size: narrow ? 10.5 : 12 } } };
+        ticks: { color: fg, autoSkip: flow || !few, autoSkipPadding: 6, maxRotation: flow ? 0 : narrow ? 50 : 40, minRotation: 0, font: { size: narrow ? 10.5 : 12 },
+          callback(v) { const s = this.getLabelForValue(v); return flow ? s : wrapLab(s, narrow ? 10 : 14); } } };
       const horiz = !!p.horizontal && kind === "bar";
       const cfg = {
         type: kind === "area" ? "line" : kind === "donut" ? "doughnut" : kind === "waterfall" ? "bar" : kind,
@@ -1028,6 +1059,8 @@
               if (kind === "scatter") return ` ${c.dataset.label}: (${fmt(c.parsed.x)}, ${fmt(c.parsed.y, p.fmt)})`;
               return ` ${c.dataset.label}: ${fmt(c.parsed && typeof c.parsed === "object" ? (horiz ? c.parsed.x : c.parsed.y) : c.parsed, p.fmt)}`; } } },
             suRef: { marks: arr(p.mark), bands: arr(p.band), keys: m.keys },
+            suMid: kind === "donut" && m.sets[0] && m.sets[0].data.every((v) => v == null || +v >= 0)
+              ? { text: fmt(m.sets[0].data.reduce((a, v) => a + (+v || 0), 0), p.fmt), sub: "total", fg: css("--fg"), muted: fg, font } : false,
           },
           scales: kind === "donut" ? {} : horiz ? { x: { ...vAxis, position: yRight ? "top" : "bottom" }, y: cAxis }
             : { x: kind === "scatter" ? { ...vAxis, type: "linear", beginAtZero: false, title: { display: true, text: (p.labels && p.labels[p.x]) || p.x, color: fg } } : { ...cAxis, ...(kind0 === "hist" ? { title: { display: true, text: p.x, color: fg } } : {}) },
@@ -1036,7 +1069,7 @@
           onClick: kind === "bar" || kind === "donut" ? (e, els) => { if (els.length) toggleFilter(p.data, [[p.x, m.keys[els[0].index]]]); } : undefined,
           onHover: kind === "bar" || kind === "donut" ? (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; } : undefined,
         },
-        plugins: [refLines],
+        plugins: [refLines, donutMid],
       };
       const tipBg = css("--tip-bg");
       if (tipBg) Object.assign(cfg.options.plugins.tooltip, { backgroundColor: tipBg, titleColor: css("--tip-ink"), bodyColor: css("--tip-ink"), cornerRadius: barR, padding: 9,
@@ -1244,7 +1277,7 @@
         clusterBkg: css("--bg"), clusterBorder: css("--line-2"), noteBkgColor: css("--sunk"), noteTextColor: css("--fg"), noteBorderColor: css("--line-2"),
         actorBkg: css("--sunk"), actorBorder: css("--line-2"), actorTextColor: css("--fg"), signalColor: css("--fg"), signalTextColor: css("--fg"),
         labelBoxBkgColor: css("--sunk"), labelBoxBorderColor: css("--line-2"), labelTextColor: css("--fg"), loopTextColor: css("--fg"), activationBkgColor: css("--line"),
-        edgeLabelBackground: css("--surface"), classText: css("--fg") },
+        edgeLabelBackground: css("--surface"), classText: css("--fg"), attributeBackgroundColorOdd: css("--surface"), attributeBackgroundColorEven: css("--sunk") },
       flowchart: { htmlLabels: true, curve: "basis" }, sequence: { useMaxWidth: true },
       themeCSS: `.node rect, .node polygon { rx: ${css("--su-node-radius") || 6}; ry: ${css("--su-node-radius") || 6}; }`,
     });
@@ -1258,6 +1291,9 @@
     try {
       const { svg } = await mermaid.render(id, src);
       el.classList.remove("su-pending"); el.innerHTML = svg;
+      // Mermaid scales a wide diagram down to fit, and its text with it. Below 80% the text is too small to read, so the box scrolls sideways instead.
+      const sv = el.querySelector("svg"), nat = sv && (parseFloat(sv.style.maxWidth) || (sv.viewBox && sv.viewBox.baseVal && sv.viewBox.baseVal.width));
+      if (nat) sv.style.minWidth = Math.round(nat * 0.8) + "px";
     } catch (e) {
       document.getElementById("d" + id)?.remove(); document.getElementById(id)?.remove();
       const msg = String(e && e.message || e).split("\n").slice(0, 6).join("\n");

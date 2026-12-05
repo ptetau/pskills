@@ -16,6 +16,7 @@
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
   --good: #0aac23; --good-ink: #006c10; --warn: #fbb315; --warn-ink: #8a5a00; --serious: #f18a59;
   --bad: #dc3c3d; --bad-ink: #b3261e; --info: #257de0; --info-ink: #1b5fb0; --neutral: #8a93a3;
+  --up: #2f9e5a; --down: #d9534f;
   --seq-hi: #0e3d7e; --div-lo: #dc3c3d; --div-hi: #1b64be;
   --add-bg: #e6f6ea; --add-hl: #c3ebcd; --del-bg: #fdecec; --del-hl: #f8cfcf;
   --font: "IBM Plex Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -28,7 +29,7 @@
     --bg: #111419; --surface: #181c23; --sunk: #1f242c; --fg: #e7eaf0; --muted: #a0a9b8; --faint: #6f7888;
     --line: #2a303a; --line-2: #3a414d; --accent: #8c9bf2; --accent-ink: #111419;
     --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
-    --good-ink: #4cd364; --warn-ink: #fbc54a; --bad-ink: #f07b7b; --info-ink: #6aabf1;
+    --good-ink: #4cd364; --warn-ink: #fbc54a; --bad-ink: #f07b7b; --info-ink: #6aabf1; --up: #3cad68; --down: #e0605c;
     --seq-hi: #84b9f3; --div-hi: #519ced;
     --add-bg: #15301d; --add-hl: #1f4a2b; --del-bg: #3a1a1b; --del-hl: #5a2526;
     --hl-kw: #d19af3; --hl-str: #7fd59b; --hl-num: #f2a86a; --hl-com: #7d8696; --hl-fn: #82b4ff; --hl-type: #e8b37a;
@@ -39,7 +40,7 @@
   --bg: #111419; --surface: #181c23; --sunk: #1f242c; --fg: #e7eaf0; --muted: #a0a9b8; --faint: #6f7888;
   --line: #2a303a; --line-2: #3a414d; --accent: #8c9bf2; --accent-ink: #111419;
   --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
-  --good-ink: #4cd364; --warn-ink: #fbc54a; --bad-ink: #f07b7b; --info-ink: #6aabf1;
+  --good-ink: #4cd364; --warn-ink: #fbc54a; --bad-ink: #f07b7b; --info-ink: #6aabf1; --up: #3cad68; --down: #e0605c;
   --seq-hi: #84b9f3; --div-hi: #519ced;
   --add-bg: #15301d; --add-hl: #1f4a2b; --del-bg: #3a1a1b; --del-hl: #5a2526;
   --hl-kw: #d19af3; --hl-str: #7fd59b; --hl-num: #f2a86a; --hl-com: #7d8696; --hl-fn: #82b4ff; --hl-type: #e8b37a;
@@ -213,6 +214,10 @@ table.su-table { border-collapse: collapse; width: 100%; font-size: 13px; }
 .su-chart { position: relative; width: 100%; height: var(--ch, 260px); }
 @media (max-width: 560px) { .su-chart { height: calc(var(--ch, 260px) * 0.85); } }
 .su-chart canvas { display: block; }
+/* In a row beside a taller item, a chart grows to fill its share, up to twice its set height. */
+.su-row > .su-c-chart { display: flex; flex-direction: column; }
+.su-row > .su-c-chart > .su-body { flex: 1 1 auto; display: flex; flex-direction: column; }
+.su-row > .su-c-chart .su-chart { flex: 1 1 auto; max-height: calc(var(--ch, 260px) * 2); }
 .su-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
 .su-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .su-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
@@ -330,7 +335,7 @@ tr.su-ntr td { background: var(--sunk); padding: 0; }
 /* svg plots */
 .su-svgplot, .su-fsvg { display: block; overflow: visible; }
 .su-svgplot .gr, .su-fsvg .gr { stroke: var(--line); }
-.su-svgplot .tk, .su-fsvg .tk { fill: var(--muted); font: 11px var(--mono); }
+.su-svgplot .tk, .su-fsvg .tk { fill: var(--muted); font: 11px var(--chart-font, var(--font)); font-variant-numeric: tabular-nums; }
 .su-svgplot .lb { fill: var(--fg); font: 12.5px var(--font); }
 .su-svgplot .wh { stroke: var(--muted); stroke-width: 1.4; }
 .su-svgplot .mn { fill: var(--fg); }
@@ -368,7 +373,7 @@ table.su-ftable { border-collapse: collapse; width: 100%; font-size: 13px; }
 
 /* diagram */
 .su-diagram { overflow-x: auto; text-align: center; }
-.su-diagram svg { max-width: 100%; height: auto; }
+.su-diagram svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }   /* auto margins: a wide diagram starts at the left edge, so all of it scrolls into view */
 .su-diagram.su-pending { min-height: 60px; color: var(--faint); font-size: 12px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -407,7 +412,7 @@ table.su-ftable { border-collapse: collapse; width: 100%; font-size: 13px; }
   .su-stmt tr.su-stmt-tot td, .su-stmt tr.su-stmt-sub td { border-top: 0; }
   .su-ftable th:nth-child(2), .su-ftable td:nth-child(2) { display: none; }
   .su-ftable th:last-child, .su-ftable td:last-child { display: none; }
-  .su-ftable td { white-space: normal; padding: 0 4px; font-size: 12px; }
+  .su-ftable td { white-space: normal; padding: 0 4px; font-size: 12px; } .su-ftable td.su-num { white-space: nowrap; }
   .su-dec th, .su-dec td, .su-truth th, .su-truth td { padding: 5px 6px; font-size: 12px; }
 }
 /* Kanban lanes stack in a narrow box. */
@@ -436,14 +441,15 @@ table.su-ftable { border-collapse: collapse; width: 100%; font-size: 13px; }
   --line: #d3cec4; --line-2: #a19c92; --accent: #e3120b; --accent-ink: #ffffff;
   --s1: #1f5c99; --s2: #3fb0d4; --s3: #e2a62a; --s4: #2f9c74; --s5: #9a4f9e; --s6: #d0673a; --s7: #b8ad2f; --s8: #5b6fd6;
   --seq-hi: #1f5c99; --div-hi: #1f5c99; --info: #1f5c99; --info-ink: #1a4f85;
-  --good: #2f8f5b; --good-ink: #1f6e44; --bad: #d42a1e; --bad-ink: #b3201a; --warn: #e2a62a; --warn-ink: #8a5a00;
+  --good: #2f8f5b; --good-ink: #1f6e44; --bad: #d42a1e; --bad-ink: #b3201a; --warn: #e2a62a; --warn-ink: #8a5a00; --up: #2f8f5b; --down: #d42a1e;
   --bar: #111111; --bar-ink: #f3f2ef; --tile: #dedad3; --bevel-hi: #ffffff; --bevel-lo: #8e8a82; --axis: #121212;
   --font: "Helvetica Neue", Helvetica, Arial, "Nimbus Sans", "Liberation Sans", sans-serif;
   --serif: "Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif;
   --cond: "IBM Plex Sans Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
   --mono: "IBM Plex Mono", Menlo, Consolas, monospace;
   --r: 0px;
-  --su-yaxis: right; --su-bar-radius: 0; --su-node-radius: 0; --chart-font: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --su-yaxis: right; --su-bar-radius: 0; --su-node-radius: 0; --su-motion: bounce;
+  --tip-bg: #111111; --tip-ink: #f3f2ef; --shadow: #111111; --spring: cubic-bezier(.34, 1.56, .64, 1); --chart-font: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -452,7 +458,7 @@ table.su-ftable { border-collapse: collapse; width: 100%; font-size: 13px; }
     --s1: #3974b3; --s2: #3cadd1; --s3: #c08600; --s4: #26956e; --s5: #b164b5; --s6: #bf5729; --s7: #aa9f18; --s8: #6c82eb;
     --seq-hi: #6aa0db; --div-hi: #6aa0db; --info: #4f8fd1; --info-ink: #8db8e8;
     --bar: #000000; --bar-ink: #e9e8e4; --tile: #2e2e2d; --bevel-hi: #4c4b48; --bevel-lo: #050505; --axis: #d9d8d4;
-    --good: #3fa56d; --good-ink: #6fd19a; --bad: #f0322a; --bad-ink: #ff7b72;
+    --good: #3fa56d; --good-ink: #6fd19a; --bad: #f0322a; --bad-ink: #ff7b72; --up: #3fa56d; --down: #f0322a;
     color-scheme: dark;
   }
 }
@@ -462,7 +468,7 @@ table.su-ftable { border-collapse: collapse; width: 100%; font-size: 13px; }
   --s1: #3974b3; --s2: #3cadd1; --s3: #c08600; --s4: #26956e; --s5: #b164b5; --s6: #bf5729; --s7: #aa9f18; --s8: #6c82eb;
   --seq-hi: #6aa0db; --div-hi: #6aa0db; --info: #4f8fd1; --info-ink: #8db8e8;
   --bar: #000000; --bar-ink: #e9e8e4; --tile: #2e2e2d; --bevel-hi: #4c4b48; --bevel-lo: #050505; --axis: #d9d8d4;
-  --good: #3fa56d; --good-ink: #6fd19a; --bad: #f0322a; --bad-ink: #ff7b72;
+  --good: #3fa56d; --good-ink: #6fd19a; --bad: #f0322a; --bad-ink: #ff7b72; --up: #3fa56d; --down: #f0322a;
   color-scheme: dark;
 }
 
@@ -484,17 +490,17 @@ body { font-family: var(--font); }
 .su-meta .su-badge { font: 600 10.5px/1.9 var(--font); text-transform: uppercase; letter-spacing: .06em; color: var(--fg); padding: 0 8px; }
 
 /* every titled figure is a workstation window: black title bar, the red tag sits where the close box would be */
-.su-node > .su-t, .su-card > .su-card-h, .su-float-h {
+.su-win > .su-t, .su-card > .su-card-h, .su-float-h {
   background: var(--bar); color: var(--bar-ink); margin: 0; padding: 7px 10px 7px 30px; position: relative;
   font: 700 12px/1.25 var(--font); letter-spacing: .02em; border: 1px solid var(--bar);
 }
-.su-node > .su-t::before, .su-card > .su-card-h::before, .su-float-h::before {
+.su-win > .su-t::before, .su-card > .su-card-h::before, .su-float-h::before {
   content: ""; position: absolute; left: 10px; top: 50%; width: 11px; height: 11px; margin-top: -5.5px;
   background: var(--accent); box-shadow: inset 1px 1px 0 rgb(255 255 255 / .35), inset -1px -1px 0 rgb(0 0 0 / .35); transform: none;
 }
 details.su-card > summary::before { transform: none !important; }
-.su-node > .su-t .su-count { color: #9a9993; }
-.su-node > .su-t + .su-body > .su-tw, .su-node > .su-t + .su-leaf, .su-node > .su-t + .su-body > .su-stats .su-stat:first-child { border-top: 0; }
+.su-win > .su-t .su-count { color: #9a9993; }
+.su-win > .su-t + .su-body > .su-tw, .su-win > .su-t + .su-leaf, .su-win > .su-t + .su-body > .su-stats .su-stat:first-child { border-top: 0; }
 .su-leaf, .su-tw, .su-card, .su-diff, .su-item, .su-bcard, .su-lane, .su-float, .su-callout, pre.su-pre { border-radius: 0; }
 .su-leaf, .su-tw, .su-card { border: 1px solid var(--line-2); background: var(--surface); }
 .su-note, .su-note.su-md { font: 400 12px/1.45 var(--font); color: var(--muted); padding-top: 6px; margin-top: 0; max-width: none; }
@@ -556,6 +562,49 @@ pre.su-pre { background: var(--sunk); border: 1px solid var(--line); }
 details.su-card > summary.su-card-h::after { content: "▸"; margin-left: auto; color: var(--bar-ink); transition: transform .15s; }
 details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
 
+/* ---- bounce and personality --------------------------------------------------------- */
+::selection { background: var(--accent); color: #fff; }
+/* windows: a hard workstation shadow; they lift on hover with a spring, and the close box turns */
+.su-win, .su-card, .su-float { box-shadow: 4px 4px 0 var(--shadow); transition: transform .45s var(--spring), box-shadow .45s var(--spring); }
+.su-win:hover, .su-card:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--shadow); }
+.su-win > .su-t::before, .su-card > .su-card-h::before { transition: transform .5s var(--spring); }
+.su-win:hover > .su-t::before, .su-card:hover > .su-card-h::before { transform: rotate(45deg) scale(1.15); }
+.su-win > .su-t + .su-body > .su-tw, .su-win > .su-t + .su-leaf { box-shadow: none; }
+.su-node .su-node .su-win, .su-card .su-win { box-shadow: none; }
+.su-node .su-node .su-win:hover, .su-card .su-win:hover { transform: none; }
+/* keys press in */
+.su-btn, .su-chip, .su-tab, .su-seg button, .su-stat.su-click { transition: transform .25s var(--spring), box-shadow .12s; }
+.su-btn:active, .su-chip:active, .su-tab:active, .su-seg button:active, .su-stat.su-click:active {
+  transform: translate(1px, 1px); box-shadow: inset 1px 1px 0 var(--bevel-lo), inset -1px -1px 0 var(--bevel-hi); }
+.su-chip:hover, .su-tab:hover, .su-btn:hover { transform: translateY(-1px); }
+.su-stat { transition: transform .4s var(--spring), box-shadow .4s var(--spring); }
+.su-stat:hover { transform: translateY(-3px); box-shadow: inset 1px 1px 0 var(--bevel-hi), inset -1px -1px 0 var(--bevel-lo), 0 4px 0 var(--shadow); }
+/* status LEDs on stat tiles */
+.su-stat.su-tone::before { content: ""; position: absolute; right: 10px; top: 11px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--tone); box-shadow: 0 0 0 1px rgb(0 0 0 / .35), 0 0 8px var(--tone); }
+.su-stat.su-t-bad::before { animation: su-led 1.6s ease-in-out infinite; }
+@keyframes su-led { 50% { box-shadow: 0 0 0 1px rgb(0 0 0 / .35), 0 0 2px var(--tone); opacity: .55; } }
+/* the standfirst opens with a red drop cap */
+.su-callout-b > p:first-child::first-letter { float: left; font: 700 3.1em/.82 var(--serif); color: var(--accent); margin: .06em .08em 0 0; }
+/* the masthead rule springs out */
+.su-head::before { transform-origin: left; animation: su-rule .9s var(--spring) backwards; }
+@keyframes su-rule { from { transform: scaleX(.25); } }
+/* parts spring a little the first time they come into view (they are visible before and after) */
+.su-pop { animation: su-pop .6s var(--spring) backwards; }
+@keyframes su-pop { from { transform: translateY(10px) scale(.985); } }
+.su-section > h2.su-pop::before { animation: su-rule .8s var(--spring) backwards; transform-origin: left; }
+/* chips bounce when they switch on */
+.su-chip[aria-pressed="true"] { animation: su-press .35s var(--spring); }
+@keyframes su-press { 40% { transform: scale(.92); } }
+@media (prefers-reduced-motion: reduce) {
+  .su-win, .su-card, .su-stat, .su-btn, .su-chip, .su-tab { transition: none; }
+  .su-win:hover, .su-card:hover, .su-stat:hover { transform: none; }
+  .su-stat.su-t-bad::before, .su-head::before, .su-pop, .su-chip[aria-pressed="true"] { animation: none; }
+}
+@media (max-width: 560px) {
+  .su-win, .su-card { box-shadow: 3px 3px 0 var(--shadow); }
+}
+
 </style>
 </head>
 <body>
@@ -597,6 +646,16 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
   const isNum = (v) => typeof v === "number" && isFinite(v);
   const arr = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
   const colKey = (c) => (typeof c === "object" ? c.key : c);
+  // A raw column key as a header: "spec_chars" -> "Spec chars". A key with a capital letter stays as it is.
+  const human = (k) => { const s = String(k ?? ""); return /^[a-z][a-z0-9_]*$/.test(s) ? (s[0].toUpperCase() + s.slice(1)).replace(/_/g, " ") : s; };
+  // Break an axis label into lines of at most n characters (3 lines at most), so it need not turn sideways.
+  const wrapLab = (s, n) => {
+    s = String(s ?? ""); if (s.length <= n) return s;
+    const lines = []; let cur = "";
+    for (const w of s.split(/\s+/)) { if (cur && (cur + " " + w).length > n) { lines.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; }
+    if (cur) lines.push(cur);
+    return lines.length > 3 ? [...lines.slice(0, 2), lines.slice(2).join(" ").slice(0, n - 1) + "…"] : lines;
+  };
 
   function inline(s) {
     const codes = [];
@@ -784,6 +843,22 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
     return { el: bar, apply: (rows) => rows.filter((r) => Object.entries(st.f).every(([c, v]) => !v || String(r[c]) === v) && (!st.q || Object.values(r).some((v) => v != null && String(v).toLowerCase().includes(st.q)))) };
   }
 
+  // ---- motion: a theme turns it on with --su-motion: bounce ---------------------------
+  // Everything is complete at rest; motion plays once, when a part first comes into view.
+  const motion = () => css("--su-motion") === "bounce" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return; io.unobserve(e.target); (e.target.__play || []).forEach((f) => { try { f(); } catch (x) { /* motion is optional */ } });
+  }), { threshold: 0.2 }) : null;
+  function seen(el, fn) { if (!io || !motion()) return; (el.__play = el.__play || []).push(fn); io.observe(el); }
+  function countUp(el, v, f) {
+    const t0 = performance.now(), dur = 900;
+    // Numbers ease out and never pass their true value; the tile carries the spring.
+    const step = (now) => { const t = Math.min(1, (now - t0) / dur), x = v * (1 - Math.pow(1 - t, 3));
+      el.firstChild.nodeValue = fmt(Number.isInteger(v) && t < 1 ? Math.round(x) : t < 1 ? +x.toFixed(2) : v, f);
+      if (t < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+
   // ---- components -----------------------------------------------------------------
   const C = {};
   const BOXED = new Set(["chart", "heatmap", "gantt", "tree", "kv", "checklist", "timeline", "meter", "diagram", "graph", "filter", "box", "treemap", "sankey", "er", "classes"]);
@@ -791,6 +866,7 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
   C.text = (p, el) => { el.className += " su-md"; el.innerHTML = md(p.md); };
   C.callout = (p, el) => {
     const t = normTone(p.tone) || "info";
+    seen(el, () => el.classList.add("su-pop"));
     const icon = { good: "✓", warn: "!", bad: "✕", info: "i", neutral: "•" }[t];
     el.append(h("div", { class: "su-callout su-t-" + t, role: t === "bad" || t === "warn" ? "alert" : "note" },
       h("span", { class: "su-callout-i", "aria-hidden": "true" }, icon), h("div", { class: "su-callout-b su-md", html: md(p.text) })));
@@ -842,6 +918,7 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
     box.append(v);
     if (p.sub) box.append(h("div", { class: "su-stat-s" }, p.sub));
     const sp = spark(p.spark); if (sp) box.append(sp[0]);
+    if (typeof p.value === "number" && isFinite(p.value)) seen(box, () => { box.classList.add("su-pop"); countUp(v, p.value, p.fmt); });
     return box;
   }
   function aggValue(p, col) {
@@ -907,7 +984,7 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
   };
 
   function headCell(c, ds, p, sortState, redraw) {
-    const key = colKey(c), label = (typeof c === "object" && c.label) || key;
+    const key = colKey(c), label = (typeof c === "object" && c.label) || human(key);
     const th = h("th", { scope: "col", class: typeOf(ds, key) === "num" ? "su-num" : "" }, label);
     if (sortState.k === key) th.setAttribute("aria-sort", sortState.d > 0 ? "ascending" : "descending");
     th.addEventListener("click", () => { sortState.d = sortState.k === key ? -sortState.d : (typeOf(ds, key) === "num" ? -1 : 1); sortState.k = key; redraw(); });
@@ -1190,7 +1267,7 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
       const order = p.order ? arr(p.order).map(String).filter((x) => secs.has(x)).concat([...secs.keys()].filter((x) => !arr(p.order).map(String).includes(x))) : [...secs.keys()];
       const variance = p.variance !== false && vals.length === 2;
       const t = h("table", { class: "su-table su-stmt", style: { "--nc": vals.length + (p.variance !== false && vals.length === 2 ? 1 : 0) } });
-      const head = h("tr", null, h("th", null, ""), vals.map((v) => h("th", { class: "su-num" }, (p.labels && p.labels[v]) || v)),
+      const head = h("tr", null, h("th", null, ""), vals.map((v) => h("th", { class: "su-num" }, (p.labels && p.labels[v]) || human(v))),
         variance ? [h("th", { class: "su-num" }, "Variance"), h("th", { class: "su-num" }, "%")] : null);
       t.append(h("thead", null, head));
       const tb = h("tbody"), run = vals.map(() => 0);
@@ -1222,6 +1299,8 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
     const q = (p) => { const i = (v.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return v[lo] + (v[hi] - v[lo]) * (i - lo); };
     return { q1: q(0.25), med: q(0.5), q3: q(0.75) };
   }
+  // Redraw a hand-drawn SVG plot when its box changes width, so it is drawn at its real pixel size.
+  const onWidth = (box, draw) => { let w = box.clientWidth; new ResizeObserver(() => { const n = box.clientWidth; if (n && Math.abs(n - w) > 2) { w = n; draw(); } }).observe(box); };
   const svgEl = (w, hgt, inner, cls) => { const s2 = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s2.setAttribute("viewBox", `0 0 ${w} ${hgt}`); s2.setAttribute("width", "100%"); s2.setAttribute("class", cls || ""); s2.innerHTML = inner; return s2; };
   function niceTicks(lo, hi, n) {
     const raw = (hi - lo) / (n || 5) || 1, mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw);
@@ -1239,7 +1318,7 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
       if (!stats.length) { box.replaceChildren(h("div", { class: "su-empty" }, "No numeric values.")); return; }
       const all = stats.flatMap((s2) => s2.v), mn = Math.min(...all), mx = Math.max(...all), ticks = niceTicks(mn, mx, 6);
       const lo = Math.min(mn, ticks[0]), hi = Math.max(mx, ticks[ticks.length - 1]);
-      const W = 640, L = 120, R = 16, RH = 44, H = stats.length * RH + 28, X = (x) => L + ((x - lo) / (hi - lo || 1)) * (W - L - R);
+      const W = Math.max(280, box.clientWidth || 640), L = Math.min(120, Math.round(W * 0.24)), R = 16, RH = 44, H = stats.length * RH + 28, X = (x) => L + ((x - lo) / (hi - lo || 1)) * (W - L - R);
       let g = ticks.map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="4" y2="${H - 22}" class="gr"/><text x="${X(t)}" y="${H - 6}" class="tk" text-anchor="middle">${esc(fmt(t, p.fmt))}</text>`).join("");
       const ser = SER();
       stats.forEach((s2, i) => {
@@ -1253,21 +1332,22 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
       });
       box.replaceChildren(svgEl(W, H, g, "su-svgplot"), h("div", { class: "su-note" }, `Box = quartiles, line = median, ◆ = mean, whiskers = 1.5 × IQR, ○ = outliers. n = ${stats.map((s2) => `${s2.g} ${s2.v.length}`).join(", ")}.`));
     };
-    draw(); subscribe(ds, draw);
+    draw(); subscribe(ds, draw); onWidth(box, draw);
   };
 
   C.forest = (p, el) => {
     const ds = p.data, box = h("div", { class: "su-forest" }); el.append(box);
-    const draw = () => {
+    let fw = 360;
+    const draw = (again) => {
       const rows = rowsFor(p).filter((r) => isFinite(+r[p.est]));
       const pool = p.pooled && isFinite(+p.pooled.est) ? p.pooled : null;
       const tr = (x) => (p.log ? Math.log(x) : x);
       const all = rows.flatMap((r) => [+r[p.lo], +r[p.hi]]).concat(pool ? [+pool.lo, +pool.hi] : []).concat([p.null ?? (p.log ? 1 : 0)]).filter(isFinite);
       let lo = tr(Math.min(...all)), hi = tr(Math.max(...all)); const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
-      const W = 360, X = (x) => 8 + ((tr(x) - lo) / (hi - lo)) * (W - 16), nul = p.null ?? (p.log ? 1 : 0);
+      const W = fw, X = (x) => 8 + ((tr(x) - lo) / (hi - lo)) * (W - 16), nul = p.null ?? (p.log ? 1 : 0);
       const wmax = p.weight ? Math.max(...rows.map((r) => +r[p.weight] || 0)) || 1 : 1;
       const t = h("table", { class: "su-ftable" });
-      t.append(h("thead", null, h("tr", null, h("th", null, p.label), p.group ? h("th", null, p.group) : null, h("th", { class: "su-fplot" }, ""), h("th", { class: "su-num" }, `${p.est} [95% CI]`), p.weight ? h("th", { class: "su-num" }, p.weight) : null)));
+      t.append(h("thead", null, h("tr", null, h("th", null, human(p.label)), p.group ? h("th", null, human(p.group)) : null, h("th", { class: "su-fplot" }, ""), h("th", { class: "su-num" }, `${human(p.est)} [95% CI]`), p.weight ? h("th", { class: "su-num" }, human(p.weight)) : null)));
       const tb = h("tbody");
       const rowSvg = (e, l, u, size, diamond, tone) => {
         const c = tone ? css("--" + tone) : css("--fg");
@@ -1292,8 +1372,10 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
       tb.append(h("tr", { class: "su-faxis" }, h("td"), p.group ? h("td") : null, h("td", { class: "su-fplot" }, svgEl(W, 20, ax, "su-fsvg"),
         p.left || p.right ? h("div", { class: "su-fsides" }, h("span", null, p.left ? "← " + p.left : ""), h("span", null, p.right ? p.right + " →" : "")) : null), h("td"), p.weight ? h("td") : null));
       t.append(tb); box.replaceChildren(h("div", { class: "su-tw" }, t));
+      const pw = (box.querySelector("td.su-fplot")?.clientWidth || 0) - 8;
+      if (pw > 60 && Math.abs(pw - fw) > 2 && again !== false) { fw = pw; draw(false); }
     };
-    draw(); subscribe(ds, draw);
+    draw(); subscribe(ds, draw); onWidth(box, draw);
   };
 
   function squarify(items, x, y, w, hgt) {
@@ -1348,7 +1430,7 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
     const sc = (r, c) => +(p.scores ? (r[p.scores] || {})[c] : r[c]);
     const res = rows.map((r) => ({ r, name: r[p.option], total: crit.reduce((a, c) => a + (isFinite(sc(r, c)) ? sc(r, c) : 0) * (W[c] == null ? 1 : +W[c]), 0) / wsum })).sort((a, b) => b.total - a.total);
     const t = h("table", { class: "su-table su-dec" });
-    t.append(h("thead", null, h("tr", null, h("th", null, "Rank"), h("th", null, p.option), crit.map((c) => h("th", { class: "su-num" }, c, h("div", { class: "su-count" }, W[c] != null ? `× ${fmt(+W[c])}` : ""))), h("th", { class: "su-num" }, "Weighted"))));
+    t.append(h("thead", null, h("tr", null, h("th", null, "Rank"), h("th", null, human(p.option)), crit.map((c) => h("th", { class: "su-num" }, c, h("div", { class: "su-count" }, W[c] != null ? `× ${fmt(+W[c])}` : ""))), h("th", { class: "su-num" }, "Weighted"))));
     const tb = h("tbody");
     res.forEach((x, i) => {
       tb.append(h("tr", { class: i === 0 ? "su-win" : "" }, h("td", null, i === 0 ? badge("1st", "good") : String(i + 1)), h("td", { class: "su-strong" }, x.name),
@@ -1439,6 +1521,19 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
     const datey = xt === "date" || (keys.length && keys.every((k) => /^\d{4}-\d{2}(-\d{2})?$/.test(String(k))));
     return { labels: keys.map((k) => (datey ? shortDate(k, keys) : fmt(k, null, xt))), keys, sets, xt };
   }
+  // The total in the hole of a donut.
+  const donutMid = {
+    id: "suMid",
+    afterDraw(c, _a, o) {
+      if (c.config.type !== "doughnut" || !o || o.text == null) return;
+      const arc = c.getDatasetMeta(0).data[0], r = arc && arc.innerRadius;
+      if (!r || r < 30) return;
+      const ctx = c.ctx; ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = o.fg; ctx.font = `650 ${Math.min(30, Math.round(r * 0.4))}px ${o.font}`; ctx.fillText(o.text, arc.x, arc.y - Math.min(8, r * 0.12));
+      ctx.fillStyle = o.muted; ctx.font = `${Math.min(12, Math.round(r * 0.18))}px ${o.font}`; ctx.fillText(o.sub, arc.x, arc.y + Math.min(16, r * 0.3));
+      ctx.restore();
+    },
+  };
   const refLines = {
     id: "suRef",
     afterDatasetsDraw(chart, _a, opts) {
@@ -1512,7 +1607,7 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
     const box = h("div", { class: "su-chart", style: { "--ch": (p.height || 260) + "px" } });
     const cv = h("canvas", { role: "img", "aria-label": (p.title || "chart") + ": " + p.kind + " of " + arr(p.y).map(colKey).join(", ") + " by " + p.x });
     box.append(cv); el.append(box);
-    let chart = null;
+    let chart = null, played = false;
     const draw = () => {
       if (!window.Chart) { el.replaceChildren(h("div", { class: "su-err" }, "Chart.js did not load (no network?).")); return; }
       if (chart) chart.destroy();
@@ -1535,9 +1630,10 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
         }
         if (kind === "waterfall") {
           let cum = 0; const fl = [], cols = [], labs = [];
+          const up = css("--up") || css("--good"), down = css("--down") || css("--bad");
           const subs = arr(p.subtotals);
           s.data.forEach((v, i) => {
-            const a = cum; cum += +v || 0; fl.push([a, cum]); cols.push(css(+v >= 0 ? "--good" : "--bad")); labs.push(m.labels[i]);
+            const a = cum; cum += +v || 0; fl.push([a, cum]); cols.push(+v >= 0 ? up : down); labs.push(m.labels[i]);
             for (const st of subs.filter((x) => String(x.after) === String(m.keys[i]))) { fl.push([0, cum]); cols.push(css("--s1")); labs.push(st.label || "Subtotal"); }
           });
           if (p.total) { fl.push([0, cum]); cols.push(css("--s1")); labs.push(p.total); }
@@ -1559,8 +1655,10 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
       const narrow = box.clientWidth < 520;
       const tick = (v) => fmt(v, p.fmt);
       const vAxis = { beginAtZero: p.zero !== false, stacked: !!p.stack, grid: { color: grid, drawTicks: false }, border: { display: false }, ticks: { color: fg, padding: 6, callback: tick, maxTicksLimit: narrow ? 4 : 6, maxRotation: 0, font: { size: narrow ? 10.5 : 12 }, precision: m.sets.every((s) => s.data.every((v) => v == null || Number.isInteger(v))) ? 0 : undefined } };
+      const flow = kind === "line" || kind === "area" || kind0 === "hist", few = m.labels.length <= 24;
       const cAxis = { stacked: !!p.stack, grid: { display: false }, border: { color: axisC, width: yRight ? 1.5 : 1 },
-        ticks: { color: fg, autoSkip: true, autoSkipPadding: 6, maxRotation: narrow ? 50 : 40, minRotation: 0, font: { size: narrow ? 10.5 : 12 } } };
+        ticks: { color: fg, autoSkip: flow || !few, autoSkipPadding: 6, maxRotation: flow ? 0 : narrow ? 50 : 40, minRotation: 0, font: { size: narrow ? 10.5 : 12 },
+          callback(v) { const s = this.getLabelForValue(v); return flow ? s : wrapLab(s, narrow ? 10 : 14); } } };
       const horiz = !!p.horizontal && kind === "bar";
       const cfg = {
         type: kind === "area" ? "line" : kind === "donut" ? "doughnut" : kind === "waterfall" ? "bar" : kind,
@@ -1575,6 +1673,8 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
               if (kind === "scatter") return ` ${c.dataset.label}: (${fmt(c.parsed.x)}, ${fmt(c.parsed.y, p.fmt)})`;
               return ` ${c.dataset.label}: ${fmt(c.parsed && typeof c.parsed === "object" ? (horiz ? c.parsed.x : c.parsed.y) : c.parsed, p.fmt)}`; } } },
             suRef: { marks: arr(p.mark), bands: arr(p.band), keys: m.keys },
+            suMid: kind === "donut" && m.sets[0] && m.sets[0].data.every((v) => v == null || +v >= 0)
+              ? { text: fmt(m.sets[0].data.reduce((a, v) => a + (+v || 0), 0), p.fmt), sub: "total", fg: css("--fg"), muted: fg, font } : false,
           },
           scales: kind === "donut" ? {} : horiz ? { x: { ...vAxis, position: yRight ? "top" : "bottom" }, y: cAxis }
             : { x: kind === "scatter" ? { ...vAxis, type: "linear", beginAtZero: false, title: { display: true, text: (p.labels && p.labels[p.x]) || p.x, color: fg } } : { ...cAxis, ...(kind0 === "hist" ? { title: { display: true, text: p.x, color: fg } } : {}) },
@@ -1583,10 +1683,22 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
           onClick: kind === "bar" || kind === "donut" ? (e, els) => { if (els.length) toggleFilter(p.data, [[p.x, m.keys[els[0].index]]]); } : undefined,
           onHover: kind === "bar" || kind === "donut" ? (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; } : undefined,
         },
-        plugins: [refLines],
+        plugins: [refLines, donutMid],
       };
+      const tipBg = css("--tip-bg");
+      if (tipBg) Object.assign(cfg.options.plugins.tooltip, { backgroundColor: tipBg, titleColor: css("--tip-ink"), bodyColor: css("--tip-ink"), cornerRadius: barR, padding: 9,
+        titleFont: { family: font, weight: "700" }, bodyFont: { family: font }, boxPadding: 4, borderColor: css("--accent"), borderWidth: 0, caretSize: 6 });
       Chart.defaults.font.family = font; Chart.defaults.color = fg;
       chart = new Chart(cv, cfg);
+      if (!played && motion()) seen(box, () => {
+        played = true;
+        const bar = kind === "bar" || kind === "waterfall" || kind0 === "hist";
+        chart.options.animation = { duration: bar ? 950 : 1100, easing: bar ? "easeOutBack" : "easeOutQuart",
+          delay: (c) => (c.type === "data" && c.mode === "default" ? c.dataIndex * (bar ? 55 : 0) + c.datasetIndex * 90 : 0) };
+        if (!bar) chart.options.animations = { y: { from: (c) => (c.chart.chartArea ? c.chart.chartArea.bottom : 0) } };
+        chart.reset(); chart.update();
+        setTimeout(() => { if (chart) { chart.options.animation = false; chart.options.animations = {}; } }, 2600);
+      });
     };
     draw(); subscribe(p.data, draw); LIVE.push(draw);
     let wasNarrow = box.clientWidth < 520;
@@ -1779,7 +1891,7 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
         clusterBkg: css("--bg"), clusterBorder: css("--line-2"), noteBkgColor: css("--sunk"), noteTextColor: css("--fg"), noteBorderColor: css("--line-2"),
         actorBkg: css("--sunk"), actorBorder: css("--line-2"), actorTextColor: css("--fg"), signalColor: css("--fg"), signalTextColor: css("--fg"),
         labelBoxBkgColor: css("--sunk"), labelBoxBorderColor: css("--line-2"), labelTextColor: css("--fg"), loopTextColor: css("--fg"), activationBkgColor: css("--line"),
-        edgeLabelBackground: css("--surface"), classText: css("--fg") },
+        edgeLabelBackground: css("--surface"), classText: css("--fg"), attributeBackgroundColorOdd: css("--surface"), attributeBackgroundColorEven: css("--sunk") },
       flowchart: { htmlLabels: true, curve: "basis" }, sequence: { useMaxWidth: true },
       themeCSS: `.node rect, .node polygon { rx: ${css("--su-node-radius") || 6}; ry: ${css("--su-node-radius") || 6}; }`,
     });
@@ -1793,6 +1905,9 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
     try {
       const { svg } = await mermaid.render(id, src);
       el.classList.remove("su-pending"); el.innerHTML = svg;
+      // Mermaid scales a wide diagram down to fit, and its text with it. Below 80% the text is too small to read, so the box scrolls sideways instead.
+      const sv = el.querySelector("svg"), nat = sv && (parseFloat(sv.style.maxWidth) || (sv.viewBox && sv.viewBox.baseVal && sv.viewBox.baseVal.width));
+      if (nat) sv.style.minWidth = Math.round(nat * 0.8) + "px";
     } catch (e) {
       document.getElementById("d" + id)?.remove(); document.getElementById(id)?.remove();
       const msg = String(e && e.message || e).split("\n").slice(0, 6).join("\n");
@@ -1829,7 +1944,7 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
     n.kids.forEach((k, i) => { const c = node(k, `${path}[${i}]`); if (k.p.span) c.style.setProperty("--span", k.p.span); el.append(c); });
     return titled(n, el);
   };
-  L.section = (n, path) => h("section", { class: "su-section su-node", id: n.p.id }, n.p.title ? h("h2", null, n.p.title) : null, kidsInto(h("div", { class: "su-flow", style: { gap: "var(--gap-m)" } }), n.kids, path), noteEl(n));
+  L.section = (n, path) => h("section", { class: "su-section su-node", id: n.p.id }, n.p.title ? (() => { const t2 = h("h2", null, n.p.title); seen(t2, () => t2.classList.add("su-pop")); return t2; })() : null, kidsInto(h("div", { class: "su-flow", style: { gap: "var(--gap-m)" } }), n.kids, path), noteEl(n));
   L.card = (n, path) => {
     const t = normTone(n.p.tone);
     const head = n.p.title ? h(n.p.collapse ? "summary" : "div", { class: "su-card-h" }, n.p.title, countOf(n)) : (n.p.collapse ? h("summary", { class: "su-card-h" }, "Details") : null);
@@ -1905,8 +2020,10 @@ details.su-card[open] > summary.su-card-h::after { transform: rotate(90deg); }
       if (!fn) throw new Error(`unknown component "${n.c}"`);
       const body = h("div", { class: "su-body" + (BOXED.has(n.c) ? " su-leaf" : ""), style: n.p.h ? { maxHeight: n.p.h + "px", overflow: "auto" } : null });
       const wrap = h("div", { class: "su-node su-c-" + n.c, id: n.p.id });
-      if (n.p.title) wrap.append(h("h3", { class: "su-t" }, n.p.title, n.p.data && ["table", "list"].includes(n.c) ? h("span", { class: "su-count", style: { marginLeft: "8px" } }, rowsFor(n.p).length) : null));
-      wrap.append(body);
+      if (n.p.title) {
+        const win = h("div", { class: "su-win" }, h("h3", { class: "su-t" }, n.p.title, n.p.data && ["table", "list"].includes(n.c) ? h("span", { class: "su-count", style: { marginLeft: "8px" } }, rowsFor(n.p).length) : null), body);
+        wrap.append(win); seen(win, () => win.classList.add("su-pop"));
+      } else wrap.append(body);
       fn(n.p, body, n, path);
       const note = noteEl(n); if (note) wrap.append(note);
       return wrap;
