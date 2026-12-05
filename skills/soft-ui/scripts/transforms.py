@@ -134,6 +134,9 @@ def apply(ctx, rows, spec, path, fix_col, add_columns):
             aggs[a] = [c for c in (col(x, a) for x in aggs[a]) if c]
         cname = spec.get("count", "count")
         cname = "count" if cname is True else cname
+        if cname and not isinstance(cname, str):
+            ctx.err(path, "count names the column of the row count, for example count: n, or count: true")
+            cname = "count"
         groups = {}
         for r in rows:
             groups.setdefault(tuple(str(r.get(k)) for k in keys), []).append(r)
@@ -145,11 +148,11 @@ def apply(ctx, rows, spec, path, fix_col, add_columns):
             for a, cs in aggs.items():
                 for c in cs:
                     vals = [float(x[c]) for x in rs if isinstance(x.get(c), (int, float)) and not isinstance(x.get(c), bool)]
+                    name = c if sum(1 for x in aggs.values() if c in x) == 1 else f"{c}_{a}"
                     if not vals:
-                        row[c] = None
+                        row[name] = None
                         continue
                     v = sum(vals) if a == "sum" else statistics.fmean(vals) if a == "mean" else min(vals) if a == "min" else max(vals)
-                    name = c if sum(1 for x in aggs.values() if c in x) == 1 else f"{c}_{a}"
                     row[name] = int(v) if float(v).is_integer() and a != "mean" else round(v, 4)
             out.append(row)
         rows = out
@@ -157,9 +160,10 @@ def apply(ctx, rows, spec, path, fix_col, add_columns):
         for c in _list(spec["pct"]):
             c2 = col(c, "pct")
             if c2:
-                tot = sum(float(r.get(c2) or 0) for r in rows) or 1
+                num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+                tot = sum(float(r[c2]) for r in rows if num(r.get(c2))) or 1
                 for r in rows:
-                    r[f"{c2}_pct"] = round(100 * float(r.get(c2) or 0) / tot, 1)
+                    r[f"{c2}_pct"] = round(100 * float(r[c2]) / tot, 1) if num(r.get(c2)) else None
     if "describe" in spec:
         by = col(spec["by"], "by") if spec.get("by") else None
         targets = [c for c in (col(x, "describe") for x in _list(spec["describe"])) if c]
@@ -210,8 +214,9 @@ def apply(ctx, rows, spec, path, fix_col, add_columns):
             s = str(s)
             c = col(s.lstrip("-+"), "sort")
             if c:
-                rows.sort(key=lambda r: (r.get(c) if isinstance(r.get(c), (int, float)) else str(r.get(c)))
-                          if r.get(c) is not None else 0, reverse=s.startswith("-"))
+                # One key type for each cell: numbers, then text, so a mixed column sorts with no error.
+                rows.sort(key=lambda r: (0, r[c], "") if isinstance(r.get(c), (int, float)) and not isinstance(r.get(c), bool)
+                          else (1, 0, str(r.get(c))), reverse=s.startswith("-"))
                 rows.sort(key=lambda r: r.get(c) is None)
     if "top" in spec:
         try:
