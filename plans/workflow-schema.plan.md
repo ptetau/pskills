@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** ███░░░░░░░░░ 4/16 steps completed (25%)
+**Progress:** ████░░░░░░░░ 5/16 steps completed (31%)
 
 ## How to use this document (read this first, every session)
 
@@ -278,7 +278,7 @@ parallel group.
   (the `gates` and `reviews` keys)
 - **Depends on:** Step 3
 
-### Step 5: Move the pdlc barriers into the schema · `[ ]` AUTO · Parallel group: P1
+### Step 5: Move the pdlc barriers into the schema · `[x]` AUTO · Parallel group: P1
 
 - **Do:**
   1. Encode the "Who does what" table of `OUTLINE.md` section 7 as `roles`, `paths`, and
@@ -622,4 +622,25 @@ Surprises: the compliance skip needs "rules listed OR a dependency file changed"
   with an "any" condition in the engine fix after this group.
 Surprises: two checks have no gate kind: a conflict with main, and a change that is already
   merged. They always run, after the gates.
+```
+
+```
+[2026-12-05] Step 5: done (parallel group P1, run by an agent in a worktree)
+Changed: bin/workflow.roles.json (new), hooks/guard.py, tests/test_guard.py (9 new tests in a new
+  class, no existing line changed), skills/upgrade/references/known.json
+Decided: path sets pdlc, reviews, packets, results, frames, checks (config "check folders"),
+  acceptance (config "acceptance file"), app, and anything. Roles test-writer, builder, reviewer,
+  and recon. Six barriers. Stage roles: acceptance and tests use the test-writer, build the
+  builder, verify and show the reviewer.
+Decided: the guard reads each barrier's path set and each role's agent from the default layer, so an
+  override cannot empty a barrier or move an agent off its role. It fails closed for pdlc:* agents
+  when the workflow cannot load or a barrier is broken.
+Decided: "a reviewer may not search" stays in guard code (NO_SEARCH). The format has no key for it.
+Surprises: an old-versus-new sweep of 30,024 guard calls showed 0 differences. A hook call takes
+  about 27 ms, up from about 19 ms.
+Surprises: the engine let an override redefine the path set that a barrier names, or change a role's
+  agent, and did not check that a barrier names a known path set. The main thread fixes the engine
+  after this group.
+Surprises: "the test writer never reads app code" cannot be a barrier, because a path set cannot
+  give a complement. It rests on the closed read list of the role, which an override can widen.
 ```
