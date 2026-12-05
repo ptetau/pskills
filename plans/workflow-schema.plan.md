@@ -2,7 +2,7 @@
 
 **Owner:** `you` · **Status:** In progress
 **Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** ██████████░░ 14/16 steps completed (88%)
+**Progress:** ███████████░ 15/16 steps completed (94%)
 
 ## How to use this document (read this first, every session)
 
@@ -477,7 +477,7 @@ parallel group.
   engine copies, `plugins/pdlc/tests/**`
 - **Depends on:** Step 13
 
-### Step 15: Bench support for slice · `[ ]` AUTO · Parallel group: P2
+### Step 15: Bench support for slice · `[x]` AUTO · Parallel group: P2
 
 - **Do:**
   1. Add `--harness slice` to `bench/run_bench.py e2e`. The bench runs `/slice:run` on the
@@ -849,4 +849,18 @@ Decided: native_stack.py stack makes the stack from the "Changes" list of the in
 Surprises: the agent worktree started at an old commit, so the agent fast-forwarded it to the
   plan branch. The slice delivery type has no "values" list, so a slice override can select
   native-stack. slice.py commit then refuses it.
+
+[2026-12-05] Step 15: done
+Changed: bench/run_bench.py, bench/test_bench.py, bench/README.md.
+Decided: e2e takes --harness pdlc|slice (pdlc is the default) and --dry-run. A dry run needs
+  no label, starts no process, and writes no file.
+Decided: a slice run takes at most 8 turns in one session. After each turn, slice.py next
+  selects the reply: a scripted answer at spec, "continue" at plan, domain and build, and the
+  end at done or stop. Thus a script chooses each reply, not a model.
+Decided: slice turns disallow AskUserQuestion, so that the spec skill asks in its reply. Only a
+  paid run can check this guess.
+Decided: the stages of a slice run come from plugins/slice/workflow.json. The outcome records
+  the slice commits and the output of slice.py outcomes.
+Surprises: bench/run_experiment.py calls command_e2e with no fixture field. This fault is
+  older than this step, and the new code reads its new fields safely.
 ```
