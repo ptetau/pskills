@@ -524,7 +524,7 @@ design specs, and agrees these design specs with you.
   capability. You select when each migration intent runs.
 - **Defaults.** pdlc supplies its own defaults: ID formats, test tagging, commit trailers,
   the review checklist, board columns, and the writing style. At `init`, pdlc shows each
-  default as a quiz card, with the default marked as recommended. Thus, `skip` accepts the
+  default as an A2H `[DECIDE]`, with the default marked `[RECOMMENDED]`. Thus, `skip` accepts the
   default. pdlc writes your answers into the project as ordinary design specs, marked as
   defaults. After that, you change these design specs as you change all other
   conventions.

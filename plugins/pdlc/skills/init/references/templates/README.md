@@ -379,8 +379,16 @@ Its `Base:` names that branch, and its pull request targets that branch.
 
 ## Questions
 
-- A question is short, and comes one at a time, with two or three answers. The recommended
-  answer has a mark and one line on why. The reply `skip` takes it.
+- A question is short, and comes one at a time. A question is an A2H `[DECIDE]`: two or
+  three answers with the letters A, B, and C, and one line on why for each answer. The
+  recommended answer has the mark `[RECOMMENDED]`, only on evidence (A2H rule G2). The
+  reply `skip` takes the recommended answer.
+- A stop is an A2H `[ESCALATE]` (rule G7). The reply gives the reason, the work that is
+  done, the current state, and the decision, from "Open" in the handoff.
+- A merge proposal is an A2H `[AUTHORIZE]`: the pull request, the stack order, and how to
+  revert the merge. pdlc does not merge.
+- In a reply, the A2H anchor mode is the stage and the item, for example
+  `pdlc:verify CH-0031` (rule G6).
 - A decision that a skill makes without an instruction (a name, a limit, a message, an
   order, a default answer) has the mark `(assumed)` where the spec or change spec states
   it. The handoff lists it too, as a `decided` item of `pdlc.py handoff`. The script
@@ -389,7 +397,7 @@ Its `Base:` names that branch, and its pull request targets that branch.
   brackets: "at most 20 items (assumed), to keep the list short". In a change, the merge
   check rejects `(limit assumed)`, `*(assumed)*`, and each mark that does not start with
   `(assumed`.
-- With `defaults`, a skill asks nothing, and takes its recommended answer. Each answer goes
+- With `defaults`, a skill asks nothing, and takes its recommended answer (A2H rule G5). Each answer goes
   as `- <requirement>: <question> → <answer> (assumed)` in "Decided on defaults" in the
   handoff and in the intent "Notes", so that the user can change it. `pdlc.py handoff`
   writes both lines.

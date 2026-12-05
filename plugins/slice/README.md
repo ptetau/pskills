@@ -8,8 +8,8 @@ time. A slice is a user story through every layer.
 1. Install the plugin: `claude plugin install slice@pskills --scope project`. The marketplace is
    `ptetau/pskills`.
 2. Open Claude Code in a git project, and run `/slice:run <your specification, or its file path>`.
-3. Answer the questions of `/slice:spec`, one at a time. Then confirm the summary. This is the
-   only stop: you ratify the spec. The skill sets `Status: ratified` in
+3. Answer the questions of `/slice:spec`, one at a time. Then confirm the summary: you ratify the spec. This is
+   the only planned stop. A gap in the spec, or a slice that fails its rounds, can also stop the run. The skill sets `Status: ratified` in
    `slice/NNN-<name>/spec.md`.
 4. Wait while `/slice:plan` and `/slice:domain` write `slices.md` and `domain.md`. They ask nothing.
 5. Wait while `/slice:build` builds each slice, writes its acceptance tests, and reviews both. To see where the run is, run

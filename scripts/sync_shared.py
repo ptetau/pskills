@@ -9,11 +9,13 @@ Master file                          Copies
 WRITING-GUIDELINES.md                <skill>/references/writing-guidelines.md, for each skill
                                      plugins/pdlc/skills/init/references/defaults/DES-writing-style.md
                                      (the rules under a pdlc design-spec header)
-improve-writing/scripts/check_writing.py
-                                     decompose/scripts/check_writing.py
-                                     blueprint/scripts/check_writing.py
-                                     quiz-visual/scripts/check_writing.py
-decompose/references/c4.md           blueprint/references/c4.md
+skills/improve-writing/scripts/check_writing.py
+                                     skills/decompose/scripts/check_writing.py
+                                     skills/blueprint/scripts/check_writing.py
+                                     skills/quiz-visual/scripts/check_writing.py
+skills/decompose/references/c4.md    skills/blueprint/references/c4.md
+plugins/a2h/PROTOCOL.md              skills/<skill>/references/a2h-protocol.md, for each skill
+                                     (with the paths of a copy install: ~/.a2h, /a2h-plan)
 shared/workflow/workflow.py          plugins/pdlc/skills/init/references/bin/workflow.py
                                      plugins/slice/bin/workflow.py
 
@@ -23,6 +25,7 @@ Usage:
 """
 
 import argparse
+import importlib.util
 import re
 import sys
 from pathlib import Path
@@ -39,7 +42,7 @@ Status: agreed · Default: yes · Ask at init: yes
 
 How must pdlc write specs, intents, change specs, and its replies to you?
 
-- A · the pskills writing guidelines (recommended): ASD-STE100 Simplified Technical
+- A · the pskills writing guidelines [RECOMMENDED]: ASD-STE100 Simplified Technical
   English, and two more rules. A pronoun refers only to a noun in the same paragraph. Each
   ID has a short description. Specs are easy to read, and agents obey plain rules more
   reliably.
@@ -52,8 +55,16 @@ This rule is a copy of `WRITING-GUIDELINES.md` from the pskills repository.
 """
 
 
+def a2h_protocol():
+    """The A2H protocol, with the paths of an install that is not a plugin (bin/install.py)."""
+    spec = importlib.util.spec_from_file_location("a2h_install", ROOT / "plugins/a2h/bin/install.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.render((ROOT / "plugins/a2h/PROTOCOL.md").read_text(encoding="utf-8"), "~/.a2h")
+
+
 def skills():
-    return sorted(p.parent for p in ROOT.glob("*/SKILL.md"))
+    return sorted(p.parent for p in ROOT.glob("skills/*/SKILL.md"))
 
 
 def des_text():
@@ -67,14 +78,16 @@ def copies():
     """[(destination, text)] for each copy."""
     out = []
     text = GUIDELINES.read_text(encoding="utf-8")
+    protocol = a2h_protocol()
     for skill in skills():
         out.append((skill / "references" / "writing-guidelines.md", text))
+        out.append((skill / "references" / "a2h-protocol.md", protocol))
     out.append((DES, des_text()))
-    linter = (ROOT / "improve-writing/scripts/check_writing.py").read_text(encoding="utf-8")
+    linter = (ROOT / "skills/improve-writing/scripts/check_writing.py").read_text(encoding="utf-8")
     for skill in ("decompose", "blueprint", "quiz-visual"):
-        out.append((ROOT / skill / "scripts" / "check_writing.py", linter))
-    c4 = (ROOT / "decompose/references/c4.md").read_text(encoding="utf-8")
-    out.append((ROOT / "blueprint/references/c4.md", c4))
+        out.append((ROOT / "skills" / skill / "scripts" / "check_writing.py", linter))
+    c4 = (ROOT / "skills/decompose/references/c4.md").read_text(encoding="utf-8")
+    out.append((ROOT / "skills/blueprint/references/c4.md", c4))
     engine = (ROOT / "shared/workflow/workflow.py").read_text(encoding="utf-8")
     for dest in ("plugins/pdlc/skills/init/references/bin/workflow.py", "plugins/slice/bin/workflow.py"):
         out.append((ROOT / dest, engine))

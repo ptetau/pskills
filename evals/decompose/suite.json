@@ -1,6 +1,6 @@
 {
   "skill": "decompose",
-  "skillPath": "decompose/SKILL.md",
+  "skillPath": "skills/decompose/SKILL.md",
   "skillSha256": "778d1feb19a313f0e1277949a38f2ab99eb7fd97f131ae4e31995ea1c0d523e8",
   "createdAt": "2026-10-16T20:48:24Z",
   "structure": {
@@ -88,7 +88,7 @@
       "kind": "structure",
       "structureRef": "S6",
       "weight": 1,
-      "criterion": "After the file, the chat reply gives the DECOMPOSE summary in a code block in the stated form. Then the reply offers next steps.",
+      "criterion": "After the file, the chat reply is an A2H [INFORM] of five lines or fewer: the verdict first, the path of the design, and the stated counts. Then the reply asks the next step as a lettered [DECIDE].",
       "pass": "A fenced code block starts with `DECOMPOSE: <name> · <mode>`. The block has the rows VOLATILITIES, WALLS, BRICKS, USE CASES, CHANGE SIM, FEATURES, ASSUMPTIONS, and VERDICT, in that order. The counts agree with the design file. After the block, the reply offers `/argue`, `/blueprint`, and `/quiz-plan`.",
       "partial": "The summary is present, but one part is wrong. For example, a row is missing or renamed, or the block is not fenced. Other examples are a count that does not agree with the file, or missing next steps.",
       "source": "Phase 6 steps 3 and 4"

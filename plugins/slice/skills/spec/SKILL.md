@@ -24,7 +24,7 @@ effort: medium
 
 ## Constraints
 
-- Ask with `AskUserQuestion`: one question at a time, or up to 4 independent ones. Give 2 to 4 answers. Put the recommended one first, marked "(Recommended)", with a reason from the words of the user. With no evidence, recommend none.
+- Ask with `AskUserQuestion` (A2H rules G2 and G3): one question at a time, or up to 4 independent ones. Give 2 to 4 answers. Put the recommended one first, marked "(Recommended)", with a reason from the words of the user.
 - Ask only about an ambiguity that changes the build.
 - If no stack is fixed, recommend a modern, well regarded, minimal, fast, common one, with a reason.
 - Number each requirement and decision.

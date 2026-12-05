@@ -21,3 +21,6 @@ bench/results/*.progress
 pdlc/.tools/
 node_modules/
 .DS_Store
+
+# Pages that the a2h plugin writes
+.a2h-artifacts/

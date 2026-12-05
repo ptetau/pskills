@@ -25,7 +25,7 @@ If `pdlc/version.json` is older, run `/pdlc:upgrade`.
 ## Outputs
 
 - At a stop: `python3 pdlc/bin/pdlc.py stop <ID> --stage <stage> --json -`, with `open` {reason, decide, recommend}. The reply repeats its "Open".
-- One line per stage. The reply: a short recap, then pull requests and GIFs in stack order.
+- One line per stage. The reply: an `[INFORM]` recap, then pull requests and GIFs in stack order.
 
 ## Constraints
 

@@ -1,6 +1,6 @@
 {
   "skill": "quiz-plan-execute",
-  "skillPath": "quiz-plan-execute/SKILL.md",
+  "skillPath": "skills/quiz-plan-execute/SKILL.md",
   "skillSha256": "2daf720c8ccce0952c7dacb822d73cb64c8112026e5c20b02fadd219d861a25b",
   "createdAt": "2026-10-16T20:47:01Z",
   "structure": {
@@ -115,7 +115,7 @@
       "kind": "structure",
       "structureRef": "S6",
       "weight": 2,
-      "criterion": "After the last step, the run closes out the plan, asks the finish question with its two numbered options, does only what the user chose, and reports the final commit.",
+      "criterion": "After the last step, the run closes out the plan, asks the finish question as a [DECIDE] with the lettered options A (squash-merge locally) and B (open a PR), does only what the user chose, and reports the final commit.",
       "pass": "The plan header shows `Done` and 100%. The plan file moves to `plans/completed/<name>.plan.md` (with `git mv`, committed or staged) and its Plan location changes to the new path. The finish question offers 1 (squash-merge locally) and 2 (open a PR). After the reply, the run does not merge, push or delete a branch that the user did not choose, and the last message gives the final commit hash.",
       "partial": "The close-out and the question are there, but one part is missing: the Status, the move, the Plan location, an option, or the final commit hash. (A merge, push or branch deletion that the user did not choose is a miss.)",
       "appliesWhen": "the run completes every step of the plan",

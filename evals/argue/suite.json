@@ -1,6 +1,6 @@
 {
   "skill": "argue",
-  "skillPath": "argue/SKILL.md",
+  "skillPath": "skills/argue/SKILL.md",
   "skillSha256": "8024d233d559be76a9f88495992c94efc364f213a9d4fdf57739c699f4083855",
   "createdAt": "2026-10-16T20:43:03Z",
   "structure": {
@@ -88,7 +88,7 @@
       "kind": "structure",
       "structureRef": "S6",
       "weight": 1,
-      "criterion": "After the code block, one plain-prose sentence gives the most critical finding of the report.",
+      "criterion": "Before the code block, one A2H [INFORM] sentence gives the counts and the most critical finding of the report.",
       "pass": "Exactly one sentence follows the block. The sentence gives the most critical finding. A hard contradiction comes before a tension or an ambiguity. If all three finding sections show `none`, the sentence is \"No issues found\".",
       "partial": "A summary follows the block. But the summary has more than one sentence, or more text follows it. Or the sentence gives a smaller finding and not the hard contradiction.",
       "source": "Step 5: \"add one plain-prose sentence summarising the most critical finding\""

@@ -6,6 +6,24 @@
   "description": "Patrick Te Tau's Claude Code skills and plugins.",
   "plugins": [
     {
+      "name": "pskills",
+      "source": "./",
+      "strict": false,
+      "description": "The standalone pskills skills: quiz, quiz-visual, quiz-plan, quiz-plan-execute, decompose, blueprint, argue, improve-writing, probe, and vet.",
+      "skills": [
+        "./skills/argue",
+        "./skills/blueprint",
+        "./skills/decompose",
+        "./skills/improve-writing",
+        "./skills/probe",
+        "./skills/quiz",
+        "./skills/quiz-plan",
+        "./skills/quiz-plan-execute",
+        "./skills/quiz-visual",
+        "./skills/vet"
+      ]
+    },
+    {
       "name": "pdlc",
       "source": "./plugins/pdlc",
       "description": "A development lifecycle harness: intents become specs, specs become small changes, changes become verified, traceable code."
@@ -14,6 +32,11 @@
       "name": "slice",
       "source": "./plugins/slice",
       "description": "A light harness: a specification becomes vertical slices, each with red acceptance tests against an agreed interface, built by an implementer who never sees the tests."
+    },
+    {
+      "name": "a2h",
+      "source": "./plugins/a2h",
+      "description": "Agent-to-human communication: typed turns, a router that picks short chat or an HTML artifact, trace IDs that you quote back, and learned preferences."
     }
   ]
 }
