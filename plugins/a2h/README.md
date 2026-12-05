@@ -8,11 +8,12 @@ This page is for persons. The text for agents is [PROTOCOL.md](PROTOCOL.md).
 
 ## What A2H does
 
-- **Each turn has a type.** The agent starts each reply with one of five types. The type
-  tells you what the agent needs from you.
+- **Each turn has a type.** The agent gives one of five types at the start of each reply.
+  The type tells you what the agent needs from you.
 - **The agent selects the medium.** A short question or status goes in the chat, in a
-  maximum of 15 lines. A plan, a review, or a debug report goes in an HTML page, with a
-  chat summary of a maximum of five lines.
+  maximum of 15 lines and 150 words. A plan, a review, or a debug report goes in an HTML
+  page, with a chat summary of a maximum of five lines.
+- **A chat reply fits a phone.** The reply reads well on a narrow screen and in a terminal.
 - **The diagram comes first.** Each HTML page shows the shape of the system before the
   text, so that you can check the shape first.
 - **The agent shows little code.** You see code only in a review (the changed interfaces)
@@ -77,9 +78,37 @@ folder exists. Add `--claude` only if you use Claude Code without the plugin.
 | `[INFORM]` | The agent gives a status or a result | The result, the proof (for example, the test output), and each open problem |
 | `[ESCALATE]` | The agent cannot continue | What the agent tried, what failed, the current state, and the decision that you must make |
 
-The agent also starts each reply with an anchor: `[repository | branch | mode]`. The
-anchor tells you which project the reply is about. The anchor helps when you work in many
-repositories at the same time.
+## How a chat reply looks
+
+The agent writes each chat reply to read well on a phone and in a terminal. A reply has
+these parts, in this order:
+
+1. The anchor: `[repository | branch | mode]`, in a maximum of 40 characters. The anchor
+   tells you which project the reply is about. The agent shortens a long name with `…`.
+2. The type of the turn in bold, then one sentence that gives the answer.
+3. A bold **Action Needed** line with the shortest answer that you can type, for example
+   "Reply A, B, or C".
+4. The details, as a short list. Each item starts with a bold label. Each option is one
+   item, with its letter, its reason, and its trade-off.
+
+A reply has a maximum of 15 lines and 150 words. A reply of that length fills one screen
+of a phone. The agent does not use headings, nested lists, emoji, or tables of more than two
+columns, because these items break on a narrow screen. A long command or path goes in a
+code block, with short lines. A trace ID, for example `[O01]` (the first option), comes at
+the end of its block.
+
+An example of a reply:
+
+```
+[pskills | ccr-84a0…hwv6dd | build]
+
+**[DECIDE]** The spec does not give the cache location.
+
+**Action Needed:** Reply A or B.
+
+- **A. Memory** [RECOMMENDED]: no new service. A restart empties the cache. [O01]
+- **B. Redis:** the cache stays after a restart. You must operate one more service. [O02]
+```
 
 ## When you get an HTML page
 

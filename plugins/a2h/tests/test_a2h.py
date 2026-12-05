@@ -58,6 +58,40 @@ class Layout(unittest.TestCase):
                      "G5 (autonomy)", "G6 (anchor mode)", "G7 (stop)", "G8 (offline)"):
             self.assertIn("**%s:**" % rule, text)
 
+    def test_protocol_pins_the_chat_layout(self):
+        text = (PLUGIN / "PROTOCOL.md").read_text()
+        chat = text[text.index("### Tier A: the chat"):text.index("## 3. Trace IDs and feedback")]
+        self.assertNotIn("\n#", chat[5:])                     # one heading only: the rules stay one list
+        for rule in ("Write a maximum of 15 lines and 150 words.",
+                     "Blank lines and the words in a code block do not count.",
+                     "Do not use a heading, a nested list, a horizontal rule, or an emoji.",
+                     "Do not use a table\n  of more than two columns.",
+                     "`**Action Needed:** Reply A, B, or C.`",
+                     "`- **A. Name** [RECOMMENDED]: the reason, then the trade-off. [O01]`",
+                     "at the end of each block",
+                     "of more than 30 characters in a fenced code block",
+                     "each line of the block to 40 characters"):
+            self.assertIn(rule, chat)
+        order = [chat.index(part) for part in ("1. The anchor", "2. The turn type in bold",
+                                               "3. A bold **Action Needed** line", "4. The details")]
+        self.assertEqual(order, sorted(order))
+
+    def test_protocol_anchor_fits_a_phone_line(self):
+        text = (PLUGIN / "PROTOCOL.md").read_text()
+        self.assertIn("`[Repo / Service | Branch or Context | Mode]`. Write a\n  maximum of 40 characters.", text)
+        example = re.search(r"for example `(\[pskills \|[^`]+\])`", text).group(1)
+        self.assertLessEqual(len(example), 40)
+        self.assertEqual(example.count("|"), 2)              # the repository, the context, and the mode
+
+    def test_protocol_stays_short(self):
+        self.assertLessEqual(len((PLUGIN / "PROTOCOL.md").read_text().splitlines()), 195)
+
+    def test_readme_gives_the_same_chat_limits(self):
+        text = (PLUGIN / "README.md").read_text()
+        self.assertIn("## How a chat reply looks", text)
+        self.assertIn("a maximum of 15 lines and 150 words", text)
+        self.assertIn("a maximum of 40 characters", text)
+
     def test_protocol_has_no_personal_reader_profile(self):
         self.assertNotIn("engineering manager", (PLUGIN / "PROTOCOL.md").read_text())
 

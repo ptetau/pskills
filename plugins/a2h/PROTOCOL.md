@@ -60,10 +60,29 @@ Use the chat only when no Tier B condition applies. Examples are one `[AUTHORIZE
 `[DECIDE]`, or `[COLLECT]` question, and a status check. Another example is a small
 change to one or two components, with no plan of many steps.
 
-- Write a maximum of 15 lines.
-- Start with one sentence that gives the answer. Then write a bold **Action Needed** line.
-- Put a trace ID in brackets only on a block that the person can act on. Examples are
-  `[O01]` (a decision option) and `[M01]` (a status block). The person can then quote the ID.
+The person reads the chat on a phone, with about 40 characters in a line, and in a
+terminal. Write each reply, and each chat summary of a page, in this order:
+
+1. The anchor of section 5, alone on the first line, in plain text.
+2. The turn type in bold, then one sentence that gives the answer. An example is
+   `**[DECIDE]** The spec does not give the cache location.`
+3. A bold **Action Needed** line that gives the shortest answer that the person can
+   type, for example `**Action Needed:** Reply A, B, or C.` If you need nothing, write `None.`
+4. The details, as a flat list. Start each item with a bold label of one to three words.
+   Write each option as one item, for example
+   `- **A. Name** [RECOMMENDED]: the reason, then the trade-off. [O01]`
+
+Obey these limits:
+
+- Write a maximum of 15 lines and 150 words. A line is a paragraph, a list item, or a
+  line of a code block. Blank lines and the words in a code block do not count.
+- Do not use a heading, a nested list, a horizontal rule, or an emoji. Do not use a table
+  of more than two columns. On a phone, a heading is too large and a wide table breaks.
+- Put a trace ID in brackets at the end of each block that the person can act on. Examples
+  are `[O01]` (a decision option) and `[M01]` (a status block). The person can then quote
+  the ID. Write each tag and each trace ID as plain text, not as code.
+- Put a command, a path, or an output of more than 30 characters in a fenced code block.
+  Try to keep each line of the block to 40 characters. Break a long command with `\`.
 
 ## 3. Trace IDs and feedback
 
@@ -106,7 +125,9 @@ syntax of a language.
 
 ## 5. Anchors, clear facts, and overrides
 
-- Start each reply with an anchor: `[Repo / Service | Branch or Context | Mode]`.
+- Start each reply with an anchor: `[Repo / Service | Branch or Context | Mode]`. Write a
+  maximum of 40 characters. Omit the service if the repository is sufficient, and shorten
+  a long name with `…`, for example `[pskills | ccr-84a0…hwv6dd | build]`.
 - Read `~/.a2h/overrides.md` if the file exists, and obey its rules.
 - Do not write these phrases unless a symbol, an invariant, or a metric follows
   immediately: "improved maintainability", "refactored for clarity", "cleaned up",

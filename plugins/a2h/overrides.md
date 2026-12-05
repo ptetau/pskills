@@ -7,5 +7,5 @@ want. The plugin makes this file one time, and does not change it after that.
 ## Active overrides
 
 - **[O01 / All decision blocks]:** Give the options with the capital letters `A`, `B`, and
-  `C`. Under each option, write one **Rationale** line that gives the trade-off. Mark an
+  `C`. In each option, write one **Rationale** sentence that gives the trade-off. Mark an
   option `[RECOMMENDED]` only when evidence favours it (rule G2).
