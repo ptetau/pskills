@@ -1589,19 +1589,18 @@ def options_next(parser):
 
 def handle_outcomes(args, extra):
     """The outcomes of the work: for each change and intent, its commits, the reverts of them,
-    and the later fix commits that name one of its requirements (Req)."""
+    and the later fix commits that name one of its requirements (Req). The "outcomes" key of the
+    workflow names the trailers."""
     reject_extra(extra)
     root = project()
-    commits = workflow.read_commits(str(root))
-    found = {"changes": workflow.outcomes(commits, "Change", "Req"),
-             "intents": workflow.outcomes(commits, "Intent", "Req")}
+    found = workflow.outcome_counts(load_workflow(root), workflow.read_commits(str(root)))
     if args.json:
         print(json.dumps(found, indent=2, sort_keys=True))
         return EXIT_DONE
-    for group in ("changes", "intents"):
-        for name, n in sorted(found[group].items()):
+    for group in found.values():
+        for name, n in sorted(group.items()):
             print("%s · commits %d · reverts %d · fixes %d" % (name, n["commits"], n["reverts"], n["fixes"]))
-    if not found["changes"] and not found["intents"]:
+    if not any(found.values()):
         print("no commit names a change or an intent")
     return EXIT_DONE
 

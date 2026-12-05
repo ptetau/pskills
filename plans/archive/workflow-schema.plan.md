@@ -1,8 +1,8 @@
 # Change Plan: one workflow schema for pdlc and slice, and the best-practice changes as policies
 
-**Owner:** `you` · **Status:** In progress
-**Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/workflow-schema.plan.md`
-**Progress:** ███████████░ 15/16 steps completed (94%)
+**Owner:** `you` · **Status:** Done
+**Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/archive/workflow-schema.plan.md`
+**Progress:** ████████████ 16/16 steps completed (100%)
 
 ## How to use this document (read this first, every session)
 
@@ -490,7 +490,7 @@ parallel group.
 - **Touches:** `bench/run_bench.py`, `bench/test_bench.py`, `bench/README.md`
 - **Depends on:** Step 6
 
-### Step 16: Presets, documents, and the full test run · `[ ]` AUTO · Parallel group: none
+### Step 16: Presets, documents, and the full test run · `[x]` AUTO · Parallel group: none
 
 - **Do:**
   1. Write a "lesson as config" test for each of the eight features. Each test changes only
@@ -863,4 +863,20 @@ Decided: the stages of a slice run come from plugins/slice/workflow.json. The ou
   the slice commits and the output of slice.py outcomes.
 Surprises: bench/run_experiment.py calls command_e2e with no fixture field. This fault is
   older than this step, and the new code reads its new fields safely.
+
+[2026-12-05] Step 16: done
+Changed: shared/workflow/test_workflow.py (the class LessonAsConfig), shared/workflow/workflow.py
+  (and its copies), shared/workflow/FORMAT.md, both workflow.json files, pdlc.py, slice.py,
+  known.json, plugins/pdlc/OUTLINE.md, plugins/pdlc/README.md, plugins/slice/README.md,
+  docs/workflow-comparison-2026-12.md, AGENTS.md, plans/README.md, and the rule map.
+Decided: the eight lessons are tests in shared/workflow/test_workflow.py. Seven of them passed at
+  once, because steps 9 to 15 built each feature as a policy or a preset.
+Decided: the outcome counts had their trailers in code. A new "outcomes" key in each workflow now
+  names them, so a project can count the fixes of a change by ticket with an override. The
+  default keys give the same counts as before.
+Decided: the bench lesson changes the slice workflow file, not a project override. The bench
+  measures a harness, so its config is the workflow file of that harness.
+Decided: the AGENTS.md render commands use the real paths and --out. The plan text named
+  plugins/pdlc/workflow.json, which does not exist.
+Surprises: none.
 ```

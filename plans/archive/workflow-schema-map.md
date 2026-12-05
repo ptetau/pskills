@@ -1,7 +1,7 @@
 # Rule map: the skills follow the workflow engine
 
 This map lists each skill line that named a next stage or repeated a policy, and the new
-place of its rule. Step 7 of `plans/workflow-schema.plan.md` (make the skills follow the
+place of its rule. Step 7 of `plans/archive/workflow-schema.plan.md` (make the skills follow the
 engine) made these moves. The old text is in commit 6ef4027.
 
 Words used here:

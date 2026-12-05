@@ -252,26 +252,54 @@ The Radar answers with three entries:
 Each recommendation is an experiment. Measure it with the bench or `/vet` before you keep
 it.
 
+Each "Status" note gives the state on 5 December 2026, after the plan
+`plans/archive/workflow-schema.plan.md`. Each built item is a project override or a preset.
+
 1. **Add mutation testing as an optional check.** Add a config line for a mutation tool
    (for example `mutmut`, Stryker, or `cargo-mutants`), as slice did for the security scan.
    Give its survivors to the tests reviewer. Add more weak-test seeds to the bench.
+
+   Status: built, off by default. `{"policy": {"mutation": "on"}}` turns it on in pdlc and
+   in slice. The tools are mutmut and Stryker. Not measured.
 2. **Measure red-first against test-after in pdlc.** Keep the acceptance checks first,
    because they freeze the scenarios that a person approved. Try component checks after the
    build, written blind. Compare cost and planted-defect catch with the gate.
+
+   Status: built, off by default. `{"policy": {"test_order": "blind-after"}}` moves the
+   component checks after the build in pdlc. Not measured.
 3. **Add risk tiers to the pdlc merge.** For example, a person approves a change that
    touches authentication, stored data, a dependency, or a migration. Other changes merge
    when every gate passes. Make the tiers a design spec, so that each project can set them.
+
+   Status: built, off by default. The preset `risk-tiered` asks a person to approve only a
+   high-risk merge. A reviewer can raise the tier. Not measured.
 4. **Give slice a team mode.** Add an option for one pull request for each slice. Add a CI
    check that runs the refusals of `slice.py commit`. Remove the project-specific
    paths from `slice-build.js`.
+
+   Status: built, off by default. The preset `team` gives each slice a branch and a pull
+   request. `slice.py gate Sn` runs the refusals in CI. `slice-build.js` names no project
+   path.
 5. **Use the trailers for outcome data.** Count reverts and fix commits for each intent and
    each change, from the `Intent` and `Change` trailers. Show the counts on the pdlc board.
+
+   Status: built. `pdlc.py outcomes` and `slice.py outcomes` give the counts, and the board
+   shows them. The `outcomes` key of the workflow names the trailers.
 6. **Add an agent provenance trailer.** For example, `Assisted-by: claude-code:<model>`, as
    in the Linux kernel rule. The cost is one line in the commit-trailer convention.
+
+   Status: built, off by default. `{"policy": {"provenance": "on"}}` makes the commit hook
+   refuse a commit without `Assisted-by`.
 7. **Try native stacked pull requests in the `delivery-github` adapter.** Keep the rule of
    one job or one capability for each change.
+
+   Status: built, off by default. `{"policy": {"delivery": "native-stack"}}` selects it.
+   `native_stack.py` makes the stack and queues its top. Not tested on GitHub.
 8. **Bench slice.** slice has no cost or catch-rate numbers. Run it on the same fixtures as
    pdlc, so that a team can choose between the two workflows on data.
+
+   Status: built. `run_bench.py e2e --harness slice` runs slice, and `--dry-run` spends
+   nothing. No paid run yet.
 
 ## 7. Which workflow to use
 

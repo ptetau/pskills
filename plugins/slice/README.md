@@ -88,6 +88,11 @@ of `slice.py commit`, commits nothing, and exits 1 when a gate fails:
 python3 <the slice plugin>/bin/slice.py gate Sn
 ```
 
+Two more lessons need only an override. `{"policy": {"mutation": "on"}}` makes `slice.py commit`
+refuse a slice whose tests kill too few mutants. `slice.py outcomes` counts the commits, the
+reverts, and the fix commits of each slice. The `outcomes` key of the workflow names the
+trailers that it reads.
+
 A project changes the workflow
 with an optional `slice/workflow.json`, which holds only what changes. An override cannot
 weaken a barrier. A skill does not name the next

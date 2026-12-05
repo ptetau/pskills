@@ -272,6 +272,7 @@ def problems(data):
             found.append("checkpoint %s: unknown stage %s" % (checkpoint.get("id"), checkpoint["stage"]))
     found.extend(risk_problems(data.get("risk")))
     found.extend(policy_problems(data.get("policy_types", {}), data.get("policy", {})))
+    found.extend(outcome_problems(data.get("outcomes", {})))
     return found
 
 
@@ -425,6 +426,19 @@ def outcomes(commits, unit, link):
             found.setdefault(name, {"commits": 0, "reverts": 0, "fixes": 0})["commits"] += 1
             links.setdefault(name, set()).update(trailers.get(link, []))
     return found
+
+
+def outcome_counts(data, commits):
+    """{name: outcomes} for each entry of the workflow's "outcomes": its unit trailer and its link
+    trailer."""
+    return {name: outcomes(commits, spec["unit"], spec["link"]) for name, spec in data.get("outcomes", {}).items()}
+
+
+def outcome_problems(groups):
+    """The problems of the "outcomes" key: each entry names a unit trailer and a link trailer."""
+    return ["outcomes %s: give \"unit\" and \"link\", each a trailer name" % name
+            for name, spec in groups.items()
+            if not isinstance(spec, dict) or not all(isinstance(spec.get(k), str) and spec[k] for k in ("unit", "link"))]
 
 
 def policy_problems(types, policy):

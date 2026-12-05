@@ -90,6 +90,11 @@ python3 bench/test_bench.py
 python3 scripts/pdlc_known_files.py --check
 (cd plugins/pdlc && python3 -m unittest discover -s tests)
 (cd plugins/slice && python3 -m unittest discover -s tests)
+python3 shared/workflow/test_workflow.py
+python3 shared/workflow/workflow.py render plugins/pdlc/skills/init/references/bin/workflow.json \
+  --out plugins/pdlc/WORKFLOW.md --check
+python3 shared/workflow/workflow.py render plugins/slice/workflow.json \
+  --out plugins/slice/WORKFLOW.md --check
 python3 blueprint/scripts/check_blueprint.py blueprint/references/notifications.blueprint.md \
   --design decompose/references/notifications.design.md
 ```

@@ -506,5 +506,87 @@ class Conditions(unittest.TestCase):
         self.assertTrue(workflow.applies(when, {}), "with no facts, the item applies")
 
 
+REPO = HERE.parent.parent
+PDLC = REPO / "plugins/pdlc/skills/init/references/bin/workflow.json"
+SLICE = REPO / "plugins/slice/workflow.json"
+LESSON_COMMITS = [
+    {"sha": "a1", "subject": "Build CH-0001", "body": "", "trailers": {"Change": ["CH-0001"], "Ticket": ["T-1"]}},
+    {"sha": "b2", "subject": "Fix the reset mail", "body": "", "trailers": {"Ticket": ["T-1"]}},
+]
+
+
+class LessonAsConfig(unittest.TestCase):
+    """Each of the eight recommendations of docs/workflow-comparison-2026-12.md is a change to a
+    project override or a preset only. Each test loads the default, then the same default with one
+    override, and sees the behaviour change."""
+
+    def flow(self, default, override=None):
+        if override is None:
+            return workflow.load(default)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "workflow.json"
+            path.write_text(json.dumps(override))
+            return workflow.load(default, path)
+
+    def test_1_mutation_testing_is_one_policy(self):
+        for default in (PDLC, SLICE):
+            self.assertNotIn("mutation-score", workflow.effective(self.flow(default), stage="build")["gates"])
+            on = self.flow(default, {"policy": {"mutation": "on"}})
+            self.assertIn("mutation-score", workflow.effective(on, stage="build")["gates"])
+
+    def test_2_tests_after_the_build_is_one_policy(self):
+        self.assertEqual(workflow.permitted_next(self.flow(PDLC))["acceptance"][0], "tests")
+        after = self.flow(PDLC, {"policy": {"test_order": "blind-after"}})
+        self.assertEqual(workflow.permitted_next(after)["acceptance"][0], "build")
+        self.assertIn("tests-blind", workflow.effective(after, stage="build")["gates"])
+
+    def test_3_risk_tiers_are_one_preset(self):
+        docs = {"changed_files": ["docs/x.md"]}
+        auth = {"changed_files": ["auth/login.py"]}
+        self.assertIn("approve-merge", workflow.effective(self.flow(PDLC), stage="show", facts=docs)["checkpoints"])
+        tiered = self.flow(PDLC, {"presets": ["risk-tiered"]})
+        self.assertNotIn("approve-merge", workflow.effective(tiered, stage="show", facts=docs)["checkpoints"])
+        self.assertIn("approve-merge", workflow.effective(tiered, stage="show", facts=auth)["checkpoints"])
+
+    def test_4_slice_team_mode_is_one_preset(self):
+        auth = {"changed_files": ["auth/login.py"]}
+        self.assertEqual(self.flow(SLICE)["policy"]["delivery"], "commit-on-branch")
+        team = self.flow(SLICE, {"presets": ["team"]})
+        self.assertEqual(team["policy"]["delivery"], "pr-per-slice")
+        self.assertIn("approve-merge", workflow.effective(team, stage="build", facts=auth)["checkpoints"])
+
+    def test_5_the_outcome_link_is_config(self):
+        self.assertEqual(workflow.outcome_counts(self.flow(PDLC), LESSON_COMMITS)["changes"]["CH-0001"]["fixes"], 0)
+        by_ticket = self.flow(PDLC, {"outcomes": {"changes": {"link": "Ticket"}}})
+        self.assertEqual(workflow.outcome_counts(by_ticket, LESSON_COMMITS)["changes"]["CH-0001"]["fixes"], 1)
+
+    def test_6_the_provenance_trailer_is_one_policy(self):
+        self.assertNotIn("provenance", [g["id"] for g in self.flow(PDLC)["gates"]])
+        on = self.flow(PDLC, {"policy": {"provenance": "on"}})
+        gate = next(g for g in on["gates"] if g["id"] == "provenance")
+        self.assertEqual(workflow.missing_trailers(gate, {}), ["Assisted-by: <agent>:<model>"])
+        self.assertEqual(workflow.missing_trailers(gate, {"Assisted-by": ["claude-code:claude-x"]}), [])
+
+    def test_an_outcome_entry_needs_a_unit_and_a_link(self):
+        found = workflow.problems(dict(BASE, outcomes={"items": {"unit": "Item"}}))
+        self.assertIn('outcomes items: give "unit" and "link", each a trailer name', found)
+
+    def test_7_native_stacks_are_one_policy(self):
+        self.assertEqual(self.flow(PDLC)["policy"]["delivery"], "stacked-branches")
+        native = self.flow(PDLC, {"policy": {"delivery": "native-stack"}})
+        self.assertEqual(workflow.effective(native, stage="show")["policy"]["delivery"], "native-stack")
+
+    def test_8_the_bench_reads_the_stages_of_the_slice_workflow(self):
+        sys.path.insert(0, str(REPO / "bench"))
+        import run_bench
+        data = json.loads(SLICE.read_text())
+        data["stages"].append({"id": "deploy", "entity": data["stages"][-1]["entity"]})
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "workflow.json").write_text(json.dumps(data))
+            stages = run_bench.harness_stages("slice", tmp)
+        self.assertTrue(stages["skill_file"].search("skills/deploy/SKILL.md"))
+        self.assertFalse(run_bench.harness_stages("slice")["skill_file"].search("skills/deploy/SKILL.md"))
+
+
 if __name__ == "__main__":
     unittest.main()

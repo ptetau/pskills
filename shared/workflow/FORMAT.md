@@ -68,6 +68,7 @@ generated `WORKFLOW.md` shows each note.
 | `risk` | `tiers`, the `default` tier, `reviewer_can_raise`, and ordered `rules` with a `tier` and a `match` |
 | `policy_types` | The type of each policy key: `enum` (with `values`), `bool`, `int`, or `delivery` (with optional `values`). An `enum` can have `layers` |
 | `policy` | The value of each policy key |
+| `outcomes` | Each group of outcome counts: its `unit` trailer and its `link` trailer |
 | `presets` | Named layers that a project can apply |
 
 A barrier with `deny: read` also stops a write, because a role that writes a file can read it.
@@ -145,9 +146,11 @@ A `trailers-present` gate has the key `trailers`. It maps each trailer name to t
 value, for example `{"Assisted-by": "<agent>:<model>"}`. Each `<part>` in a shape is one part
 of the value, and a part has no space and no colon.
 
-`workflow.py` also reads the outcomes of each unit of work from the git log. `outcomes` counts
-the commits of each unit, the reverts of those commits, and the later "Fix" commits that share
-a `link` value with the unit.
+`workflow.py` also reads the outcomes of each unit of work from the git log. Each group of the
+`outcomes` key names a unit trailer and a link trailer. For each unit, the engine counts its
+commits and the reverts of those commits. It also counts the later "Fix" commits that share a
+`link` value with the unit. For example, the override
+`{"outcomes": {"changes": {"link": "Ticket"}}}` counts the fixes of each change by ticket.
 
 To add a kind, add it to `workflow.py` and to this table. Then add its code to the harness that
 runs it. After that, a team turns the kind on or off with a layer.

@@ -922,8 +922,9 @@ def cmd_commit(root, sid, summary=""):
 
 def cmd_outcomes(root, as_json):
     """For each slice: its commits, the reverts of them, and the later fix commits that name the
-    same slice (a subject that starts with "Fix", and the trailer Slice: Sn)."""
-    found = workflow.outcomes(workflow.read_commits(root), "Slice", "Slice")
+    same slice (a subject that starts with "Fix", and the trailer Slice: Sn). The "outcomes" key of
+    the workflow names the trailers."""
+    found = workflow.outcome_counts(flow(root), workflow.read_commits(root)).get("slices", {})
     if as_json:
         print(json.dumps(found, indent=2, sort_keys=True))
         return 0

@@ -107,6 +107,8 @@ pdlc/
     capabilities/       one file per capability
     design/             one file per convention, including pdlc's own defaults
   version.json          the pdlc version of the files, and the hash of each file that pdlc wrote
+  bin/                  the pdlc scripts, and workflow.json: the default workflow
+  workflow.json         optional: the project override of the workflow (see section 8)
   changes/              one change spec per milestone
   acceptance/           the review of the acceptance checks of each intent
 ```
@@ -445,6 +447,30 @@ A new adapter is only one more intent, for example "add a Linear tracker adapter
 spec of the adapter is a capability spec. Then pdlc builds the adapter against the port
 contract, and runs `verify` on the adapter as on each other change. Each port contract
 has a short conformance check. Thus, pdlc tests each adapter in the same way.
+
+### The workflow schema
+
+`pdlc/bin/workflow.json` holds the workflow: the stages and their order, the routes, the
+gates, the reviews, the checkpoints, the risk tiers, and the policy. The shared engine
+`workflow.py` reads it, and `pdlc.py next` gives the next stage from it. A skill does not
+name the next stage.
+
+A project changes the workflow with `pdlc/workflow.json`, which holds only what changes. An
+override cannot weaken a barrier or a protected gate. These changes need no code:
+
+| Lesson | Override |
+|---|---|
+| Write the component checks after the build, blind | `{"policy": {"test_order": "blind-after"}}` |
+| Add a mutation score to the merge check | `{"policy": {"mutation": "on"}}` |
+| Ask a person to approve only a high-risk merge | `{"presets": ["risk-tiered"]}` |
+| Require the trailer `Assisted-by` on each commit | `{"policy": {"provenance": "on"}}` |
+| Make the changes of an intent one GitHub stack | `{"policy": {"delivery": "native-stack"}}` |
+| Count the fix commits of a change by ticket | `{"outcomes": {"changes": {"link": "Ticket"}}}` |
+
+`plugins/pdlc/WORKFLOW.md` shows the default as a diagram and tables. `python3
+pdlc/bin/workflow.py explain pdlc/bin/workflow.json STAGE --override pdlc/workflow.json`
+prints the effective policy of one stage. `shared/workflow/FORMAT.md` in the pskills
+repository gives each key.
 
 ---
 

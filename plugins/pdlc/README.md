@@ -52,6 +52,13 @@ An item of work passes these stages in order. Each stage is a skill with its own
 8. `/pdlc:show`: records a GIF of the change, has the recording reviewed, and proposes
    the merge. You approve it.
 
+## The workflow
+
+`pdlc/bin/workflow.json` holds the stages, the gates, and the policy. `WORKFLOW.md` shows it
+as a diagram and tables. To change the workflow of a project, write only the change in
+`pdlc/workflow.json`. For example, `{"presets": ["risk-tiered"]}` asks you to approve only a
+high-risk merge. `OUTLINE.md` section 8 lists each policy and preset.
+
 ## Other skills
 
 - `/pdlc:conventions`: set or change how the project does a thing everywhere.

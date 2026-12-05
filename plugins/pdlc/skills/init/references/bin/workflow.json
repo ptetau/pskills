@@ -147,6 +147,7 @@
     }
   },
   "policy": {"delivery": "stacked-branches", "test_order": "red-first", "mutation": "off", "provenance": "off"},
+  "outcomes": {"changes": {"unit": "Change", "link": "Req"}, "intents": {"unit": "Intent", "link": "Req"}},
   "reviews": [
     {"id": "tests", "raises_risk": true, "note": "Judges the checks against the spec, without the code, and names a wrong version that each check fails on."},
     {"id": "specification", "raises_risk": true, "note": "Judges if the code does what the spec says, and the writing of the change."},
