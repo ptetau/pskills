@@ -23,6 +23,7 @@ and the answer first.
 | Find contradictions in a text | `/argue` | [skills/argue/README.md](skills/argue/README.md) |
 | Rewrite a text to the writing guidelines | `/improve-writing` | [skills/improve-writing/README.md](skills/improve-writing/README.md) |
 | Hunt for bugs in a running app | `/probe` | [skills/probe/README.md](skills/probe/README.md) |
+| Show data, findings, or a diff as a checked page | `/soft-ui` | [skills/soft-ui/README.md](skills/soft-ui/README.md) |
 | Check a skill for quality and stability | `/vet` | [skills/vet/README.md](skills/vet/README.md) |
 | Make agents talk to you in a fixed, quick-to-check form | `a2h` | [plugins/a2h/README.md](plugins/a2h/README.md) (for persons), [plugins/a2h/PROTOCOL.md](plugins/a2h/PROTOCOL.md) (for agents) |
 
