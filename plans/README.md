@@ -23,5 +23,7 @@ To make a plan, run `/quiz-plan`. To run a plan, run `/quiz-plan-execute`.
 | [archive/align.plan.md](archive/align.plan.md) | done | Aligned decompose, blueprint, and pdlc with shared words and a hand-off. | #19 (the plan), #20 (the change) |
 | [archive/pdlc-declarative-map.md](archive/pdlc-declarative-map.md) | done | A rule map from the old pdlc skill text (0.3.0) to the declarative text (0.4.0). | #21 (pdlc 0.4.0) |
 | [archive/slice-harness.plan.md](archive/slice-harness.plan.md) | done | Built the `slice` plugin. | #28, #29, #30, #31 |
+| [archive/workflow-schema.plan.md](archive/workflow-schema.plan.md) | done | Gave pdlc and slice one workflow schema and engine, and added eight best-practice changes as policies and presets. | #37 |
+| [archive/workflow-schema-map.md](archive/workflow-schema-map.md) | done | A rule map from the skill lines that named a next stage to the workflow schema. | #37 |
 
 The state of `align.plan.md` in its own header says "Proposal". Pull request #20 built it.

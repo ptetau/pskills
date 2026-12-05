@@ -3071,6 +3071,244 @@ class VetRunTest(unittest.TestCase):
 
 
 
+def turn_events(session, cost, model="m", blocks=(), mid="x", t=1.0, duration_ms=1000):
+    """The events of one turn of a scripted session: an init, one message, and the result."""
+    return [{"t": 0.0, "e": {"type": "system", "subtype": "init", "session_id": session}},
+            assistant(t, mid, usage(10, 0, 0, 5), blocks, model=model),
+            {"t": t + 1, "e": {"type": "result", "session_id": session, "total_cost_usd": cost,
+                               "duration_ms": duration_ms, "num_turns": 2, "is_error": False,
+                               "modelUsage": {model: {"costUSD": cost, "inputTokens": 10, "outputTokens": 5,
+                                                      "cacheReadInputTokens": 0, "cacheCreationInputTokens": 0}},
+                               "subagent_stats": {"spawned": 1}}}]
+
+
+class SliceHarnessTest(unittest.TestCase):
+    """`e2e --harness slice` runs /slice:run, answers the spec questions from a script, and records
+    the same totals and stages as a pdlc run. `--dry-run` prints the plan and spends nothing."""
+
+    def setUp(self):
+        self.work = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.work, True)
+
+    def no_spend(self):
+        """Patches that fail the test when a run would start claude or make a project."""
+        boom = mock.Mock(side_effect=AssertionError("a dry run must not start a process"))
+        stack = contextlib.ExitStack()
+        for name in ("run_claude", "make_project", "ensure_tools", "upgrade_project"):
+            stack.enter_context(mock.patch.object(run_bench, name, boom))
+        stack.enter_context(mock.patch.object(run_bench.subprocess, "Popen", boom))
+        stack.enter_context(mock.patch.object(run_bench.subprocess, "run", boom))
+        return stack
+
+    def dry_run(self, *extra):
+        out = io.StringIO()
+        with self.no_spend(), contextlib.redirect_stdout(out):
+            code = run_bench.main(["e2e", "--dry-run", "--out", str(self.work / "out"), *extra])
+        return code, out.getvalue()
+
+    def test_the_default_harness_is_pdlc_and_slice_is_a_choice(self):
+        args = run_bench.build_parser().parse_args(["e2e", "--label", "x"])
+        self.assertEqual(args.harness, "pdlc")
+        self.assertFalse(args.dry_run)
+        args = run_bench.build_parser().parse_args(["e2e", "--label", "x", "--harness", "slice"])
+        self.assertEqual(args.harness, "slice")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            run_bench.build_parser().parse_args(["e2e", "--label", "x", "--harness", "other"])
+
+    def test_a_real_run_still_needs_a_label(self):
+        with self.no_spend(), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            run_bench.main(["e2e", "--harness", "slice", "--out", str(self.work / "out")])
+
+    def test_the_slice_dry_run_prints_the_plan_and_spends_nothing(self):
+        code, text = self.dry_run("--harness", "slice")
+        self.assertEqual(code, 0)
+        self.assertIn("harness: slice", text)
+        self.assertIn("/slice:run " + run_bench.INTENT[:20], text)
+        self.assertIn("claude -p", text)
+        self.assertIn(str(run_bench.SLICE_PLUGIN), text)
+        self.assertIn("--resume", text)
+        self.assertIn("AskUserQuestion", text)
+        self.assertIn("slice.py", text)
+        for answer in run_bench.FIXTURES["wordfreq"]["slice_answers"]:
+            self.assertIn(answer, text)
+        self.assertIn(run_bench.SLICE_CONFIRM, text)
+        self.assertIn(run_bench.SLICE_CONTINUE, text)
+        self.assertFalse((self.work / "out").exists())
+
+    def test_the_pdlc_dry_run_prints_the_ship_command(self):
+        code, text = self.dry_run("--fixture", "todo-rust")
+        self.assertEqual(code, 0)
+        self.assertIn("harness: pdlc", text)
+        self.assertIn("/pdlc:ship defaults " + run_bench.TODO_INTENT[:20], text)
+        self.assertIn(str(run_bench.DEFAULT_PLUGIN), text)
+        self.assertIn("Bash(cargo:*)", text)
+        self.assertNotIn("--resume", text)
+        self.assertFalse((self.work / "out").exists())
+
+    def test_each_fixture_has_scripted_answers(self):
+        for name, fixture in run_bench.FIXTURES.items():
+            self.assertTrue(fixture["slice_answers"], name)
+
+    def test_the_reply_follows_the_next_line_of_slice(self):
+        answers = ["first", "second"]
+        self.assertEqual(run_bench.slice_reply("spec", 0, answers), "first")
+        self.assertEqual(run_bench.slice_reply("spec", 1, answers), "second")
+        self.assertEqual(run_bench.slice_reply("spec", 2, answers), run_bench.SLICE_CONFIRM)
+        for line in ("plan", "domain", "build S2"):
+            self.assertEqual(run_bench.slice_reply(line, 2, answers), run_bench.SLICE_CONTINUE)
+        self.assertIsNone(run_bench.slice_reply("done", 2, answers))
+        self.assertIsNone(run_bench.slice_reply("stop S1: the tests fail", 2, answers))
+        self.assertIsNone(run_bench.slice_reply("error: no spec folder", 2, answers))
+
+    def test_the_stages_of_slice_come_from_its_workflow(self):
+        stages = run_bench.slice_stages(run_bench.SLICE_PLUGIN)
+        self.assertEqual(stages[0], "run")
+        flow = json.loads((run_bench.SLICE_PLUGIN / "workflow.json").read_text())
+        self.assertEqual(list(stages[1:]), [stage["id"] for stage in flow["stages"]])
+
+    def test_joined_turns_add_up_and_keep_one_result(self):
+        turns = [turn_events("s", 1.0, mid="a", duration_ms=2000),
+                 turn_events("s", 0.5, mid="b", duration_ms=3000)]
+        items = run_bench.join_turns(turns, [10.0, 20.0])
+        results = [i for i in items if i["e"].get("type") == "result"]
+        self.assertEqual(len(results), 1)
+        self.assertAlmostEqual(results[0]["e"]["total_cost_usd"], 1.5)
+        self.assertEqual(results[0]["e"]["duration_ms"], 5000)
+        self.assertEqual(results[0]["e"]["num_turns"], 4)
+        self.assertAlmostEqual(results[0]["e"]["modelUsage"]["m"]["costUSD"], 1.5)
+        self.assertEqual(results[0]["e"]["modelUsage"]["m"]["inputTokens"], 20)
+        self.assertEqual(results[0]["e"]["subagent_stats"]["spawned"], 2)
+        times = [i["t"] for i in items if i["e"].get("type") == "assistant"]
+        self.assertEqual(times, [1.0, 11.0])  # the second turn starts after the wall time of the first
+
+    def test_a_slice_run_is_split_into_the_stages_of_slice(self):
+        turns = [
+            turn_events("s", 1.0, mid="a", blocks=[("k1", "Skill", {"skill": "slice:spec"})]),
+            [assistant(1, "b", usage(10, 0, 0, 5), [("k2", "Skill", {"skill": "slice:plan"})]),
+             assistant(2, "c", usage(10, 0, 0, 5),
+                       [("k3", "Read", {"file_path": "/p/plugins/slice/skills/domain/SKILL.md"})]),
+             assistant(3, "d", usage(10, 0, 0, 5), [("k4", "Skill", {"skill": "slice:build"})]),
+             assistant(4, "e", usage(10, 0, 0, 5), [("a1", "Agent", {"subagent_type": "slice:implementer"})]),
+             assistant(5, "f", usage(20, 0, 0, 40), parent="a1"),
+             tool_result(6, "a1"),
+             {"t": 7, "e": {"type": "result", "total_cost_usd": 2.0, "duration_ms": 7000, "num_turns": 5,
+                            "is_error": False, "modelUsage": {"m": {"costUSD": 2.0}}}}],
+        ]
+        items = run_bench.join_turns(turns, [3.0, 7.0])
+        result = run_bench.analyse(items, **run_bench.harness_stages("slice", run_bench.SLICE_PLUGIN))
+        self.assertEqual(result["totals"]["cost_usd"], 3.0)
+        self.assertEqual(set(result["stages"]), {"spec", "plan", "domain", "build"})
+        self.assertEqual(result["stages"]["build"]["agents"]["slice:implementer"]["calls"], 1)
+        self.assertAlmostEqual(sum(s["cost_usd"] for s in result["stages"].values()), 3.0, places=2)
+
+    def test_the_first_messages_of_a_slice_run_count_toward_run(self):
+        items = run_bench.join_turns([turn_events("s", 1.0)], [2.0])
+        result = run_bench.analyse(items, **run_bench.harness_stages("slice", run_bench.SLICE_PLUGIN))
+        self.assertEqual(list(result["stages"]), ["run"])
+        self.assertEqual(list(run_bench.analyse(items)["stages"]), ["ship"])
+
+    def args(self, **kwargs):
+        base = dict(plugin=None, out=str(self.work / "out"), label="x", runs=1, fixture="wordfreq", intent=None,
+                    timeout=600, budget=5.0, forward=False, harness="slice", dry_run=False)
+        base.update(kwargs)
+        return Namespace(**base)
+
+    def scripted(self, lines, costs):
+        """A fake claude that answers each turn, and a fake `slice.py next` that reads `lines`."""
+        calls = []
+
+        def run(prompt, cwd, plugin, log_path, **kwargs):
+            calls.append((prompt, plugin, kwargs))
+            cost = costs[len(calls) - 1]
+            return turn_events("sid-1", cost, mid="m%d" % len(calls)), 2.0, ""
+        return calls, run, mock.Mock(side_effect=list(lines))
+
+    def run_slice_e2e(self, lines, costs, **kwargs):
+        calls, run, nexts = self.scripted(lines, costs)
+        project = self.work / "app"
+        project.mkdir()
+        outcome = {"next": lines[-1], "probes": {"passed": 8, "total": 8, "failed": []}, "unit": {"ok": True, "ran": 3},
+                   "merge_check": {"slice": ["ok   done"]}}
+        with mock.patch.object(run_bench, "make_slice_project", return_value=project), \
+                mock.patch.object(run_bench, "run_claude", run), \
+                mock.patch.object(run_bench, "slice_next", nexts), \
+                mock.patch.object(run_bench, "inspect_slice", return_value=outcome) as inspect, \
+                mock.patch.object(run_bench, "make_project", side_effect=AssertionError("no pdlc project")), \
+                contextlib.redirect_stdout(io.StringIO()):
+            summary = run_bench.command_e2e(self.args(**kwargs))
+        return calls, summary, inspect
+
+    def test_a_slice_run_answers_the_spec_from_the_script_and_continues_to_the_end(self):
+        calls, summary, inspect = self.run_slice_e2e(["spec", "spec", "build S1", "done"], [1.0, 0.5, 2.0, 1.0])
+        answers = run_bench.FIXTURES["wordfreq"]["slice_answers"]
+        self.assertEqual([c[0] for c in calls],
+                         ["/slice:run " + run_bench.INTENT, answers[0], run_bench.SLICE_CONFIRM, run_bench.SLICE_CONTINUE])
+        self.assertTrue(all(c[1] == run_bench.SLICE_PLUGIN for c in calls))
+        self.assertNotIn("--resume", calls[0][2]["extra"])
+        for _, _, kwargs in calls:
+            self.assertTrue(kwargs["persist"])
+            self.assertIn("AskUserQuestion", kwargs["extra"])
+        for _, _, kwargs in calls[1:]:
+            self.assertEqual(list(kwargs["extra"][-2:]), ["--resume", "sid-1"])
+        run = json.loads((self.work / "out/x/run1.json").read_text())
+        self.assertAlmostEqual(run["totals"]["cost_usd"], 4.5)
+        self.assertEqual(run["calls"], 4)  # one claude -p call for each turn
+        self.assertEqual(run["outcome"]["next"], "done")
+        self.assertIn("run", run["stages"])
+        saved = json.loads((self.work / "out/x/e2e.json").read_text())
+        self.assertEqual(saved["harness"], "slice")
+        self.assertEqual(summary["harness"], "slice")
+        self.assertTrue((self.work / "out/x/run1.stream.jsonl").exists())
+        inspect.assert_called_once()
+
+    def test_the_budget_of_a_slice_run_covers_all_of_its_turns(self):
+        calls, _, _ = self.run_slice_e2e(["spec", "spec", "build S1", "done"], [3.0, 2.5, 1.0, 1.0], budget=5.0)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0][2]["budget_usd"], 5.0)
+        self.assertAlmostEqual(calls[1][2]["budget_usd"], 2.0)
+
+    def test_a_stopped_slice_ends_the_run(self):
+        calls, _, _ = self.run_slice_e2e(["plan", "stop S1: the tests fail"], [1.0, 1.0])
+        self.assertEqual(len(calls), 2)
+
+    def test_a_slice_run_has_a_limit_of_turns(self):
+        lines = ["build S1"] * (run_bench.SLICE_MAX_TURNS + 2)
+        calls, _, _ = self.run_slice_e2e(lines, [0.01] * len(lines), budget=100.0)
+        self.assertEqual(len(calls), run_bench.SLICE_MAX_TURNS)
+
+    def test_the_pdlc_harness_runs_ship_once_as_before(self):
+        calls = []
+
+        def run(prompt, cwd, plugin, log_path, **kwargs):
+            calls.append((prompt, plugin, kwargs))
+            return [], 1.0, ""
+        with mock.patch.object(run_bench, "make_project", return_value=self.work), \
+                mock.patch.object(run_bench, "run_claude", run), \
+                mock.patch.object(run_bench, "inspect_project",
+                                  return_value={"probes": {"passed": 0, "total": 0, "failed": []}}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            summary = run_bench.command_e2e(self.args(harness="pdlc", plugin=None))
+        self.assertEqual([c[0] for c in calls], ["/pdlc:ship defaults " + run_bench.INTENT])
+        self.assertEqual(calls[0][1], run_bench.DEFAULT_PLUGIN)
+        self.assertNotIn("persist", calls[0][2])
+        self.assertNotIn("harness", summary)
+
+    def test_the_outcome_of_a_slice_project_reads_slice_and_the_probes(self):
+        project = run_bench.make_slice_project(self.work / "app", "wordfreq")
+        self.assertFalse((project / "pdlc").exists())
+        self.assertEqual(run_bench.git(project, "config", "commit.gpgsign").stdout.strip(), "false")
+        run_bench.git(project, "commit", "-q", "--allow-empty", "-m", "Slice S1: count\n\nSlice: S1")
+        outcome = run_bench.inspect_slice(project, "wordfreq", run_bench.SLICE_PLUGIN)
+        self.assertEqual(outcome["next"], "spec")
+        self.assertEqual(outcome["slices"], ["Slice S1: count"])
+        self.assertEqual(outcome["outcomes"]["S1"]["commits"], 1)
+        self.assertEqual(outcome["merge_check"], {"slice": ["FAIL spec"]})
+        self.assertFalse(run_bench.completed({"outcome": outcome}))
+        self.assertTrue(outcome["unit"]["ok"])
+        self.assertEqual(outcome["probes"]["total"], len(run_bench.PROBES))
+        self.assertLess(outcome["probes"]["passed"], outcome["probes"]["total"])  # the fixture has no --top
+
+
 class StackTipTest(unittest.TestCase):
     """The bench probes the top of the stack, even when two tips share a commit second."""
 

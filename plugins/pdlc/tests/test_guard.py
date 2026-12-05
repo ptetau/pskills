@@ -209,5 +209,114 @@ class Guard(unittest.TestCase):
         self.assertIn("builder", run.stderr)
 
 
+
+# The lanes come from the workflow schema: roles, path sets, and barriers.
+
+BIN = Path(__file__).parent.parent / "skills/init/references/bin"
+engine_spec = importlib.util.spec_from_file_location("pdlc_workflow_engine", BIN / "workflow.py")
+engine = importlib.util.module_from_spec(engine_spec)
+engine_spec.loader.exec_module(engine)
+
+
+class LanesFromTheWorkflow(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.cwd = Path(self.tmp.name)
+        (self.cwd / "pdlc").mkdir()
+        (self.cwd / "pdlc/config.md").write_text(CONFIG)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def ok(self, agent, tool, **tool_input):
+        return guard.decide({"agent_type": agent, "tool_name": tool, "cwd": str(self.cwd),
+                             "tool_input": tool_input})[0]
+
+    def override(self, layer):
+        path = self.cwd / "pdlc/workflow.json"
+        path.write_text(layer if isinstance(layer, str) else json.dumps(layer))
+        return path
+
+    def test_the_default_workflow_holds_the_roles_and_barriers(self):
+        data = engine.load(BIN / "workflow.json")
+        agents = {role["agent"] for role in data["roles"].values()}
+        self.assertTrue({"pdlc:test-writer", "pdlc:builder", "pdlc:reviewer", "pdlc:recon"} <= agents)
+        barriers = {(b["role"], b["deny"], b["paths"]) for b in data["barriers"]}
+        self.assertIn(("builder", "write", "checks"), barriers)
+        self.assertIn(("builder", "write", "acceptance"), barriers)
+        self.assertIn(("test-writer", "read", "reviews"), barriers)
+        self.assertEqual(engine.effective(data, stage="build")["role"], "builder")
+        self.assertEqual(engine.effective(data, stage="tests")["role"], "test-writer")
+        self.assertEqual(engine.effective(data, stage="acceptance")["role"], "test-writer")
+        self.assertEqual(engine.effective(data, stage="verify")["role"], "reviewer")
+        for item in list(data["roles"].values()) + data["barriers"]:
+            self.assertTrue(item.get("note"), item)
+
+    def test_an_override_cannot_let_the_builder_write_a_check(self):
+        layer = self.override({"roles": {"builder": {"write": ["app", "checks"]}}})
+        with self.assertRaises(engine.WorkflowError) as refused:
+            engine.load(BIN / "workflow.json", layer)
+        self.assertIn("barrier", str(refused.exception))
+        self.assertFalse(self.ok("pdlc:builder", "Edit", file_path="test/cli.test.js"))
+        self.assertFalse(self.ok("pdlc:builder", "Write", file_path="e2e/flow.spec.js"))
+
+    def test_an_override_cannot_empty_a_path_set_that_a_barrier_names(self):
+        self.override({"paths": {"checks": {"globs": ["nothing-here/**"]}}})
+        self.assertFalse(self.ok("pdlc:builder", "Edit", file_path="test/cli.test.js"))
+
+    def test_an_override_cannot_widen_a_protected_role(self):
+        # The engine protects each role that a barrier names, so the closed read list of the test
+        # writer holds: it never reads app code, also under an override.
+        self.assertFalse(self.ok("pdlc:test-writer", "Read", file_path="docs/guide.md"))
+        self.override({"paths": {"docs": {"globs": ["docs/**"]}},
+                       "roles": {"test-writer": {"read": ["pdlc", "checks", "acceptance", "docs"]}}})
+        self.assertFalse(self.ok("pdlc:test-writer", "Read", file_path="docs/guide.md"))
+        self.assertFalse(self.ok("pdlc:test-writer", "Read", file_path="src/greet.js"))
+
+    def test_a_broken_workflow_fails_closed_for_the_pdlc_agents(self):
+        self.override("{ not json")
+        for agent, tool, path in (("pdlc:test-writer", "Read", "pdlc/changes/CH-0001-x/change.md"),
+                                  ("pdlc:builder", "Edit", "src/cli.js"),
+                                  ("pdlc:recon", "Read", "src/cli.js"),
+                                  ("pdlc:reviewer", "Read", "pdlc/changes/CH-0001-x/review/security/packet.md")):
+            allowed, reason = guard.decide({"agent_type": agent, "tool_name": tool, "cwd": str(self.cwd),
+                                            "tool_input": {"file_path": path}})
+            self.assertFalse(allowed, agent)
+            self.assertIn("workflow", reason)
+        self.assertTrue(self.ok(None, "Edit", file_path="test/cli.test.js"))
+        self.assertTrue(self.ok("general-purpose", "Read", file_path="src/cli.js"))
+
+    def test_a_path_set_of_an_unknown_config_field_fails_closed(self):
+        self.override({"paths": {"extra": {"config": "no such field"}},
+                       "roles": {"recon": {"read": ["anything", "extra"]}}})
+        self.assertFalse(self.ok("pdlc:recon", "Read", file_path="src/cli.js"))
+        self.assertFalse(self.ok("pdlc:builder", "Edit", file_path="src/cli.js"))
+
+    def test_a_barrier_of_an_unknown_path_set_fails_closed(self):
+        self.override({"barriers": [{"id": "extra", "role": "recon", "deny": "read", "paths": "nowhere"}]})
+        self.assertFalse(self.ok("pdlc:recon", "Read", file_path="src/cli.js"))
+
+    def test_the_guard_uses_the_workflow_of_the_project_bin(self):
+        bin_dir = self.cwd / "pdlc/bin"
+        bin_dir.mkdir()
+        for name in ("workflow.py", "workflow.json", "workflow.roles.json"):
+            (bin_dir / name).write_text((BIN / name).read_text())
+        self.assertFalse(self.ok("pdlc:builder", "Edit", file_path="pdlc/specs/jobs/JOB-x.md"))
+        roles = json.loads((bin_dir / "workflow.roles.json").read_text())
+        roles["barriers"] = [b for b in roles["barriers"] if b["paths"] != "pdlc"]
+        (bin_dir / "workflow.roles.json").write_text(json.dumps(roles))
+        self.assertTrue(self.ok("pdlc:builder", "Edit", file_path="pdlc/specs/jobs/JOB-x.md"))
+        self.assertFalse(self.ok("pdlc:builder", "Edit", file_path="test/cli.test.js"))
+
+    def test_the_hook_blocks_the_builder_under_a_weakening_override(self):
+        self.override({"roles": {"builder": {"write": ["app", "checks"]}}})
+        run = subprocess.run([sys.executable, str(GUARD)], capture_output=True, text=True,
+                             input=json.dumps({"agent_type": "pdlc:builder", "tool_name": "Edit",
+                                               "cwd": str(self.cwd),
+                                               "tool_input": {"file_path": "test/a.js"}}))
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("barrier", run.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

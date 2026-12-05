@@ -1,4 +1,5 @@
 """Tests for bin/slice.py. Run: (cd plugins/slice && python3 -m unittest discover -s tests)"""
+import json
 import unittest
 
 import fixture
@@ -62,6 +63,20 @@ class Next(Base):
         self.p.slice("set", "S1", "done")
         self.p.slice("set", "S2", "done")
         self.assertEqual(self.next(), "done")
+
+    def test_json_gives_the_stage_the_slice_and_the_policy(self):
+        r = self.p.slice("next", "--json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        found = json.loads(r.stdout)
+        self.assertEqual((found["next"], found["stage"], found["id"]), ("build S1", "build", "S1"))
+        self.assertEqual(found["effective"]["skill"], "slice:build")
+        self.assertEqual(found["effective"]["policy"]["test_rounds"], 5)
+
+    def test_json_for_done_has_no_stage(self):
+        self.p.slice("set", "S1", "done")
+        self.p.slice("set", "S2", "done")
+        found = json.loads(self.p.slice("next", "--json").stdout)
+        self.assertEqual((found["next"], found["stage"], found["effective"]), ("done", None, None))
 
     def test_prints_the_stop_with_its_reason(self):
         self.p.slice("set", "S2", "stopped", "--reason", "no review rounds left: 3 used")
@@ -857,6 +872,105 @@ class Scan(Base):
 TESTS_FINDING = "# Review S1 (tests)\n\n- major: [tests] test_S1_counts_words passes a version that counts only the first word. Assert two words.\n"
 TESTS_STRONGER = fixture.TESTS.replace('self.assertEqual(wordfreq.count("a b a"), {"a": 2, "b": 1})',
                                        'self.assertEqual(wordfreq.count("a b a c"), {"a": 2, "b": 1, "c": 1})')
+
+
+class Mutation(Base):
+    """The mutation-score gate: off by default, and on with the policy in slice/workflow.json."""
+
+    MUTANTS = "m.a__mutmut_1: killed\nm.a__mutmut_2: survived\nm.b__mutmut_1: survived\nm.b__mutmut_2: killed\n"
+
+    def setUp(self):
+        super().setUp()
+        self.p.write("mut.py", "print(%r)\n" % self.MUTANTS)
+        self.p.write("slice/config.md", fixture.CONFIG + "- mutation: `python3 mut.py`\n")
+        self.p.write("src/wordfreq.py", fixture.GOOD)
+        self.p.slice("set", "S1", "review")
+
+    def test_with_mutation_on_two_survivors_stop_the_commit(self):
+        self.p.write("slice/workflow.json", json.dumps({"schema": "pskills-workflow/1", "policy": {"mutation": "on"}}))
+        r = self.p.slice("commit", "S1")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("mutation-score", r.stderr)
+        self.assertIn("50% of 4 mutants, under 80%: 2 survived", r.stderr)
+        found = self.p.read("slice/001-wordfreq/review/S1.tests.md")
+        self.assertIn("- major: [tests] m.a__mutmut_2 (survived)", found)
+        self.assertIn("- major: [tests] m.b__mutmut_1 (survived)", found)
+        self.assertEqual(git(self.p.root, "log", "-1", "--format=%s").strip(), "base")
+
+    def test_with_mutation_off_the_commit_goes_through(self):
+        r = self.p.slice("commit", "S1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
+class Gate(Base):
+    """slice.py gate Sn runs the refusals of commit, for CI, and commits nothing."""
+
+    def setUp(self):
+        super().setUp()
+        self.p.write("src/wordfreq.py", fixture.GOOD)
+        self.p.slice("set", "S1", "review")
+
+    def test_a_clean_slice_passes_and_nothing_is_committed(self):
+        r = self.p.slice("gate", "S1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("S1: each gate passes", r.stdout)
+        self.assertEqual(git(self.p.root, "log", "-1", "--format=%s").strip(), "base")
+        self.assertIn("- Status: review\n", self.p.read("slice/001-wordfreq/slices.md"))
+
+    def test_an_open_major_finding_fails_the_gate(self):
+        self.p.write("slice/001-wordfreq/review/S1.md", "# S1 findings\n\n- major: [requirement] src/wordfreq.py:1 x\n")
+        r = self.p.slice("gate", "S1")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("open major", r.stderr)
+
+
+class Team(Base):
+    """The preset team: a branch and a pull request for each slice, and a tiered approval."""
+
+    def setUp(self):
+        super().setUp()
+        self.p.write("slice/workflow.json", json.dumps({"schema": "pskills-workflow/1", "presets": ["team"]}))
+        self.p.write("src/wordfreq.py", fixture.GOOD)
+        self.p.slice("set", "S1", "review")
+
+    def test_commit_makes_a_branch_for_the_slice(self):
+        r = self.p.slice("commit", "S1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(git(self.p.root, "rev-parse", "--abbrev-ref", "HEAD").strip(), "slice/001-S1")
+        self.assertEqual(git(self.p.root, "log", "-1", "--format=%s").strip(), "Slice S1: Count words")
+        self.assertIn("git push -u origin slice/001-S1", r.stdout)
+
+    def test_a_plain_slice_needs_no_approval(self):
+        r = self.p.slice("gate", "S1")
+        self.assertIn("approval: not needed (risk standard, rule default)", r.stdout)
+
+    def test_the_reviewer_can_raise_the_risk(self):
+        self.p.write("slice/001-wordfreq/review/S1.md", "# S1 findings\n\nRisk: high\n\nnone\n")
+        r = self.p.slice("gate", "S1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("approval: a person approves the pull request (risk high, rule reviewer)", r.stdout)
+
+    def test_without_the_preset_there_is_no_approval_line(self):
+        self.p.write("slice/workflow.json", json.dumps({"schema": "pskills-workflow/1"}))
+        self.assertNotIn("approval", self.p.slice("gate", "S1").stdout)
+
+
+class ConfigJson(Base):
+    def test_config_json_gives_each_field(self):
+        r = self.p.slice("config", "--json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout)["tests folder"], "tests")
+
+
+class Outcomes(Base):
+    def test_a_revert_of_a_slice_commit_counts_for_the_slice(self):
+        self.p.write("src/wordfreq.py", fixture.GOOD)
+        self.p.slice("set", "S1", "review")
+        self.assertEqual(self.p.slice("commit", "S1").returncode, 0)
+        git(self.p.root, "-c", "user.email=t@t", "-c", "user.name=t", "revert", "--no-edit", "HEAD")
+        r = self.p.slice("outcomes")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("S1 · commits 1 · reverts 1 · fixes 0", r.stdout)
 
 
 class TestFindings(Base):

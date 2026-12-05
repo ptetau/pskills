@@ -11,7 +11,7 @@ description: >
 
 ## Goal
 
-The checks of one change exist before any app code: red, locked, and reviewed.
+The checks of one change exist: red (with red-first), locked, and reviewed.
 
 ## Inputs
 
@@ -24,14 +24,14 @@ The change that the user names, else the first `planned` one. Its `handoff.md`.
 - Commits, in order: `pdlc.py start CH-xxxx` (it sets `Branch:`, `Base:`, and the status,
   makes the branch, and commits "Start CH-xxxx"; never pick the base), then `pdlc.py commit`
   kinds `tests`, `lock-tests`, `review-tests` (packet from `python3 pdlc/bin/make_packets.py CH-xxxx tests`), `tests-reviewed`.
-  Before `lock-tests`, run `pdlc.py red CH-xxxx --record`. A `broken` verdict goes back to the test writer.
-  Fields: `pdlc.py set`. Handoff: `pdlc.py handoff CH-xxxx tests build`. Next: `/pdlc:build`.
+  With red-first, run `pdlc.py red CH-xxxx --record` before `lock-tests`. A `broken` verdict goes back to the test writer.
+  Fields: `pdlc.py set`. Handoff: `pdlc.py handoff CH-xxxx tests`.
 
 ## Constraints
 
 - `pdlc/README.md` binds, in particular "Bookkeeping on main", "Checks before code",
   "Stacked changes", and "Who does what" (foreground agents).
-- The first change needs the handoff `acceptance → tests`, else run `/pdlc:acceptance`.
+- The first change starts only when `pdlc.py next` names tests for it, else run `/pdlc:acceptance`.
 - Short path: the intent lists only this change, "Check files" is `- none`, and the
   intent has `Acceptance-Locked`. Then no writer, reviewer, or packet. Only "Start
   CH-xxxx" and "Tests reviewed CH-xxxx", with `Tests-Locked: acceptance`.

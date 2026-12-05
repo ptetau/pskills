@@ -8,7 +8,10 @@
     "resume",
     "test",
     "scan",
-    "commit"
+    "commit",
+    "gate",
+    "config",
+    "outcomes"
   ],
   "statuses": [
     "planned",
@@ -27,7 +30,7 @@
     "slice/config.md": {
       "producer": "spec",
       "template": "config.md",
-      "form": "`- key: value` lines: stack, test command, result format, tests folder, source folders, and the optional `unit tests folder` (separate from `tests folder`), `unit test command`, `source files` (single paths and globs outside the source folders, for example `package.json, migrations/**`), `boundary files` (read-only public interface files for test-writer), and `security scan` (one command that exits non-zero on a finding, for example `bandit -q -r src`; `none` by default)",
+      "form": "`- key: value` lines: stack, test command, result format, tests folder, source folders, and the optional `unit tests folder` (separate from `tests folder`), `unit test command`, `source files` (single paths and globs outside the source folders, for example `package.json, migrations/**`), `boundary files` (read-only public interface files for test-writer), `security scan` (one command that exits non-zero on a finding, for example `bandit -q -r src`; `none` by default), `mutation` (one command that prints mutation results), `build command` and `test build command` (commands that compile the app and the tests), and `references` (project documents that each agent reads)",
       "fields": [
         "stack",
         "test command",
@@ -38,7 +41,11 @@
         "source folders",
         "source files",
         "boundary files",
-        "security scan"
+        "security scan",
+        "mutation",
+        "build command",
+        "test build command",
+        "references"
       ],
       "consumers": [
         "test-writer",

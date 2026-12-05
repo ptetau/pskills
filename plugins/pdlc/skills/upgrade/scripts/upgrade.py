@@ -36,6 +36,10 @@ SPEC_FORMAT_SLUG = "pdlc-spec-format"
 REQUIRED_IGNORES = ["pdlc/.tools/", "pdlc/.logs/"]
 FOLDERS = ["templates", "ports", "adapters", "bin", "reviews", "specs/design"]
 SKIP_NAMES = {".gitkeep", "__pycache__", ".DS_Store"}
+# The project override of the workflow. The project owns it: init and upgrade write it only
+# when it is missing, and upgrade moves the "remits:" line of config.md into it.
+OVERRIDE = "workflow.json"
+REMITS_LINE = re.compile(r"^- remits:\s*(.+)\n?", re.M)
 
 
 class Stop(Exception):
@@ -248,7 +252,7 @@ def plugin_files(plugin):
             full = os.path.join(base, name)
             if not os.path.isfile(full) or name in SKIP_NAMES:
                 continue
-            if folder == "templates" and name in ("README.md", "config.md"):
+            if folder == "templates" and name in ("README.md", "config.md", OVERRIDE):
                 continue
             files["%s/%s" % (folder, name)] = read(full)
     base = os.path.join(refs, "defaults")
@@ -315,6 +319,49 @@ def spec_format(root):
             for problem in format_problems(text):
                 found.append((spec_id, problem))
     return found
+
+
+def move_remits(config, override, default_reviews):
+    """Move the "remits:" line of the Reviews section of config.md into the override.
+    Returns (new config text, new override, the remits that the line named, or None when the
+    config has no such line). A line with the default remits adds no reviews to the override."""
+    start = config.find("## Reviews")
+    end = config.find("\n## ", start + 1) if start >= 0 else -1
+    end = len(config) if end < 0 else end
+    line = REMITS_LINE.search(config, start, end) if start >= 0 else None
+    if not line:
+        return config, override, None
+    named = [r.strip() for r in line.group(1).split(",") if r.strip() and r.strip() != "none"]
+    config = config[:line.start()] + config[line.end():]
+    config = re.sub(r"\n{3,}", "\n\n", config)
+    override = dict(override)
+    if set(named) != set(default_reviews):
+        have = {r.get("id") for r in override.get("reviews", [])}
+        moved = [{"id": r, "remove": True} for r in default_reviews if r not in named]
+        moved += [{"id": r} for r in named if r not in default_reviews]
+        override["reviews"] = override.get("reviews", []) + [r for r in moved if r["id"] not in have]
+    return config, override, named
+
+
+def workflow_changes(root, plugin):
+    """The writes of the workflow override: {path under pdlc/: new text}, and the remits that
+    moved (or None). The override is written when it is missing, or when the remits line moves."""
+    refs = os.path.join(plugin, "skills", "init", "references")
+    template = read_text(os.path.join(refs, "templates", OVERRIDE))
+    if template is None:
+        return {}, None
+    path = os.path.join(root, "pdlc", OVERRIDE)
+    current = read_text(path)
+    override = json.loads(current if current is not None else template)
+    default = json.loads(read_text(os.path.join(refs, "bin", "workflow.json")) or "{}")
+    config = read_text(os.path.join(root, "pdlc", "config.md")) or ""
+    new_config, new_override, named = move_remits(config, override, [r["id"] for r in default.get("reviews", [])])
+    writes = {}
+    if current is None or new_override != override:
+        writes[OVERRIDE] = json.dumps(new_override, indent=2) + "\n"
+    if new_config != config:
+        writes["config.md"] = new_config
+    return writes, named
 
 
 def missing_ignores(root):
@@ -386,6 +433,7 @@ def build_plan(root, plugin, takes):
         "config_missing": config_missing(root, plugin),
         "gitignore": missing_ignores(root),
         "gitignore_written": False,
+        "workflow": dict(zip(("writes", "remits"), workflow_changes(root, plugin))),
         "intent": None,
         "branch": None,
         "committed": False,
@@ -414,6 +462,12 @@ def render(data):
         out += ["These specs need a newer form:", ""] + ["- " + line for line in data["spec_format"]] + [""]
         if data["intent"]:
             out += ["Filed intent %s. It waits for approval." % data["intent"], ""]
+    writes, named = data["workflow"]["writes"], data["workflow"]["remits"]
+    if named is not None:
+        out += ["The `remits:` line of `pdlc/config.md` (%s) moves to the reviews of `pdlc/workflow.json`."
+                % ", ".join(named), ""]
+    elif OVERRIDE in writes:
+        out += ["`pdlc/workflow.json` is new: the project override of the workflow, with no changes.", ""]
     if data["config_missing"]:
         out += ["`pdlc/config.md` lacks these sections of the template: %s." % ", ".join(data["config_missing"]), ""]
     if data["gitignore"]:
@@ -506,7 +560,7 @@ def file_intent(root, plugin, version, problems):
 
 def cmd_plan(root, plugin, args):
     data = build_plan(root, plugin, set())
-    data["changed"] = any(e["status"] in WRITES for e in data["entries"])
+    data["changed"] = any(e["status"] in WRITES for e in data["entries"]) or bool(data["workflow"]["writes"])
     return data
 
 
@@ -549,6 +603,9 @@ def cmd_apply(root, plugin, args):
                 handle.write(e["new"])
         elif e["status"] == "removed":
             os.remove(target)
+    for rel, text in data["workflow"]["writes"].items():
+        with open(os.path.join(root, "pdlc", rel), "w", newline="") as handle:
+            handle.write(text)
     on_default = branch == default_branch(root)
     missing = missing_ignores(root)
     ignore_path = os.path.join(root, ".gitignore")

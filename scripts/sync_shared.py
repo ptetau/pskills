@@ -16,6 +16,8 @@ skills/improve-writing/scripts/check_writing.py
 skills/decompose/references/c4.md    skills/blueprint/references/c4.md
 plugins/a2h/PROTOCOL.md              skills/<skill>/references/a2h-protocol.md, for each skill
                                      (with the paths of a copy install: ~/.a2h, /a2h-plan)
+shared/workflow/workflow.py          plugins/pdlc/skills/init/references/bin/workflow.py
+                                     plugins/slice/bin/workflow.py
 
 Usage:
   python scripts/sync_shared.py           write each copy
@@ -86,6 +88,9 @@ def copies():
         out.append((ROOT / "skills" / skill / "scripts" / "check_writing.py", linter))
     c4 = (ROOT / "skills/decompose/references/c4.md").read_text(encoding="utf-8")
     out.append((ROOT / "skills/blueprint/references/c4.md", c4))
+    engine = (ROOT / "shared/workflow/workflow.py").read_text(encoding="utf-8")
+    for dest in ("plugins/pdlc/skills/init/references/bin/workflow.py", "plugins/slice/bin/workflow.py"):
+        out.append((ROOT / dest, engine))
     return out
 
 

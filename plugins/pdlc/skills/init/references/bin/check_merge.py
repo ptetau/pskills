@@ -25,7 +25,8 @@ A change may merge only when:
   - a change with "Tests-Locked: acceptance" is the only change of its intent, lists no check
     files, and its intent has locked acceptance checks. The acceptance review then stands
     for its tests review, and the tests remit needs no result of its own;
-  - every review remit named in pdlc/config.md passed;
+  - every review remit named in pdlc/config.md passed, or, when the config names none,
+    every review of the workflow;
   - the branch merges into main without conflicts;
   - its intent is in pdlc/inbox, and every other change of the intent is "in review" or
     "merged" on its own branch, or is "cancelled", so the intent's changes merge together;
@@ -40,6 +41,10 @@ A change may merge only when:
     is permitted to have "Acceptance-Locked: none";
   - it hasn't merged already: a merged change's branch takes no new commits.
 
+The workflow (workflow.json beside this script, with the override pdlc/workflow.json of the
+project) names the gates that run: each gate "at": "merge" whose "when" holds. GATES holds
+the code of each gate kind. The conflict check and the merged check always run.
+
 Usage:
   python3 pdlc/bin/check_merge.py CH-0031   check one change
   python3 pdlc/bin/check_merge.py           check the change for the current branch, or,
@@ -49,6 +54,7 @@ Usage:
 In CI, the script reads the current branch from GITHUB_HEAD_REF when that variable is set.
 Run it from the project root. Exit code 0 means the change may merge.
 """
+import json
 import os
 import re
 import subprocess
@@ -56,12 +62,12 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # do not leave a __pycache__ in pdlc/bin of the project
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 from pdlclib import field, section  # noqa: E402
 
 REQ = re.compile(r"^### ((?:JOB|CAP|DES)-[a-z0-9-]+\.R\d+)\b(.*)$", re.M)
 KINDS = {"JOB": "jobs", "CAP": "capabilities", "DES": "design"}
-DEFAULT_REMITS = ["tests", "specification", "security", "quality", "compliance", "privacy", "visual"]
 READY = ("in review", "merged")
 HASH = re.compile(r"^[0-9a-f]{7,40}$")
 # A marker with emphasis (*(assumed)*), or brackets that hold the word "assumed". A marker
@@ -332,13 +338,27 @@ def interface_problems(root, text):
     return problems
 
 
-def remits(root):
-    """The review remits pdlc/config.md asks for."""
+def engine():
+    """The workflow engine, workflow.py beside this script. The import waits until a check
+    needs it, so check_order.py can use a copy of this script without the engine."""
+    import workflow
+    return workflow
+
+
+def load_workflow(root):
+    """The effective workflow: workflow.json beside this script, with the project override
+    pdlc/workflow.json when the project has one."""
+    return engine().load(HERE / "workflow.json", root / "pdlc" / "workflow.json")
+
+
+def remits(root, data=None):
+    """The review remits: the "remits:" line of pdlc/config.md, else each review of the
+    workflow."""
     config = root / "pdlc" / "config.md"
     text = config.read_text() if config.exists() else ""
     line = re.search(r"^- remits:\s*(.+)$", section(text, "Reviews"), re.M)
     if not line:
-        return DEFAULT_REMITS
+        return engine().effective(data or load_workflow(root))["reviews"]
     return [r.strip() for r in line.group(1).split(",") if r.strip() and r.strip() != "none"]
 
 
@@ -673,15 +693,30 @@ def acceptance_serves(root, folder, text, checks):
     return problems
 
 
-def check_change(root, folder):
-    """A list of problems with one change. Empty means it may merge."""
-    problems = []
-    text = (folder / "change.md").read_text()
+class Change:
+    """What the gates read about one change."""
 
-    reqs = REQ.findall(section(text, "Requirements"))
-    if not reqs:
+    def __init__(self, root, folder, wanted):
+        self.root, self.folder, self.wanted = root, folder, wanted
+        self.text = (folder / "change.md").read_text()
+        self.reqs = REQ.findall(section(self.text, "Requirements"))
+        self.checks = check_files(self.text)
+        # A re-lock may leave the older line in place. The newest (last) line counts. The
+        # value "acceptance" says that the acceptance checks of the intent are also the checks
+        # of this change, so this change has no tests lock and no tests review of its own.
+        values = re.findall(r"^Tests-Locked:[ \t]*`?([^`\s]+)`?", self.text, re.M)
+        self.by_acceptance = bool(values) and values[-1] == "acceptance"
+        locks = list(re.finditer(r"^Tests-Locked:\s*([0-9a-f]{7,40})\b", self.text, re.M))
+        self.lock = locks[-1] if locks and not self.by_acceptance else None
+
+
+def requirements_gate(change):
+    """requirements-verified: each requirement is verified, each retired one is gone, and
+    each assumption marker is in the form."""
+    root, problems = change.root, []
+    if not change.reqs:
         problems.append("lists no requirements")
-    for req_id, rest in reqs:
+    for req_id, rest in change.reqs:
         status = status_of(root, req_id)
         if "(retire)" in rest:
             if status is not None:
@@ -690,38 +725,45 @@ def check_change(root, folder):
             problems.append("%s is not in its spec" % req_id)
         elif status != "verified":
             problems.append("%s is %s, not verified" % (req_id, status))
-
-    problems += marker_problems("change.md", text)
-    problems += interface_problems(root, text)
-    for req_id, _ in reqs:
+    problems += marker_problems("change.md", change.text)
+    for req_id, _ in change.reqs:
         problems += marker_problems(req_id, requirement_text(root, req_id))
+    return problems
 
-    checks = check_files(text)
-    # A re-lock may leave the older line in place. The newest (last) line counts. The value
-    # "acceptance" says that the acceptance checks of the intent are also the checks of this
-    # change, so this change has no tests lock and no tests review of its own.
-    values = re.findall(r"^Tests-Locked:[ \t]*`?([^`\s]+)`?", text, re.M)
-    by_acceptance = bool(values) and values[-1] == "acceptance"
-    locks = list(re.finditer(r"^Tests-Locked:\s*([0-9a-f]{7,40})\b", text, re.M))
-    lock = locks[-1] if locks and not by_acceptance else None
-    if by_acceptance:
-        problems += acceptance_serves(root, folder, text, checks)
-    elif checks and not lock:
-        problems.append("tests are not locked (no Tests-Locked line)")
-    elif checks:
-        diff = git(root, "diff", "--name-only", lock.group(1), "HEAD", "--", *checks)
-        if diff.returncode != 0:
-            problems.append("can't compare tests with the lock %s" % lock.group(1))
-        for path in diff.stdout.split():
-            problems.append("changed after the tests were locked: %s" % path)
 
-    wanted = remits(root)
-    if lock and "tests" in wanted and not reviewed_lock(folder, lock.group(1)):
+def interface_gate(change):
+    """interface-in-specs: each Interface entry of the change is in its spec."""
+    return interface_problems(change.root, change.text)
+
+
+def lock_gate(change):
+    """lock-unchanged: the checks are locked, and no check file changed after the lock."""
+    if change.by_acceptance:
+        return acceptance_serves(change.root, change.folder, change.text, change.checks)
+    if not change.checks:
+        return []
+    if not change.lock:
+        return ["tests are not locked (no Tests-Locked line)"]
+    problems = []
+    lock = change.lock.group(1)
+    diff = git(change.root, "diff", "--name-only", lock, "HEAD", "--", *change.checks)
+    if diff.returncode != 0:
+        problems.append("can't compare tests with the lock %s" % lock)
+    for path in diff.stdout.split():
+        problems.append("changed after the tests were locked: %s" % path)
+    return problems
+
+
+def review_gate(change):
+    """review-passed: each wanted remit passed, and the tests review judged the current
+    lock and names a wrong version for each check."""
+    folder, lock, problems = change.folder, change.lock, []
+    if lock and "tests" in change.wanted and not reviewed_lock(folder, lock.group(1)):
         problems.append("tests review is not of the current lock %s; review the checks again"
                         % lock.group(1))
 
-    for remit in wanted:
-        if remit == "tests" and by_acceptance:
+    for remit in change.wanted:
+        if remit == "tests" and change.by_acceptance:
             continue  # acceptance_problems reads the acceptance review in its place
         result = folder / "review" / remit / "result.md"
         if not result.exists():
@@ -731,22 +773,136 @@ def check_change(root, folder):
         elif not re.match(r"\s*Result:\s*pass\b", result.read_text(), re.I):
             problems.append("%s review did not pass" % remit)
 
-    if (checks and not by_acceptance and "tests" in wanted
+    if (change.checks and not change.by_acceptance and "tests" in change.wanted
             and (folder / "review" / "tests" / "result.md").exists()):
         lines = wrong_versions(folder)
         if not lines and not checks_unchanged_since_earlier_review(
-                root, folder, lock.group(1) if lock else None, checks):
+                change.root, folder, lock.group(1) if lock else None, change.checks):
             problems.append('tests review lists no "Wrong versions"; review the checks again')
         for line in lines:
             if re.search(r"·\s*passes\b", line, re.I):
                 problems.append("tests review: a check passes a wrong version: %s" % line)
+    return problems
+
+
+def stack_gate(change):
+    """stack-ready: each other change of the intent is ready to merge too."""
+    return partners_not_ready(change.root, change.folder, change.text)
+
+
+def acceptance_gate(change):
+    """acceptance-passed: the acceptance checks of the intent are locked, reviewed, and
+    passed at the top of the stack."""
+    return acceptance_problems(change.root, change.folder, change.text, change.reqs)
+
+
+def tests_blind_gate(change):
+    """tests-blind: the tests packet holds no app code. It must not have a code section, or name
+    an app file that the "Files" section of the change lists."""
+    if change.by_acceptance:
+        return []
+    packet = change.folder / "review" / "tests" / "packet.md"
+    if not packet.exists():
+        return ["tests-blind: the tests review has no packet. Run python3 pdlc/bin/make_packets.py %s tests"
+                % change_id(change.folder)]
+    text = packet.read_text()
+    problems = []
+    if re.search(r"^## The code\b", text, re.M):
+        problems.append("tests-blind: the tests packet has a code section")
+    for path in re.findall(r"^-\s+`?([^`\s]+)`?", section(change.text, "Files"), re.M):
+        if path.lower() != "none" and path in text:
+            problems.append("tests-blind: the tests packet shows the app file %s" % path)
+    return problems
+
+
+def mutation_gate(change):
+    """mutation-score: review/tests/mutation.json, from make_packets.py, holds a score of at least
+    the min_score of the gate."""
+    gate = change.gate
+    path = change.folder / "review" / "tests" / "mutation.json"
+    if not path.exists():
+        return ["mutation-score: no mutation result. Run python3 pdlc/bin/make_packets.py %s --verify"
+                % change_id(change.folder)]
+    try:
+        result = json.loads(path.read_text())
+    except ValueError:
+        return ["mutation-score: %s is not JSON" % path.relative_to(change.root).as_posix()]
+    score, total, survivors = result.get("score", 0), result.get("total", 0), result.get("survivors", [])
+    if score < gate["min_score"]:
+        return ["mutation-score: %d%% of %d mutants, under %d%%: %d survived. Send them to tests."
+                % (score, total, gate["min_score"], len(survivors))]
+    return []
+
+
+# The code of each gate kind that this script runs. The workflow names the gates.
+GATES = {
+    "requirements-verified": requirements_gate,
+    "interface-in-specs": interface_gate,
+    "lock-unchanged": lock_gate,
+    "review-passed": review_gate,
+    "stack-ready": stack_gate,
+    "acceptance-passed": acceptance_gate,
+    "tests-blind": tests_blind_gate,
+    "mutation-score": mutation_gate,
+}
+
+
+def merge_gates(data):
+    """The gates of the workflow that run at the merge, in order."""
+    on = engine().effective(data)["gates"]
+    return [g for g in data.get("gates", []) if g["id"] in on and g.get("at") == "merge"]
+
+
+RISK_LINE = re.compile(r"^Risk:\s*(\w+)\s*$", re.M)
+
+
+def risk_facts(root, folder, data):
+    """The facts that set the risk tier of a change: its changed app files, their changed lines,
+    if a dependency file changed, and the highest "Risk:" line of a review that can raise it."""
+    from make_packets import DEPENDENCY_FILES  # one list of dependency files for both scripts
+    base = field((folder / "change.md").read_text(), "Base") or "main"
+    listed = git(root, "diff", "--numstat", base + "...HEAD").stdout.splitlines()
+    rows = [row.split("\t") for row in listed if row.count("\t") >= 2]
+    files = [path for _, _, path in rows if not path.startswith("pdlc/")]
+    lines = sum(int(a) + int(d) for a, d, path in rows if a.isdigit() and d.isdigit() and not path.startswith("pdlc/"))
+    tiers = (data.get("risk") or {}).get("tiers", [])
+    raised = None
+    for review in data.get("reviews", []):
+        result = folder / "review" / review["id"] / "result.md"
+        if review.get("raises_risk") and result.exists():
+            for tier in RISK_LINE.findall(result.read_text()):
+                if tier in tiers and (raised is None or tiers.index(tier) > tiers.index(raised)):
+                    raised = tier
+    return {"changed_files": files, "diff_lines": lines,
+            "dependency_files": any(DEPENDENCY_FILES.search(f) for f in files), "reviewer_risk": raised}
+
+
+def approval(root, folder, data):
+    """The approval line of a change: if a person approves the merge, with the tier and its rule."""
+    found = engine().effective(data, facts=risk_facts(root, folder, data), stage="show")
+    risk = found["risk"] or {"tier": "none", "rule": "none"}
+    needed = any(c.get("kind") == "approve-merge" and c["id"] in found["checkpoints"]
+                 for c in data.get("checkpoints", []))
+    return "approval: %s (risk %s, rule %s)" % ("a person approves the merge" if needed else "not needed",
+                                                 risk["tier"], risk["rule"])
+
+
+def check_change(root, folder):
+    """A list of problems with one change. Empty means it may merge."""
+    data = load_workflow(root)
+    change = Change(root, folder, remits(root, data))
+    problems = []
+    for gate in merge_gates(data):
+        run = GATES.get(gate["kind"])
+        if run is None:
+            problems.append("the gate %s has the kind %s, and check_merge.py has no code for it"
+                            % (gate["id"], gate["kind"]))
+        else:
+            change.gate = gate
+            problems += run(change)
 
     for path in conflicts_with_main(root):
         problems.append("conflicts with main: %s" % path)
-
-    problems += partners_not_ready(root, folder, text)
-    problems += acceptance_problems(root, folder, text, reqs)
-
     if merged_already(root, folder):
         problems.append("%s already merged; new commits on its branch won't reach main. "
                         "Start a new change." % change_id(folder))
@@ -790,6 +946,7 @@ def main(argv, root=Path("."), branch=None):
                 print("  - %s" % problem)
         else:
             print("ok   %s" % name)
+            print("  %s" % approval(root, folder, load_workflow(root)))
     return 1 if failed else 0
 
 

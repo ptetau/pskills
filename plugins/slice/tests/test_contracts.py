@@ -65,6 +65,16 @@ class Table(unittest.TestCase):
         for stage in TABLE["stages"]:
             self.assertIn(stage, SKILLS)
 
+    def test_the_table_and_the_workflow_name_the_same_stages_and_statuses(self):
+        flow = json.loads((PLUGIN / "workflow.json").read_text())
+        self.assertEqual([s["id"] for s in flow["stages"]], TABLE["stages"])
+        self.assertEqual(flow["entities"]["slice"]["statuses"], TABLE["statuses"])
+        routed = {r["when"]["status"] for r in flow["routes"]["slice"] if isinstance(r.get("when", {}).get("status"), str)}
+        self.assertLessEqual(routed, set(TABLE["statuses"]))
+        for path_set in flow["paths"].values():
+            if "config" in path_set:
+                self.assertIn(path_set["config"], TABLE["files"]["slice/config.md"]["fields"])
+
     def test_the_fields_are_in_the_templates(self):
         for path, e in TABLE["files"].items():
             template = e.get("template")
@@ -173,15 +183,19 @@ class Outputs(unittest.TestCase):
 
     def test_the_forms_of_next_are_the_ones_the_script_prints(self):
         forms = TABLE["outputs"]["slice.py next"]["forms"]
+        stages = json.loads((PLUGIN / "workflow.json").read_text())["stages"]
+        whole = [s["id"] for s in stages if s["entity"] == "spec"]
+        each = [s["id"] for s in stages if s["entity"] == "slice"]
+        self.assertEqual(whole + each, TABLE["stages"])
+        for stage in whole:
+            self.assertEqual(forms.count(stage), 1, stage)
+        for stage in each:
+            self.assertEqual(forms.count("%s Sn" % stage), 1, stage)
         script = SCRIPTS["slice.py"].read_text()
         body = script[script.index("def next_step"):script.index("def cmd_next")]
-        for stage in TABLE["stages"][:-1]:
-            self.assertEqual(forms.count(stage), 1, stage)
-            self.assertIn('return "%s"' % stage, body)
-        self.assertIn('"build %s"', body)
-        self.assertIn('"stop %s: %s"', body)
-        self.assertIn('"done"', body)
-        self.assertEqual(len(forms), len(TABLE["stages"]) - 1 + 3)
+        for printed in ('"%s %s" % (stage', '"stop %s: %s"', '"done"'):
+            self.assertIn(printed, body)
+        self.assertEqual(len(forms), len(whole) + len(each) + 2)
 
     def test_the_run_skill_names_each_form_of_next(self):
         inputs = section((PLUGIN / "skills/run/SKILL.md").read_text(), "Inputs")

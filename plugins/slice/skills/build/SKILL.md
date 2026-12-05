@@ -29,7 +29,7 @@ One slice is built, passes its acceptance tests, has no open major finding, and 
 - Next, run `slice:test-writer` to write `Sn` tests (`test_NNN_Sn_Rn_<what>`), then `slice.py test <Sn>`.
 - Run `slice.py set <Sn> review`, `slice.py round <Sn> review`, and `slice:reviewer` on code and tests right away.
 - Open findings in `review/<Sn>.tests.md` go to `slice:test-writer` and not to the implementer. Then re-run `slice.py test <Sn>`.
-- Failing tests or `review/<Sn>.md` findings go to `slice:implementer`: `slice.py round <Sn> test` (max 5), `slice.py test <Sn>`, then `slice:reviewer` (max 3).
+- Failing tests or `review/<Sn>.md` findings go to `slice:implementer`: `slice.py round <Sn> test`, `slice.py test <Sn>`, then `slice:reviewer`.
 - A refused round stops the slice: `[ESCALATE]`, then `slice.py resume <Sn>`.
 - Run agents in the foreground.
 - Outputs give each reader exactly what it reads: see `contracts.json`.

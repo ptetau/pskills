@@ -21,7 +21,7 @@ Judge one slice in four parts. (1) Each numbered requirement of the slice is met
 
 ## Outputs
 
-- `slice/NNN-<name>/review/<Sn>.md`: a title, then one line for each open code finding, `- major: [requirement|architecture|security] <file>:<line> <what is wrong, and the fix>` or `- minor: [...] <...>`. With no finding, write `none`. Read by the implementer and `slice.py commit`, which refuses on an open `major` line.
+- `slice/NNN-<name>/review/<Sn>.md`: a title, then one line for each open code finding, `- major: [requirement|architecture|security] <file>:<line> <what is wrong, and the fix>` or `- minor: [...] <...>`. With no finding, write `none`. Read by the implementer and `slice.py commit`, which refuses on an open `major` line. Under the title, write `Risk: high` when the slice can do more harm than its files show. An example is a change to access, money, or personal data. `slice.py` reads the line, and with the preset `team` a person then approves the pull request.
 - `slice/NNN-<name>/review/<Sn>.tests.md`: a title, then one line for each open test finding, `- major: [tests] <test name> <what a wrong version would pass, and the fix>` or `- minor: [tests] <...>`. With no finding, write `none`. Read by `slice:test-writer` and `slice.py commit`, which refuses on an open `major` line. A hook hides it from the implementer.
 - Reply: the number of major and minor findings of each file.
 

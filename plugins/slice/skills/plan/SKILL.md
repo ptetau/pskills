@@ -19,7 +19,7 @@ effort: medium
 ## Outputs
 
 - `slice/NNN-<name>/slices.md` from `${CLAUDE_PLUGIN_ROOT}/templates/slices.md`. Read by `domain`, `build`, agents, and `slice.py`. Each slice (`S1`, `S2`) has a story, `Requirements:`, acceptance lines, layers, and `Status: planned`.
-- The reply lists the slices, and names `/slice:domain`.
+- Reply: the slices, and what `slice.py next` prints.
 
 ## Constraints
 

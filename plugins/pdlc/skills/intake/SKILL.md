@@ -24,11 +24,11 @@ One intent's requirements are in their right specs, as `proposed`. No code.
 
 ## Outputs
 
-- Intent: `Status: specifying`, and its "Requirements". Handoff `intake → ready`. Use
+- Intent: `Status: specifying`, and its "Requirements". Use
   `pdlc.py intent IN-xxxx --status specifying --req …`,
-  `pdlc.py handoff IN-xxxx intake ready`, and `pdlc.py commit specify IN-xxxx`. After
+  `pdlc.py handoff IN-xxxx intake`, and `pdlc.py commit specify IN-xxxx`. After
   three `pdlc.py handoff` failures: handoff `intake → user` with `open` {reason, decide, recommend}, the problems in `reason`, commit.
-- Reply: what intake wrote. Next: `/pdlc:ready`.
+- Reply: what intake wrote, and what `pdlc.py next` prints.
 
 ## Constraints
 

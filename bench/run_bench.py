@@ -4,6 +4,8 @@
 Commands:
   run_bench.py init-fixture      run /pdlc:init once and keep its pdlc/ folder in the fixture
   run_bench.py e2e --label L     run the scripted intent through /pdlc:ship, one run
+                                 With `--harness slice`, run it through /slice:run, and answer the
+                                 spec questions from a script. `--dry-run` prints the plan only.
   run_bench.py rebuild SOURCE    build the app again from the specs alone, and score it
   run_bench.py vetrun --project P [--root W] --prompt T [--reply R ...]
                                  run one /vet prompt in a prepared project with the plugin and its
@@ -43,6 +45,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 FIXTURE = HERE / "fixture-app"
 DEFAULT_PLUGIN = REPO / "plugins" / "pdlc"
+SLICE_PLUGIN = REPO / "plugins" / "slice"
+HARNESSES = ("pdlc", "slice")
 TOOLS_CACHE = Path(os.environ.get("PDLC_BENCH_TOOLS", Path.home() / ".cache" / "pdlc-bench" / "tools"))
 
 MODEL = "claude-sonnet-5-5"
@@ -236,6 +240,16 @@ def claude_command(prompt, plugin, extra=(), tools=()):
     ]
 
 
+def session_command(prompt, plugin, extra=(), tools=(), persist=False, budget_usd=None):
+    """The full command of one session that run_claude starts. A dry run prints it."""
+    command = claude_command(prompt, plugin, extra, tools)
+    if persist:
+        command.remove("--no-session-persistence")
+    if budget_usd:
+        command += ["--max-budget-usd", str(budget_usd)]
+    return command
+
+
 def session_env(cwd):
     """The environment of a session that starts in `cwd`. PWD and OLDPWD name `cwd`, not the folder of the bench."""
     return {**os.environ, "PWD": str(cwd), "OLDPWD": str(cwd)}
@@ -247,11 +261,7 @@ def run_claude(prompt, cwd, plugin, log_path, timeout=3600, budget_usd=None, ext
 
     With `persist`, the session is saved, so that a later call can continue it with `--resume`.
     """
-    command = claude_command(prompt, plugin, extra, tools)
-    if persist:
-        command.remove("--no-session-persistence")
-    if budget_usd:
-        command += ["--max-budget-usd", str(budget_usd)]
+    command = session_command(prompt, plugin, extra, tools, persist, budget_usd)
     started = time.time()
     proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, text=True, bufsize=1, env=env)
@@ -323,8 +333,8 @@ WORK_WORDS = ("git commit", "git add", "unittest", "pytest", "npm ", "node ",
               "python3 -")
 
 
-def stage_name(skill):
-    return skill.split(":")[-1] if skill else "ship"
+def stage_name(skill, top="ship"):
+    return skill.split(":")[-1] if skill else top
 
 
 def agent_stage(label, prompt, current):
@@ -355,21 +365,23 @@ def agent_stage(label, prompt, current):
     return serves[0] if serves else None
 
 
-def stage_from_call(name, args, current=None):
+def stage_from_call(name, args, current=None, top="ship", skill_file=SKILL_FILE):
     """The stage that a top-level tool call starts, or None.
 
     The Skill tool names its stage. A read of one skill file also starts that stage. A
     command that reads several skill files at once reads ahead, so it starts no stage.
     An agent call starts the stage of its agent, unless the current stage uses that agent.
+    `top` is the stage of a Skill call with no skill name, and `skill_file` finds the stage of a
+    skill file. The defaults are those of pdlc. See harness_stages.
     """
     if name == "Skill":
-        return stage_name(args.get("skill"))
+        return stage_name(args.get("skill"), top)
     if name in ("Agent", "Task"):
         return agent_stage(args.get("subagent_type"), args.get("prompt"), current)
     text = args.get("file_path") or args.get("command") or ""
     if "record_gif" in text:
         return "show"
-    found = set(SKILL_FILE.findall(text))
+    found = set(skill_file.findall(text))
     if len(found) == 1 and (name == "Read" or "cat" in text.split()[:1] or text.startswith("cat ")):
         return found.pop()
     return None
@@ -396,17 +408,18 @@ def is_waiting(blocks):
     return True
 
 
-def analyse(items):
+def analyse(items, top="ship", skill_file=SKILL_FILE):
     """Split a run into stages. Return totals and one entry per stage.
 
     A stage starts when the top-level session calls its skill. A message from an agent counts
     toward the stage of its agent type, under the name of the agent. A reviewer counts toward
     tests when its packet is for the tests remit, and toward verify otherwise.
+    The run starts in the stage `top`. harness_stages gives `top` and `skill_file` of a harness.
     """
     messages = {}
     order = []
-    stage = "ship"
-    visits = [(0.0, "ship")]  # (time, stage) each time the main session moves to another stage
+    stage = top
+    visits = [(0.0, top)]  # (time, stage) each time the main session moves to another stage
     stage_end = {}
     agent_of = {}
     agent_remit = {}
@@ -432,7 +445,7 @@ def analyse(items):
                     continue
                 name, args = block.get("name"), block.get("input") or {}
                 if parent is None:
-                    started = stage_from_call(name, args, stage)
+                    started = stage_from_call(name, args, stage, top, skill_file)
                     if started:
                         if started != stage:
                             visits.append((t, started))
@@ -729,14 +742,30 @@ def fixture_probes(project, fixture):
     return run_probes(project) if fixture == "wordfreq" else todo_probes(project, fixture)
 
 
+# The scripted answers of a slice run to the questions of /slice:spec, in order. Each answer
+# gives the facts of the fixture, and takes the recommended answer for each other question.
+SLICE_ANSWERS = {
+    "wordfreq": ("Keep the stack of the project: Python 3 with the standard library only, and unittest. "
+                 "The app code is in `wordfreq/`, and the acceptance tests go in `tests/`. The test command "
+                 "is `python3 -m unittest discover -s tests -v`, with the result format unittest. Use no "
+                 "security scan. For each other question, take the recommended answer.",),
+    "todo-rust": ("Keep the stack of the project: Rust with the standard library only, and no new crate. "
+                  "The app code is in `src/`, and the acceptance tests go in `tests/`. Use no security "
+                  "scan. For each other question, take the recommended answer.",),
+    "todo-clojure": ("Keep the stack of the project: Clojure 1.11 with the Java standard library, and "
+                     "clojure.test. The app code is in `src/`, and the tests go in `test/`. Use no "
+                     "security scan. For each other question, take the recommended answer.",),
+}
+
 # Each fixture app: its source, its intent, and how the bench checks the result. "tools" are the
-# Bash commands that a run of pdlc needs beyond ALLOWED_TOOLS.
+# Bash commands that a run of pdlc needs beyond ALLOWED_TOOLS. "slice_answers" are the scripted
+# answers of a slice run.
 FIXTURES = {
     "wordfreq": {"app": FIXTURE, "intent": INTENT, "probes": len(PROBES), "tools": (),
                  "check_pattern": r"unittest|pytest",
                  "lint": ["ruff", "check", "--no-cache", "--output-format", "concise", "--extend-exclude", "pdlc", "."],
                  "lint_pattern": r"^\S+:\d+:\d+: ", "compile": [sys.executable, "-m", "compileall", "-q", "wordfreq"],
-                 "noop": "pass"},
+                 "noop": "pass", "slice_answers": SLICE_ANSWERS["wordfreq"]},
     "todo-rust": {"app": HERE / "fixtures" / "todo-rust", "intent": TODO_INTENT, "probes": 8,
                   "check_pattern": r"cargo test|rustc[^|;&]*--test|acceptance-bin",
                   "build_pattern": r"cargo (build|run|check)|\brustc\b",
@@ -745,14 +774,14 @@ FIXTURES = {
                   "tools": ("cargo", "rustc", "rustfmt"),
                   "lint": ["cargo", "clippy", "--quiet", "--all-targets", "--message-format=short"],
                   "lint_pattern": r"^\S+:\d+:\d+: (warning|error)", "compile": ["cargo", "build", "--quiet"],
-                  "noop": ""},
+                  "noop": "", "slice_answers": SLICE_ANSWERS["todo-rust"]},
     "todo-clojure": {"app": HERE / "fixtures" / "todo-clojure", "intent": TODO_INTENT, "probes": 8,
                      "check_pattern": r"todo\.run-tests|clojure\.test|run-tests",
                      "unit": ["clojure", "-cp", "src:test", "-m", "todo.run-tests"],
                      "count": r"^Ran (\d+) tests containing",
                      "start": ["clojure", "-cp", "src", "-m", "todo.main"],
                      "compile": ["clojure", "-cp", "src", "-e", "(require 'todo.main)"],
-                     "tools": ("clojure", "java"), "noop": ""},
+                     "tools": ("clojure", "java"), "noop": "", "slice_answers": SLICE_ANSWERS["todo-clojure"]},
 }
 
 
@@ -1809,6 +1838,171 @@ def command_rebuild(args, builder=None):
     return result
 
 
+# ---------------------------------------------------------------- running slice
+
+# The prompt of a slice run, before the intent. The replies after each turn follow slice_reply.
+SLICE_PROMPT = "/slice:run "
+SLICE_CONFIRM = ("Take the recommended answer for each open question. The summary is correct: "
+                 "ratify the spec, and continue the run.")
+SLICE_CONTINUE = "Continue the run."
+SLICE_MAX_TURNS = 8
+# A headless session cannot show the picker of AskUserQuestion. Without the tool, /slice:spec asks
+# in its reply, and the turn ends, so the script can answer.
+SLICE_EXTRA = ("--disallowedTools", "AskUserQuestion")
+
+
+def slice_stages(plugin):
+    """The stages of a slice run: "run", then the stage IDs of the workflow.json of the plugin."""
+    flow = json.loads((Path(plugin) / "workflow.json").read_text())
+    return ("run",) + tuple(stage["id"] for stage in flow["stages"])
+
+
+def harness_stages(harness, plugin=None):
+    """The keyword arguments of analyse for a harness: the first stage, and the skill-file pattern."""
+    if harness != "slice":
+        return {"top": "ship", "skill_file": SKILL_FILE}
+    stages = slice_stages(plugin or SLICE_PLUGIN)
+    return {"top": stages[0], "skill_file": re.compile(r"skills/(%s)/SKILL\.md" % "|".join(stages))}
+
+
+def slice_next(project, plugin):
+    """The line that `slice.py next` prints for the project. It starts no model."""
+    try:
+        done = subprocess.run([sys.executable, str(Path(plugin) / "bin" / "slice.py"), "--root", str(project), "next"],
+                              capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as error:
+        return "error: %r" % error
+    lines = done.stdout.strip().splitlines()
+    if done.returncode != 0 or not lines:
+        return "error: %s" % (done.stderr.strip() or "slice.py next printed nothing")[:300]
+    return lines[0].strip()
+
+
+def slice_reply(line, sent, answers):
+    """The scripted reply after a turn, from the line of `slice.py next`. None ends the run.
+
+    At the spec stage, the reply is the next answer that is not sent yet, then SLICE_CONFIRM.
+    After `done`, a stopped slice, or an error of slice.py, the run ends.
+    """
+    if line == "spec":
+        return answers[sent] if sent < len(answers) else SLICE_CONFIRM
+    if line == "done" or line.startswith(("stop ", "error")):
+        return None
+    return SLICE_CONTINUE
+
+
+def slice_extra(session, forward=False):
+    """The extra flags of one turn of a slice run. A turn after the first one continues `session`."""
+    return [*SLICE_EXTRA, *(["--forward-subagent-text"] if forward else []),
+            *(["--resume", session] if session else [])]
+
+
+def merge_results(results):
+    """One result event from the result events of several turns: the sums, and the last reason."""
+    merged = {"type": "result", "total_cost_usd": 0.0, "duration_ms": 0, "num_turns": 0, "is_error": False,
+              "modelUsage": {}, "subagent_stats": {"spawned": 0}}
+    for result in results:
+        merged["total_cost_usd"] += result.get("total_cost_usd") or 0.0
+        merged["duration_ms"] += result.get("duration_ms") or 0
+        merged["num_turns"] += result.get("num_turns") or 0
+        merged["is_error"] = merged["is_error"] or bool(result.get("is_error"))
+        merged["subagent_stats"]["spawned"] += (result.get("subagent_stats") or {}).get("spawned") or 0
+        for key in ("terminal_reason", "session_id", "result"):
+            if key in result:
+                merged[key] = result[key]
+        for model, info in (result.get("modelUsage") or {}).items():
+            into = merged["modelUsage"].setdefault(model, {})
+            for key, value in info.items():
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    into[key] = into.get(key, 0) + value
+    return merged
+
+
+def join_turns(turns, walls):
+    """The events of all turns of one run as one stream, for analyse.
+
+    The time of each event counts from the start of the run: a turn starts after the wall time
+    of the turns before it. The result events of the turns become one result at the end.
+    """
+    items, results, offset = [], [], 0.0
+    for events, wall in zip(turns, walls):
+        for item in events:
+            if item["e"].get("type") == "result":
+                results.append(item["e"])
+            else:
+                items.append({"t": round(item["t"] + offset, 2), "e": item["e"]})
+        offset += wall
+    if results:
+        items.append({"t": round(offset, 2), "e": merge_results(results)})
+    return items
+
+
+def make_slice_project(dest, fixture):
+    """A fresh git repository from the fixture, with no pdlc folder. /slice:spec makes slice/."""
+    project = make_project(dest, None, with_pdlc=False, fixture=fixture)
+    git(project, "config", "commit.gpgsign", "false")
+    return project
+
+
+def run_slice(prompt, project, plugin, out_dir, number, fixture, timeout, budget, forward=False):
+    """Run /slice:run in turns, and answer after each turn with slice_reply.
+
+    Each turn continues the session of the first one. The budget and the timeout cover all turns.
+    Returns (the events of each turn, the wall time of each turn, stderr).
+    """
+    turns, walls, errors = [], [], []
+    session, text, sent, spent = None, prompt, 0, 0.0
+    answers = FIXTURES[fixture]["slice_answers"]
+    for turn in range(1, SLICE_MAX_TURNS + 1):
+        time_left = timeout - sum(walls)
+        budget_left = round(budget - spent, 2) if budget else None
+        if time_left <= 0 or (budget and budget_left <= 0):
+            break
+        log = Path(out_dir) / ("run%d.turn%d.stream.jsonl" % (number, turn))
+        events, wall, err = run_claude(text, project, plugin, log, timeout=time_left, budget_usd=budget_left,
+                                       extra=slice_extra(session, forward), tools=FIXTURES[fixture]["tools"],
+                                       env=session_env(project), persist=True)
+        turns.append(events)
+        walls.append(wall)
+        errors.append(err)
+        result = next((item["e"] for item in reversed(events) if item["e"].get("type") == "result"), {})
+        spent += result.get("total_cost_usd") or 0.0
+        session = session or session_id_of(events)
+        if not session or result.get("is_error"):
+            break
+        line = slice_next(project, plugin)
+        text = slice_reply(line, sent, answers)
+        if text is None:
+            break
+        if line == "spec":
+            sent += 1
+    return turns, walls, "".join(errors)
+
+
+def inspect_slice(project, fixture, plugin):
+    """Read what a slice run left in the project, in the shape that summarise and gate read.
+
+    The merge check is "ok" only when `slice.py next` prints done.
+    """
+    project = Path(project)
+    line = slice_next(project, plugin)
+    subjects = git(project, "log", "--all", "--reverse", "--format=%s").stdout.splitlines()
+    out = {"next": line, "slices": [s for s in subjects if re.match(r"Slice S\d+:", s)],
+           "dirty": bool(git(project, "status", "--porcelain").stdout.strip()),
+           "stops": [line] if line.startswith("stop ") else [],
+           "merge_check": {"slice": ["ok   done" if line == "done" else "FAIL " + line]},
+           "verify_rounds": None}
+    done = subprocess.run([sys.executable, str(Path(plugin) / "bin" / "slice.py"), "--root", str(project),
+                           "outcomes", "--json"], capture_output=True, text=True, timeout=120)
+    try:
+        out["outcomes"] = json.loads(done.stdout)
+    except ValueError:
+        out["outcomes"] = {"error": (done.stderr or done.stdout).strip()[:300]}
+    out["unit"] = unit_checks(project, fixture)
+    out["probes"] = fixture_probes(project, fixture)
+    return out
+
+
 # ---------------------------------------------------------------- the commands
 
 
@@ -1828,47 +2022,134 @@ def collect_shiplog(project, out_dir, number, plugin):
     return done.stdout.strip() or done.stderr.strip() or None
 
 
+def e2e_plugin(args):
+    """The plugin of an e2e run: --plugin, else the plugin of the harness."""
+    harness = getattr(args, "harness", "pdlc")
+    return Path(args.plugin or (SLICE_PLUGIN if harness == "slice" else DEFAULT_PLUGIN)).resolve()
+
+
+def e2e_plan(args, plugin):
+    """The plan of an e2e run as text: the setup, each command, the scripted replies, and the records."""
+    harness = getattr(args, "harness", "pdlc")
+    fixture = FIXTURES[args.fixture]
+    intent = getattr(args, "intent", None) or fixture["intent"]
+    lines = ["Dry run: no claude process starts, no project is made, and no file is written.", "",
+             "harness: %s" % harness,
+             "plugin: %s" % plugin,
+             "fixture: %s (%s)" % (args.fixture, fixture["app"]),
+             "model: %s, effort %s" % (MODEL, EFFORT),
+             "runs: %d, each in a new temporary folder" % args.runs,
+             "limits of each run: $%.2f and %d s" % (args.budget, args.timeout),
+             "results: %s" % (Path(args.out) / (args.label or "<label>")), ""]
+    if harness == "slice":
+        first = session_command(SLICE_PROMPT + intent, plugin, slice_extra(None, args.forward), fixture["tools"],
+                                persist=True, budget_usd=args.budget)
+        lines += ["project: a copy of the fixture with no pdlc/ folder, committed as \"Seed\" on main.",
+                  "turn 1:", "  " + shlex.join(first),
+                  "after each turn: python3 %s --root <project> next" % (Path(plugin) / "bin" / "slice.py"),
+                  "  The line that it prints selects the reply:"]
+        lines += ["  spec, answer %d: %s" % (n, answer) for n, answer in enumerate(fixture["slice_answers"], 1)]
+        lines += ["  spec, after the answers: %s" % SLICE_CONFIRM,
+                  "  plan, domain, or build Sn: %s" % SLICE_CONTINUE,
+                  "  done, stop Sn, or an error: the run ends.",
+                  "next turns: the same command, with the reply as the prompt, the budget that is left, and "
+                  "--resume <session>. At most %d turns." % SLICE_MAX_TURNS,
+                  "records: run<N>.json (totals, stages, outcome), run<N>.stream.jsonl (all turns), "
+                  "run<N>.turn<T>.stream.jsonl, e2e.json"]
+    else:
+        command = session_command("/pdlc:ship defaults " + intent, plugin,
+                                  ("--forward-subagent-text",) if args.forward else (), fixture["tools"],
+                                  budget_usd=args.budget)
+        lines += ["project: a copy of the fixture with its pdlc/ folder, brought up to the plugin by its "
+                  "upgrade.py, committed as \"Set up pdlc\" on main.",
+                  "command:", "  " + shlex.join(command),
+                  "records: run<N>.json (totals, stages, outcome), run<N>.stream.jsonl, run<N>.shiplog.jsonl, "
+                  "e2e.json"]
+    return "\n".join(lines)
+
+
+def e2e_pdlc_run(args, plugin, out_dir, number):
+    """One run of /pdlc:ship. Returns (analysis, project, events)."""
+    work = Path(tempfile.mkdtemp(prefix="pdlc-bench-"))
+    fixture = FIXTURES[args.fixture]
+    project = make_project(work / "app", plugin, fixture=args.fixture)
+    log = out_dir / ("run%d.stream.jsonl" % number)
+    events, wall, err = run_claude("/pdlc:ship defaults " + (getattr(args, "intent", None) or fixture["intent"]), project, plugin, log,
+                                   timeout=args.timeout, budget_usd=args.budget,
+                                   extra=("--forward-subagent-text",) if args.forward else (),
+                                   tools=fixture["tools"])
+    analysis = analyse(events)
+    analysis["wall_s"] = wall
+    try:
+        analysis["outcome"] = inspect_project(project, args.fixture)
+    except Exception as error:  # keep the run: its stream and its cost are already paid for
+        analysis["outcome"] = {"error": repr(error), "probes": {"passed": 0, "total": fixture["probes"], "failed": []},
+                               "unit": {"ok": False, "ran": 0}}
+    analysis["stderr"] = err[-500:]
+    analysis["project"] = str(project)
+    return analysis, project, events
+
+
+def e2e_slice_run(args, plugin, out_dir, number):
+    """One run of /slice:run, in turns. Returns (analysis, project, events of all turns)."""
+    work = Path(tempfile.mkdtemp(prefix="slice-bench-"))
+    fixture = FIXTURES[args.fixture]
+    project = make_slice_project(work / "app", args.fixture)
+    prompt = SLICE_PROMPT + (getattr(args, "intent", None) or fixture["intent"])
+    turns, walls, err = run_slice(prompt, project, plugin, out_dir, number, args.fixture, args.timeout, args.budget,
+                                  args.forward)
+    events = join_turns(turns, walls)
+    (out_dir / ("run%d.stream.jsonl" % number)).write_text("".join(json.dumps(item) + "\n" for item in events))
+    analysis = analyse(events, **harness_stages("slice", plugin))
+    analysis["wall_s"] = round(sum(walls), 1)
+    analysis["calls"] = len(turns)
+    try:
+        analysis["outcome"] = inspect_slice(project, args.fixture, plugin)
+    except Exception as error:  # keep the run: its stream and its cost are already paid for
+        analysis["outcome"] = {"error": repr(error), "probes": {"passed": 0, "total": fixture["probes"], "failed": []},
+                               "unit": {"ok": False, "ran": 0}}
+    analysis["stderr"] = err[-500:]
+    analysis["project"] = str(project)
+    return analysis, project, events
+
+
 def command_e2e(args):
-    plugin = Path(args.plugin).resolve()
+    """Run the intent of the fixture end to end with the harness, or print the plan with --dry-run."""
+    harness = getattr(args, "harness", "pdlc")
+    plugin = e2e_plugin(args)
+    if getattr(args, "dry_run", False):
+        print(e2e_plan(args, plugin))
+        return None
     out_dir = Path(args.out) / args.label
     out_dir.mkdir(parents=True, exist_ok=True)
     runs = []
     for number in range(1, args.runs + 1):
-        work = Path(tempfile.mkdtemp(prefix="pdlc-bench-"))
-        fixture = FIXTURES[args.fixture]
-        project = make_project(work / "app", plugin, fixture=args.fixture)
-        log = out_dir / ("run%d.stream.jsonl" % number)
-        events, wall, err = run_claude("/pdlc:ship defaults " + (getattr(args, "intent", None) or fixture["intent"]), project, plugin, log,
-                                       timeout=args.timeout, budget_usd=args.budget,
-                                       extra=("--forward-subagent-text",) if args.forward else (),
-                                       tools=fixture["tools"])
-        analysis = analyse(events)
-        analysis["wall_s"] = wall
-        try:
-            analysis["outcome"] = inspect_project(project, args.fixture)
-        except Exception as error:  # keep the run: its stream and its cost are already paid for
-            analysis["outcome"] = {"error": repr(error), "probes": {"passed": 0, "total": fixture["probes"], "failed": []},
-                                   "unit": {"ok": False, "ran": 0}}
-        analysis["stderr"] = err[-500:]
-        analysis["project"] = str(project)
+        if harness == "slice":
+            analysis, project, events = e2e_slice_run(args, plugin, out_dir, number)
+        else:
+            analysis, project, events = e2e_pdlc_run(args, plugin, out_dir, number)
         try:
             import metrics
             analysis["metrics"] = metrics.measure_stream(events, args.fixture)
-            analysis["metrics"]["git"] = metrics.measure_project(project, args.fixture)
-            analysis["metrics"]["quality"] = metrics.measure_quality(project, args.fixture)
-            analysis["metrics"]["strength"] = metrics.measure_strength(project, args.fixture)
+            if harness == "pdlc":  # the other measures read the pdlc records of the project
+                analysis["metrics"]["git"] = metrics.measure_project(project, args.fixture)
+                analysis["metrics"]["quality"] = metrics.measure_quality(project, args.fixture)
+                analysis["metrics"]["strength"] = metrics.measure_strength(project, args.fixture)
         except Exception as error:  # the measures add detail; a fault in them must not lose the run
             analysis["metrics"] = {"error": repr(error)}
-        try:
-            analysis["shiplog"] = collect_shiplog(project, out_dir, number, plugin)
-        except Exception as error:  # the log adds detail; a fault here must not lose the run
-            analysis["shiplog"] = "copy failed: %r" % error
+        if harness == "pdlc":
+            try:
+                analysis["shiplog"] = collect_shiplog(project, out_dir, number, plugin)
+            except Exception as error:  # the log adds detail; a fault here must not lose the run
+                analysis["shiplog"] = "copy failed: %r" % error
         runs.append(analysis)
         (out_dir / ("run%d.json" % number)).write_text(json.dumps(analysis, indent=1))
         print("run %d: $%.2f, %ss, probes %s/%s" % (number, analysis["totals"]["cost_usd"], analysis["wall_s"],
               analysis["outcome"]["probes"]["passed"], analysis["outcome"]["probes"]["total"]))
     summary = {"label": args.label, "plugin_commit": git(plugin, "rev-parse", "--short", "HEAD").stdout.strip(),
                "model": MODEL, "effort": EFFORT, "fixture": args.fixture, "runs": runs}
+    if harness == "slice":
+        summary["harness"] = "slice"
     (out_dir / "e2e.json").write_text(json.dumps(summary, indent=1))
     return summary
 
@@ -2174,6 +2455,8 @@ def command_recheck(args):
         if stage:
             entry = run["outcome"].get("entry") or entry_commit(project, stage_table(snapshot)[stage][0])
             run["outcome"] = stage_outcome(stage, check_stage(project, stage, entry, snapshot), entry)
+        elif summary.get("harness") == "slice":
+            run["outcome"] = inspect_slice(project, summary.get("fixture", "wordfreq"), SLICE_PLUGIN)
         else:
             run["outcome"] = inspect_project(project)
         (folder / ("run%d.json" % number)).write_text(json.dumps(run, indent=1))
@@ -2188,7 +2471,7 @@ def command_reanalyse(args):
     for number, run in enumerate(summary["runs"], 1):
         stream = folder / ("run%d.stream.jsonl" % number)
         items = [json.loads(line) for line in stream.read_text().splitlines() if line.strip()]
-        fresh = analyse(items)
+        fresh = analyse(items, **harness_stages(summary.get("harness", "pdlc")))
         for key in ("totals", "stages", "waiting"):
             run[key] = fresh[key]
         (folder / ("run%d.json" % number)).write_text(json.dumps(run, indent=1))
@@ -2403,13 +2686,21 @@ def build_parser():
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("e2e", "init-fixture"):
         p = sub.add_parser(name)
-        p.add_argument("--plugin", default=str(DEFAULT_PLUGIN))
+        if name == "e2e":
+            p.add_argument("--plugin", help="default: plugins/pdlc, or plugins/slice with --harness slice")
+        else:
+            p.add_argument("--plugin", default=str(DEFAULT_PLUGIN))
         p.add_argument("--timeout", type=int, default=3600)
         p.add_argument("--budget", type=float, default=20.0, help="stop a run at this many dollars")
         p.add_argument("--fixture", default="wordfreq", choices=sorted(FIXTURES),
                        help="the app to run pdlc on (bench/fixture-app, or a folder in bench/fixtures)")
         if name == "e2e":
-            p.add_argument("--label", required=True)
+            p.add_argument("--label", help="the name of the result folder. A run needs it, and a dry run does not")
+            p.add_argument("--harness", default="pdlc", choices=HARNESSES,
+                           help="pdlc runs /pdlc:ship. slice runs /slice:run, and answers the spec questions "
+                                "from a script (default: %(default)s)")
+            p.add_argument("--dry-run", action="store_true",
+                           help="print the plan and the commands of the run. Start no claude process, and spend nothing")
             p.add_argument("--runs", type=int, default=1)
             p.add_argument("--intent", help="the intent to ship, in place of the intent of the fixture")
             p.add_argument("--out", default=str(HERE / "results"))
@@ -2482,7 +2773,10 @@ def build_parser():
 
 
 def main(argv=None):
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "e2e" and not args.label and not args.dry_run:
+        parser.error("e2e needs --label, except with --dry-run")
     if args.command == "prepare":
         command_prepare(args)
         return 0

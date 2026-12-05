@@ -1,23 +1,36 @@
 #!/usr/bin/env python3
 """pdlc role guard. Claude Code runs this before every file tool call.
 
-It keeps pdlc's agents in their lanes:
-  - pdlc:test-writer reads only pdlc/ specs and checks, and writes only checks. It does
-    not see app code or a review. A Glob counts as a read of each folder that its pattern
-    can list, so a pattern from the project root that names only those folders is fine.
-  - pdlc:builder never edits checks or pdlc/ files.
-  - pdlc:reviewer reads only review packets and frames, and writes only its result.
-  - pdlc:recon never writes.
-It leaves everyone else alone, including the main session.
+It keeps pdlc's agents in their lanes. The lanes are in the workflow schema, not here: the
+roles, the path sets, and the barriers of workflow.roles.json (see FORMAT.md of the engine).
+  - The agent type of the call gives its role (the "agent" of the role). An agent with no
+    role, and the main session, are left alone.
+  - A call can read a path when the path is in a "read" set of the role, and write it when
+    it is in a "write" set.
+  - A barrier of the role always wins. A barrier that denies "read" also denies a write.
+    The guard takes a barrier's path set from the default workflow, so a project override
+    cannot empty it. The engine refuses an override that gives a role a barrier's set.
+  - A path outside the project is in a "globs" set only when a glob matches its relative
+    name ("../x"), and in a "config" set only on the deny side of a barrier.
+  - A reviewer may not search (Glob or Grep): it reads only its packet and the frames.
+If the workflow cannot load, or an override breaks a barrier, each pdlc agent is blocked.
 
-The project is the nearest folder holding pdlc/config.md. The guard looks for that folder
-from the file first, then from the agent's working folder. So the lanes hold wherever the
-agent started. A check is a file in a check folder ("check folders:" in pdlc/config.md) or
-an acceptance file. An acceptance file matches "acceptance file:" in pdlc/config.md, or
-its name holds "acceptance" and an intent ID (acceptance_IN_0001.py, IN-0001.acceptance.js).
+The guard loads the engine and the workflow from pdlc/bin/ of the project when the copy is
+there, else from this plugin. The override is pdlc/workflow.json. The project is the nearest
+folder holding pdlc/config.md. The guard looks for that folder from the file first, then
+from the agent's working folder. So the lanes hold wherever the agent started.
+
+A path set has "globs" (relative to the project; "*" stays in one folder, "**" crosses
+folders) or "config", a field of pdlc/config.md:
+  - "check folders": a file in one of the folders.
+  - "acceptance file": a file that matches the path of the line ("{intent}" stands for any
+    intent ID), or whose name holds "acceptance" and an intent ID (acceptance_IN_0001.py,
+    IN-0001.acceptance.js).
+A Glob counts as a read of each folder that its pattern can list.
 Exit 2 blocks the call.
 Set PDLC_GUARD_LOG to a file path to log every decision.
 """
+import importlib.util
 import json
 import os
 import re
@@ -25,13 +38,16 @@ import sys
 
 READS = {"Read", "Glob", "Grep"}
 WRITES = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
+SEARCHES = {"Glob", "Grep"}
 DEFAULT_CHECK_FOLDERS = ["test", "tests", "spec", "__tests__"]
 # A file name that holds the word "acceptance" and an intent ID is an acceptance file, also
 # when pdlc/config.md has no "acceptance file:" line.
 ACCEPTANCE_NAME = re.compile(r"(?=.*acceptance)(?=.*(?<![a-z0-9])in[-_]?\d{4}(?!\d))", re.I)
-# The folders of the reviews: one for each change, and one for the acceptance checks of each
-# intent.
-REVIEW = r"pdlc/(?:changes|acceptance)/[^/]+/review/"
+# The fields of pdlc/config.md that a path set can name.
+CONFIG_FIELDS = ("check folders", "acceptance file")
+# The roles that read only single files, so they may not search.
+NO_SEARCH = {"reviewer"}
+PLUGIN_BIN = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "skills", "init", "references", "bin")
 
 
 def project_root(path):
@@ -48,7 +64,8 @@ def project_root(path):
 
 def config(root):
     try:
-        return open(os.path.join(root, "pdlc", "config.md")).read()
+        with open(os.path.join(root, "pdlc", "config.md")) as text:
+            return text.read()
     except OSError:
         return None
 
@@ -78,11 +95,93 @@ def acceptance_file(root):
     return re.compile("^%s$" % r"IN[-_]?\d+".join(re.escape(part) for part in parts), re.I)
 
 
-def is_check(path, root, checks, acceptance):
-    """True when the path is a check: in a check folder, or an acceptance file."""
-    name = rel(path, root)
-    return (inside(path, root, *checks) or bool(acceptance and acceptance.match(name))
-            or bool(ACCEPTANCE_NAME.match(os.path.basename(path))))
+# ---------------------------------------------------------------------------------------------
+# The workflow: the engine, the roles, and the path sets
+
+class Policy:
+    """The lanes of one project, from its effective workflow."""
+
+    def __init__(self, root):
+        self.root = root
+        self.error = None
+        self.by_agent = {}
+        self.config_values = {}
+        try:
+            self.load()
+        except Exception as error:  # A broken workflow or engine blocks: the guard fails closed.
+            self.error = "%s: %s" % (type(error).__name__, error)
+
+    def load(self):
+        here = os.path.join(self.root, "pdlc", "bin")
+        bin_dir = here if all(os.path.isfile(os.path.join(here, name))
+                              for name in ("workflow.py", "workflow.json")) else PLUGIN_BIN
+        spec = importlib.util.spec_from_file_location("pdlc_guard_workflow", os.path.join(bin_dir, "workflow.py"))
+        engine = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(engine)
+        default = os.path.join(bin_dir, "workflow.json")
+        data = engine.load(default, os.path.join(self.root, "pdlc", "workflow.json"))
+        base = engine.default_layer(default)
+        self.paths = data.get("paths", {})
+        # A barrier and the agent of a role come from the default workflow, so an override can
+        # neither empty a barrier's path set nor move a protected agent off its role.
+        self.barrier_paths = dict(self.paths, **base.get("paths", {}))
+        self.roles = data.get("roles", {})
+        self.barriers = data.get("barriers", [])
+        for spec in list(self.paths.values()) + list(self.barrier_paths.values()):
+            if "config" in spec and spec["config"] not in CONFIG_FIELDS:
+                raise ValueError("no path set can read the config field %r" % spec["config"])
+        for barrier in self.barriers:
+            if barrier.get("paths") not in self.barrier_paths:
+                raise ValueError("barrier %s names the unknown path set %s" % (barrier.get("id"), barrier.get("paths")))
+        for source in (data.get("roles", {}), base.get("roles", {})):
+            for name, role in source.items():
+                if role.get("agent"):
+                    self.by_agent[role["agent"]] = name
+
+    def has(self, sets, name, path, deny_side):
+        """True when the path is in the path set `name` of `sets`."""
+        spec = sets.get(name)
+        if spec is None:
+            return False
+        outside = rel(path, self.root).startswith("../")
+        if "config" in spec:
+            return (deny_side or not outside) and self.in_config(spec["config"], path)
+        return any(glob_match(glob, rel(path, self.root)) for glob in spec.get("globs", []))
+
+    def in_config(self, field, path):
+        """True when the path is in the path set of a config field: a check folder, or an
+        acceptance file."""
+        if field not in self.config_values:
+            read = check_folders if field == "check folders" else acceptance_file
+            self.config_values[field] = read(self.root)
+        value = self.config_values[field]
+        if field == "check folders":
+            return inside(path, self.root, *value)
+        return bool(value and value.match(rel(path, self.root))) or \
+            bool(ACCEPTANCE_NAME.match(os.path.basename(path)))
+
+
+def glob_match(glob, name):
+    """True when the relative name matches the glob. "*" and "?" stay in one folder, "**" crosses
+    folders."""
+    out, i = [], 0
+    while i < len(glob):
+        if glob.startswith("**/", i):
+            out.append("(?:.*/)?")
+            i += 3
+        elif glob.startswith("**", i):
+            out.append(".*")
+            i += 2
+        elif glob[i] == "*":
+            out.append("[^/]*")
+            i += 1
+        elif glob[i] == "?":
+            out.append("[^/]")
+            i += 1
+        else:
+            out.append(re.escape(glob[i]))
+            i += 1
+    return re.fullmatch("".join(out), name) is not None
 
 
 def expand_braces(pattern):
@@ -134,40 +233,48 @@ def decide(call):
     tool = call.get("tool_name") or ""
     cwd = call.get("cwd") or os.getcwd()
     args = call.get("tool_input") or {}
-    if tool not in READS | WRITES or not agent.startswith("pdlc:"):
+    if tool not in READS | WRITES or not agent:
         return True, ""
-    role = agent.split(":", 1)[1]
+    access = "read" if tool in READS else "write"
     home = project_root(cwd) or os.path.realpath(cwd)
+    policies = {}  # One load for each project of this call.
 
     for path in targets(cwd, tool, args):
         root = project_root(path) or home
-        name = rel(path, root)
-        check = is_check(path, root, check_folders(root), acceptance_file(root))
-        if role in ("test-writer", "reviewer") and name.startswith("../"):
-            return False, "%s is outside the project (%s): use the absolute path inside it" % (path, root)
-        in_review = re.match(REVIEW, name)
-        if role == "test-writer":
-            if tool in READS and not ((inside(path, root, "pdlc") and not in_review) or check):
-                return False, "the test writer may not read %s: it writes checks from the spec, without seeing app code" % name
-            if tool in WRITES and not check:
-                return False, "the test writer may only write checks, not %s" % name
-        elif role == "builder":
-            if tool in WRITES and check:
-                return False, "the builder may not change checks (%s); if a check looks wrong, stop and say why" % name
-            if tool in WRITES and inside(path, root, "pdlc"):
-                return False, "the builder may not change pdlc files (%s)" % name
-        elif role == "reviewer":
-            if tool in {"Glob", "Grep"}:
-                return False, "a reviewer reads only its packet; it may not search the project"
-            if tool == "Read" and not (re.match(REVIEW + r"[^/]+/packet\.md$", name)
-                                       or re.match(r"pdlc/changes/[^/]+/frames/[^/]+$", name)):
-                return False, "a reviewer reads only its own packet and the frames, not %s" % name
-            if tool in WRITES and not re.match(REVIEW + r"[^/]+/result\.md$", name):
-                return False, "a reviewer writes only its result.md, not %s" % name
-        elif role == "recon":
-            if tool in WRITES:
-                return False, "recon is read-only"
+        lanes = policies.get(root) or policies.setdefault(root, Policy(root))
+        if lanes.error:
+            if agent.startswith("pdlc:"):
+                return False, ("the workflow of pdlc cannot load, so each pdlc agent is blocked until "
+                               "it is fixed (%s)" % lanes.error)
+            continue
+        role = lanes.by_agent.get(agent)
+        if role is None:
+            continue
+        try:
+            allowed, reason = lane(lanes, role, tool, access, path)
+        except Exception as error:  # A path set that cannot resolve blocks: fail closed.
+            allowed, reason = False, "the workflow of pdlc has a path set that cannot resolve (%s)" % error
+        if not allowed:
+            return False, reason
     return True, ""
+
+
+def lane(lanes, role, tool, access, path):
+    """(allowed, reason) for one role and one path."""
+    name = rel(path, lanes.root)
+    for barrier in lanes.barriers:
+        if barrier.get("role") == role and barrier.get("deny") in ("read", access) and \
+                lanes.has(lanes.barrier_paths, barrier.get("paths"), path, deny_side=True):
+            return False, "the %s may not %s %s: barrier %s. %s" % (
+                role, access, name, barrier.get("id"), barrier.get("note", ""))
+    if role in NO_SEARCH and tool in SEARCHES:
+        return False, "a %s reads only its packet; it may not search the project" % role
+    sets = lanes.roles.get(role, {}).get(access, [])
+    if any(lanes.has(lanes.paths, each, path, deny_side=False) for each in sets):
+        return True, ""
+    if name.startswith("../"):
+        return False, "%s is outside the project (%s): use the absolute path inside it" % (path, lanes.root)
+    return False, "the %s may %s only %s, not %s" % (role, access, ", ".join(sets) or "nothing", name)
 
 
 if __name__ == "__main__":

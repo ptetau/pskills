@@ -102,6 +102,12 @@ class Layout(unittest.TestCase):
         spec.loader.exec_module(mod)
         self.assertEqual(mod.requirement_ids((PLUGIN / "templates/spec.md").read_text()), ["R1"])
 
+    def test_the_workflow_script_names_no_project(self):
+        script = (PLUGIN / "workflows/slice-build.js").read_text()
+        for word in ("Rail", "dotnet", "docs/language.md", ".cs`", "rail-spec"):
+            self.assertNotIn(word, script)
+        self.assertIn("config --json", script)
+
     def test_readme_exists_and_is_short(self):
         self.assertLess(len((PLUGIN / "README.md").read_text().split()), 1000)
 

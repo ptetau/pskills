@@ -71,8 +71,11 @@ rules that all pdlc skills share. Each skill reads this file first, and names it
 
 ## Layout
 
-- `config.md`: the adapters, the check commands and folders, the review remits, the visual
-  settings, and the board columns.
+- `config.md`: the adapters, the check commands and folders, the visual settings, and the
+  board columns.
+- `workflow.json`: the project override of the workflow. The project owns it. It changes
+  only what the project needs, for example the reviews that run, the policy, or a preset.
+  The default is `bin/workflow.json`.
 - `ports/`: what each port does. `adapters/`: how this project does it.
 - `reviews/`: one file for each remit, with what its reviewer judges.
 - `inbox/`: one file for each intent.
@@ -203,9 +206,14 @@ passed `verify`. An independent reviewer judges the recording, and then show pro
 merge.
 
 - Each stage starts from the latest handoff, and ends with a new one from
-  `pdlc.py handoff <ID> <stage> <next> --json FILE|-`, which replaces the old one. Git
-  keeps the history. The sections are in `templates/handoff.md`. The permitted pairs are
-  `NEXT` in `bin/check_handoff.py`.
+  `pdlc.py handoff <ID> <stage> [<next>] --json FILE|-`, which replaces the old one. Git
+  keeps the history. The sections are in `templates/handoff.md`. With no `<next>`, the
+  script writes the `next` of the stage in `bin/workflow.json`. A send-back names a stage
+  of its `sends_back`, and a stop names `user`.
+- The reply of a stage names the step that `pdlc.py next` prints. `pdlc.py next --json`
+  also gives the effective policy of the stage: its role, gates, reviews, and checkpoints.
+  `pdlc/WORKFLOW.md` does not exist: run `python3 pdlc/bin/workflow.py explain
+  pdlc/bin/workflow.json --override pdlc/workflow.json` to see the workflow.
 - The script writes the title, the time, and the section layout. The model gives only the
   content, as JSON. An intent stage gets the "Handoff" of the intent, with the sections as
   `###` headings. A change stage gets `changes/CH-xxxx-name/handoff.md`.
@@ -239,6 +247,14 @@ change spec.
   each such result in the progress log, or in the intent "Notes" for acceptance.
 - A check that fails because a command, a route, or a function does not exist yet counts
   as failing. The error comes from the missing interface, not from a mistake in the check.
+- The policy `test_order` sets the order of the component checks. `pdlc.py next --json`
+  gives it. With `red-first`, the default, the rules above hold, and build needs a
+  `Tests-Locked:` hash.
+- With `blind-after`, the acceptance checks still come first, and build comes before the
+  tests stage. Build counts the acceptance checks, as for `Tests-Locked: acceptance`. Then
+  the test writer writes the component checks without the app code. These checks can pass
+  at once, so the tests stage runs no `pdlc.py red`. The `tests-blind` merge gate makes sure
+  that the tests packet shows no app code.
 - Proof: `pdlc.py red CH-xxxx --record` runs the checks and writes a `Red:` line under
   `Tests-Locked:` in the change spec, and the "Lock tests" commit carries it. The verdict
   is `red` (each new check fails, each other check passes), `red-compile` (the checks do
