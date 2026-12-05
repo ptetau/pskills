@@ -122,6 +122,25 @@ does these steps:
 3. The agent changes the page or the reply. Then the agent asks if the change is for this
    task only, or a rule for all later sessions.
 
+## The rules for skills
+
+The protocol has eight general rules for skills, so that no skill must repeat them. A
+skill keeps only the rules that are special to it, and labels each one as an A2H override.
+
+| Rule | What it says |
+|---|---|
+| G1 (contract files) | A file that a script or a later skill reads is the deliverable. The chat gets five lines or fewer. |
+| G2 (evidence) | An option gets `[RECOMMENDED]` only when a fact favours it. A question of taste gets no recommendation. |
+| G3 (native picker) | A question in the picker of the app is a valid `[DECIDE]`. |
+| G4 (trace-ID scope) | Only a two-digit ID that the agent wrote, for example `R01` (the first risk), is a trace ID. |
+| G5 (autonomy) | In unattended work, a question continues on its recommended answer. An `[AUTHORIZE]` always waits for a yes. |
+| G6 (anchor mode) | The mode of the anchor is the skill and the stage, for example `pdlc:verify CH-0031`. |
+| G7 (stop) | "Stop and ask" means an `[ESCALATE]` turn. |
+| G8 (offline) | A page loads only Mermaid from the network. |
+
+The A2H protocol sets the shape of a reply. The writing guidelines of a project set the
+words. In pskills, `WRITING-GUIDELINES.md` gives the order when the two apply.
+
 ## Learned preferences
 
 A rule for all later sessions goes into `~/.a2h/overrides.md`. This file is yours. The

@@ -1,8 +1,8 @@
 # Change Plan: make the pskills skills congruent with A2H
 
-**Owner:** `you` · **Status:** In progress
+**Owner:** `you` · **Status:** Done
 **Branch:** `ccr-84a0e5e5-hwv6dd` · **Plan location:** `plans/a2h-congruence.plan.md`
-**Progress:** `█████████░` `6/7 steps completed (86%)`
+**Progress:** `██████████` `7/7 steps completed (100%)`
 
 ## How to use this document (read this first, every session)
 
@@ -248,7 +248,7 @@ incorrect, the grouping does the wrong thing, and nothing shows the error.
 - **Touches:** `plugins/slice/skills/**`, `plugins/slice/README.md`
 - **Depends on:** Step 3
 
-### Step 7: close · `[ ]` AUTO · Parallel group: none
+### Step 7: close · `[x]` AUTO · Parallel group: none
 
 - **Do:** Add the eight general rules to `docs/GLOSSARY.md` and to `plugins/a2h/README.md`, in plain words.
   Set a minor version in each changed plugin. Run every test in `AGENTS.md`. Write the
@@ -288,4 +288,5 @@ The log has one entry for each step. Add each entry at execution time, not befor
 2026-12-05 Step 4 done. quiz and quiz-plan use [RECOMMENDED]. quiz-plan closes with five lines and an [AUTHORIZE]. quiz-plan-execute finishes with a lettered [DECIDE] (A squash, B PR). argue and probe and vet give the verdict first. blueprint uses [INFORM] and [DECIDE] as decompose does. quiz-visual and the vet review gate are labelled overrides. Six rubric items (argue R6, blueprint R6, decompose R6, quiz R6, quiz-plan R6, quiz-plan-execute R9) now test the new forms. /vet did not run: not measured.
 2026-12-05 Step 5 done. The project README template holds the A2H form of a pdlc question (letters, a reason each, [RECOMMENDED] on evidence), and lines for G5 (autonomy), G6 (anchor mode), G7 (stop as [ESCALATE]), and the merge proposal as [AUTHORIZE]. The DES question blocks use [RECOMMENDED]. The dashboard rule waits for a yes on an [AUTHORIZE], and lists A2H pages as deliverables. trace and conventions lost their duplicate rules. ship and dashboard stay in budget (209 and 198 words). The handoff triple stays the same.
 2026-12-05 Step 6 done. slice spec points to rules G2 and G3 and drops the evidence sentence that G2 now states. The picker label (Recommended) stays, because a slice test pins it. build stops with an [ESCALATE] and recaps with the test count and the commit. run uses [ESCALATE] for a stop. README no longer says that the spec is the only stop. All slice skills stay in budget.
+2026-12-05 Step 7 done. The glossary and the a2h README give G1 to G8 in plain words. a2h is 1.3.0 and slice is 0.2.0. pdlc stays 0.7.0: a bump needs new version markers in the bench fixtures, and bench/ is out of bounds. Follow-up: bump pdlc and upgrade the fixtures, so that projects get the new README template. Every test in AGENTS.md passes. /vet did not run for any skill: not measured.
 ```
