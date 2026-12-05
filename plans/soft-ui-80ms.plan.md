@@ -1,7 +1,7 @@
 # Change Plan: soft-ui in Go, with pages that build and load in 80 ms
 
-**Owner:** `you` · **Status:** Draft
-**Branch:** `claude/ui-soft-assembly-skill-867e0n` · **Plan location:** `plans/soft-ui-80ms.plan.md`
+**Owner:** `you` · **Status:** Blocked at Step 1 (kill criterion)
+**Branch:** `ccr-342177a4-8yqapu` · **Plan location:** `plans/soft-ui-80ms.plan.md`
 **Progress:** ░░░░░░░░░░░░ 0/16 steps completed (0%)
 
 ## How to use this document (read this first, every session)
@@ -127,7 +127,7 @@ The skill folder holds prebuilt binaries for six targets (Linux, Mac, and Window
 
 Each step has a size that fits in one session. All steps are **AUTO**, because the user did not ask for a checkpoint. Each step declares the files that it **Touches**, and what it **Depends on**.
 
-### Step 1: Prove that a static page draws in 80 ms at 4× CPU · `[ ]` AUTO · Parallel group: none
+### Step 1: Prove that a static page draws in 80 ms at 4× CPU · `[!]` blocked · AUTO · Parallel group: none
 
 - **Do:**
   - Add `skills/soft-ui/perf/time_load.js`. It loads a page in Chromium at 1280 px, and at 390 px with 4× CPU throttling. It blocks the network. It records the "drawn" time: two `requestAnimationFrame` callbacks after DOMContentLoaded. It also records first paint and the layout-shift score, and takes the median of 5 runs.
@@ -424,3 +424,8 @@ Each step has a size that fits in one session. All steps are **AUTO**, because t
 ## Progress log
 
 The log has one entry for each step. Add each entry at execution time, not before. The newest entry is last. This log is the only memory that survives between sessions, so record the decisions, not only the actions.
+
+[2026-12-05] Step 1: blocked (kill criterion)
+Changed: `skills/soft-ui/perf/time_load.js`, `skills/soft-ui/perf/make_probe.js`, `skills/soft-ui/perf/static-probe.html`, `skills/soft-ui/perf/probe-notes.md`
+Decided: The phone budget fails, so the plan stops here and asks the user. The numbers are in `probe-notes.md`. Phone at 4× CPU: an empty page 78 ms, the static probe 216 to 239 ms, the probe with no CSS 137 ms, the first screen only 136 ms. Desktop: the probe 46 ms, which passes.
+Surprises: Assumption 1 is false. The "first screen only" fallback also fails, because the empty-page floor (78 ms) uses almost all of the budget. `content-visibility: auto` gave no gain. `contain: layout paint` gave about 25 ms. `make_probe.js` was added, because Step 1 needs a tool to make the probe.
