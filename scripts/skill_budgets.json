@@ -20,7 +20,8 @@
     "slice:domain",
     "slice:build",
     "slice:run",
-    "codescore"
+    "codescore",
+    "code-triage"
   ],
   "acceptance": 200,
   "board": 200,
@@ -43,6 +44,7 @@
   "slice:build": 200,
   "slice:run": 200,
   "codescore": 200,
+  "code-triage": 200,
   "earned": {
     "ready": [
       {

@@ -1,8 +1,16 @@
 # Build a codescore adapter
 
 An adapter measures the functions of one language. The core (`scripts/codescore.py`) selects the
-files, runs the adapter, links the calls, and writes the reports. The core has a built-in adapter
-for Python. Each other language needs an adapter.
+files, runs the adapter, links the calls, and writes the reports.
+
+| Language | Adapter | Setup |
+|---|---|---|
+| Python | built into the core | none |
+| C# (`.cs`) | `adapters/csharp.py`, on tree-sitter | `pip install tree-sitter tree-sitter-c-sharp` |
+
+The core uses these adapters when `.codescore.json` maps no command for the extension. Each other
+language needs an adapter. Put an adapter that many repositories can use in `adapters/`, with its
+fixtures in `references/fixtures/<language>/`.
 
 ## The contract
 
@@ -62,3 +70,6 @@ for Python. Each other language needs an adapter.
 - **Closures and arrow functions:** an arrow function that is passed as an argument counts like a
   lambda. It increases the nesting, and it is not its own row. An arrow function that is
   assigned to a name is its own row.
+- **A gap in the grammar:** a tree-sitter grammar can fail on valid code, for example `partial`
+  as a variable name in C#. tree-sitter parses the rest of the file. Reject the file only when the
+  errors cover more than 5% of its lines.

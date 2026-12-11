@@ -1,0 +1,18 @@
+{
+  "Examples.cs": {
+    "Examples.CostNested": {"cognitive": 8, "cyclomatic": 4, "npath": 4, "nesting": 3, "exits": 5, "lines": 22, "params": 2},
+    "Examples.CostGuarded": {"cognitive": 3, "cyclomatic": 4, "npath": 8, "nesting": 1, "exits": 5, "lines": 10, "params": 2},
+    "Examples.MixedOperators": {"cognitive": 3, "cyclomatic": 4, "npath": 1, "nesting": 0, "exits": 2, "lines": 4, "params": 4},
+    "Examples.OneOperatorRun": {"cognitive": 2, "cyclomatic": 4, "npath": 4, "nesting": 1, "exits": 3, "lines": 6, "params": 3},
+    "Examples.ElseIfChain": {"cognitive": 4, "cyclomatic": 4, "npath": 4, "nesting": 1, "exits": 5, "lines": 11, "params": 1},
+    "Examples.Dispatch": {"cognitive": 1, "cyclomatic": 3, "npath": 3, "nesting": 1, "exits": 2, "lines": 17, "params": 1},
+    "Examples.NestedLoops": {"cognitive": 3, "cyclomatic": 3, "npath": 3, "nesting": 2, "exits": 1, "lines": 9, "params": 1},
+    "Examples.Handlers": {"cognitive": 2, "cyclomatic": 3, "npath": 3, "nesting": 1, "exits": 3, "lines": 19, "params": 0},
+    "Examples.LambdaTernary": {"cognitive": 2, "cyclomatic": 2, "npath": 2, "nesting": 2, "exits": 2, "lines": 4, "params": 1},
+    "Examples.Factorial": {"cognitive": 1, "cyclomatic": 2, "npath": 2, "nesting": 1, "exits": 3, "lines": 6, "params": 1},
+    "Examples.Outer": {"cognitive": 0, "cyclomatic": 1, "npath": 1, "nesting": 0, "exits": 2, "lines": 10, "params": 1},
+    "Examples.Outer.Inner": {"cognitive": 1, "cyclomatic": 2, "npath": 2, "nesting": 1, "exits": 3, "lines": 6, "params": 1},
+    "Store.Get": {"cognitive": 0, "cyclomatic": 1, "npath": 1, "nesting": 0, "exits": 2, "lines": 4, "params": 1},
+    "Store.Put": {"cognitive": 0, "cyclomatic": 1, "npath": 1, "nesting": 0, "exits": 1, "lines": 4, "params": 2}
+  }
+}

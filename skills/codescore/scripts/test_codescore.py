@@ -16,6 +16,13 @@ sys.path.insert(0, str(HERE))
 import codescore as cs  # noqa: E402
 
 FIXTURES = HERE.parent / "references" / "fixtures" / "python"
+CS_FIXTURES = HERE.parent / "references" / "fixtures" / "csharp"
+CS_ADAPTER = HERE.parent / "adapters" / "csharp.py"
+try:
+    import tree_sitter_c_sharp  # noqa: F401
+    HAS_CS = True
+except ImportError:
+    HAS_CS = False
 
 
 def adapter(src, name="m.py"):
@@ -300,6 +307,7 @@ class Cli(unittest.TestCase):
         self.repo.write("pkg/code.py", BASE)
         self.repo.write("pkg/test_code.py", "def test_one():\n    assert True\n")
         self.repo.write("notes.md", "# notes\n")
+        self.repo.write("tool/main.go", "package main\n")
         self.repo.commit("base")
         self.repo.branch("feature")
         self.repo.write("pkg/code.py", HEAD)
@@ -314,7 +322,8 @@ class Cli(unittest.TestCase):
         self.assertIn("whole program", out)
         self.assertIn("5 functions in 2 files", out)
         self.assertIn("1 test", out)
-        self.assertIn("not scored, no adapter: 1 .md", out)
+        self.assertIn("not scored, no adapter: 1 .go", out)
+        self.assertNotIn("1 .md", out)
         self.assertIn("not a score to lower", out)
 
     def test_paths_limit_the_scope(self):
@@ -415,6 +424,72 @@ class Cli(unittest.TestCase):
             code, _, err = run(["score", "--changed"], tmp)
         self.assertEqual(code, 2)
         self.assertIn("git repository", err)
+
+
+@unittest.skipUnless(HAS_CS, "pip install tree-sitter tree-sitter-c-sharp")
+class CSharpAdapter(unittest.TestCase):
+    def cs(self, src):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "a.cs").write_text(textwrap.dedent(src))
+            r = subprocess.run([sys.executable, str(CS_ADAPTER), str(Path(tmp, "a.cs"))], capture_output=True, text=True)
+        data = json.loads(r.stdout)
+        return {f["name"]: f for f in data["functions"]}, data["errors"]
+
+    def test_reference_examples_conform(self):
+        code, out, _ = run(["conform", "--adapter", f"{sys.executable} {CS_ADAPTER}", str(CS_FIXTURES)], HERE)
+        self.assertEqual(code, 0, out)
+
+    def test_switch_expression_coalesce_and_conditional_access(self):
+        f, _ = self.cs("""
+            class A {
+                int M(int k, string s) {
+                    var r = k switch { 1 => 1, 2 => 2, _ => 0 };
+                    return s?.Length ?? r;
+                }
+            }
+            """)
+        m = f["A.M"]
+        self.assertEqual(m["cognitive"], 1)          # the switch; ?? and ?. are free
+        self.assertEqual(m["cyclomatic"], 5)         # 2 extra arms, ?., ??
+
+    def test_properties_and_nested_types_get_rows(self):
+        f, _ = self.cs("""
+            class A {
+                class B { int X { get { return 1; } } }
+                int Y => 2;
+                int Auto { get; set; }
+            }
+            """)
+        self.assertIn("A.B.X.get", f)
+        self.assertIn("A.Y", f)
+        self.assertNotIn("A.Auto.get", f)
+
+    def test_test_methods_are_counted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "T.cs").write_text("class T {\n  [Fact]\n  public void One() { }\n  [Theory]\n  public void Two() { }\n}\n")
+            r = subprocess.run([sys.executable, str(CS_ADAPTER), str(Path(tmp, "T.cs"))], capture_output=True, text=True)
+        self.assertEqual(json.loads(r.stdout)["files"][0]["tests"], 2)
+
+    def test_a_small_grammar_gap_still_scores_the_file(self):
+        body = "\n".join(f"        int v{i} = {i};" for i in range(40))
+        f, errors = self.cs(f"""
+            class A {{
+                void M() {{
+                    var partial = 1;
+                    partial = $"{{partial}} x";
+            {body}
+                }}
+            }}
+            """)
+        self.assertEqual(errors, [])
+        self.assertIn("A.M", f)
+
+    def test_score_uses_the_bundled_adapter_for_cs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "a.cs").write_text("class A { int M(bool a) { if (a) return 1; return 0; } }\n")
+            code, out, _ = run(["score", "--functions"], tmp)
+        self.assertIn("A.M", out)
+        self.assertNotIn("not scored", out)
 
 
 if __name__ == "__main__":

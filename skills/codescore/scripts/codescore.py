@@ -410,15 +410,32 @@ def rel(path, base):
         return str(path)
 
 
+NOT_CODE = {".md", ".txt", ".rst", ".json", ".jsonl", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".xml", ".csv",
+            ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".pdf", ".lock", ".csproj", ".props", ".targets",
+            ".sln", ".editorconfig", ".gitignore", ".gitattributes", ".license", ".html", ".css"}
+BUNDLED = {".cs": "csharp.py"}     # adapters in ../adapters, used when .codescore.json maps no command
+
+
+def adapter_for(ext, cfg):
+    if ext in cfg["adapters"]:
+        return cfg["adapters"][ext]
+    if ext == ".py":
+        return "python"
+    if ext in BUNDLED:
+        script = Path(__file__).resolve().parent.parent / "adapters" / BUNDLED[ext]
+        return f"{shlex.quote(sys.executable)} {shlex.quote(str(script))}"
+    return None
+
+
 def score_files(files, src_dir, cfg, run_dir):
     """Score files (paths from src_dir) with the adapter of each extension. Adapters run in run_dir."""
     groups, unsupported = {}, {}
     for f in files:
         ext = Path(f).suffix
-        cmd = cfg["adapters"].get(ext, "python" if ext == ".py" else None)
+        cmd = adapter_for(ext, cfg)
         if cmd:
             groups.setdefault(cmd, []).append(Path(src_dir, f).resolve())
-        elif ext:
+        elif ext and ext.lower() not in NOT_CODE:
             unsupported[ext] = unsupported.get(ext, 0) + 1
     data = {"functions": [], "files": [], "errors": []}
     for cmd, group in groups.items():
