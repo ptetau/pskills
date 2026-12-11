@@ -290,6 +290,18 @@ class Cli(unittest.TestCase):
             budgets["slice:demo"] = 500
             self.assertEqual(csf.run_enforced(budgets, d), 1)
 
+    def test_enforced_standalone_skill_is_found_in_skills(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = os.path.join(d, "skills", "solo")
+            os.makedirs(folder)
+            path = os.path.join(folder, "SKILL.md")
+            with open(path, "w") as f:
+                f.write(GOOD)
+            budgets = {"solo": 500, "enforced": ["solo"]}
+            self.assertEqual(csf.run_enforced(budgets, d), 0)
+            budgets["solo"] = 1
+            self.assertEqual(csf.run_enforced(budgets, d), 1)
+
     def test_every_slice_skill_is_enforced_with_a_budget_of_200(self):
         with open(os.path.join(HERE, "skill_budgets.json")) as f:
             budgets = json.load(f)
