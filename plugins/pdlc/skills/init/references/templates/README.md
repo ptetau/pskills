@@ -7,17 +7,22 @@ rules that all pdlc skills share. Each skill reads this file first, and names it
 
 1. pdlc runs only on a Sonnet 5.5 class model or above. On a lower model, for example a
    Haiku model, a pdlc skill or agent does no work. The skill or agent tells the user that
-   pdlc needs a Sonnet 5.5 class model or above.
+   pdlc needs a Sonnet 5.5 class model or above. A weaker model breaks the locks and the
+   trace trailers that the merge check reads.
 2. All work enters through the inbox.
-3. Specs come before code. pdlc plans a change only for a `ready` intent.
-4. A change covers exactly one job, one capability, or one design spec.
+3. Specs come before code. pdlc plans a change only for a `ready` intent. The test writer
+   works from the spec, and an unclear spec gives checks that prove nothing.
+4. A change covers exactly one job, one capability, or one design spec. Then a reviewer
+   can judge the change against one spec, and a revert removes one thing.
 5. A job change uses capabilities, but does not edit their code ("Code maps"). A missing
    capability gets its own change, before the job change.
 6. The test writer writes the checks from the spec, before the code. The acceptance checks
    of the intent come first, then the component checks of each change. An intent with one
-   change usually has only its acceptance checks ("Acceptance checks"). A writer of app code does
-   not change a locked check.
-7. Each review remit gets one fresh reviewer, and the reviewer sees only its packet.
+   change usually has only its acceptance checks ("Acceptance checks"). A writer of app
+   code leaves each locked check as it is, so the checks say what the spec asks, not what
+   the code does.
+7. Each review remit gets one fresh reviewer, and the reviewer sees only its packet. A
+   reviewer who saw the builder's reasoning would tend to agree with it.
 8. A change merges only when all of these are true, as `bin/check_merge.py` confirms:
    - The requirements of the change are `verified`.
    - Each "Interface" entry of the change is in the "Interface" of its spec, with the

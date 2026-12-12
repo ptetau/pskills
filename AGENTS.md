@@ -51,6 +51,14 @@ Do not put these in the text:
 - The text of a prompt for an agent. The agent file owns it.
 - A rule that repeats an Outputs or Done-when item.
 
+The pdlc agents (`plugins/pdlc/agents/`, and the dashboard builder) and the pdlc
+rulebook (`templates/README.md` of pdlc init) have one exception. They follow Anthropic's
+prompting guidelines:
+
+- Give a short reason for each hard rule.
+- Write a rule as what to do, where a positive form exists.
+- Put each example in `<example>` tags, and each fixed output format in a named tag.
+
 Keep each hard contract exact. A hard contract is a file name, a commit subject, a header
 field, or a format that a script reads. Write each commit subject in double quotes.
 
