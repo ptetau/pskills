@@ -318,6 +318,10 @@ class Inputs(unittest.TestCase):
         self.assertEqual(got["check_files"], ["tests/store.rs", "tests/page.rs"])
         self.assertEqual([p for _, p in got["entries"]], [True, False, True])
 
+    def test_a_note_after_a_check_file_path_is_left_out(self):
+        text = CHANGE.replace("- tests/store.rs", "- tests/store.rs: the store checks")
+        self.assertEqual(lib.red_inputs(text, SCOPE)["check_files"], ["tests/store.rs", "tests/page.rs"])
+
     def test_the_scope_alone_can_mark_an_entry(self):
         got = lib.red_inputs(CHANGE.replace(" · proposed", ""), SCOPE)
         self.assertEqual([p for _, p in got["entries"]], [True, False, True])

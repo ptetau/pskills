@@ -232,7 +232,7 @@ def red_inputs(change_text, scope_text=""):
     for line in section(change_text, "Check files").splitlines():
         found = re.match(r"^- `?([^\s`]+)`?", line)
         if found and found.group(1) != "none":
-            files.append(found.group(1))
+            files.append(found.group(1).rstrip(":"))  # a note can follow, as in "x.cs: the table"
     return {"entries": entries, "reqs": reqs, "check_files": files}
 
 
