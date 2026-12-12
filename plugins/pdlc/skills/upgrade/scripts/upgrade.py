@@ -365,8 +365,9 @@ def workflow_changes(root, plugin):
 
 
 def missing_ignores(root):
-    """The lines that .gitignore lacks: each required line, and a "!" line for each managed
-    folder that a wider pattern hides, for example "bin/" in a .NET project."""
+    """The lines that .gitignore lacks: each required line, a "!" line for each managed
+    folder that a wider pattern hides, for example "bin/" in a .NET project, and the Python
+    cache of pdlc/bin when git does not ignore it."""
     have = [line.strip() for line in (read_text(os.path.join(root, ".gitignore")) or "").splitlines()]
     lines = [line for line in REQUIRED_IGNORES if line not in have]
     for folder in FOLDERS:
@@ -374,6 +375,11 @@ def missing_ignores(root):
                                capture_output=True)
         if probe.returncode == 0:
             lines.append("!pdlc/%s/" % folder)
+    # Python writes pdlc/bin/__pycache__/ when a script runs. Keep it out of git, also after "!pdlc/bin/".
+    cache = "pdlc/bin/__pycache__/"
+    probe = subprocess.run(["git", "-C", root, "check-ignore", "-q", cache + "x.pyc"], capture_output=True)
+    if cache not in have and (probe.returncode != 0 or "!pdlc/bin/" in lines):
+        lines.append(cache)
     return lines
 
 

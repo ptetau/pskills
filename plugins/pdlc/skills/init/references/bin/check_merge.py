@@ -364,7 +364,8 @@ def remits(root, data=None, facts=None):
 
 def check_files(text):
     """The paths listed under '## Check files'."""
-    paths = re.findall(r"^-\s+`?([^`\s]+)`?", section(text, "Check files"), re.M)
+    # A note can follow the path, as in "- tests/x.cs: the pattern table".
+    paths = [p.rstrip(":") for p in re.findall(r"^-\s+`?([^`\s]+)`?", section(text, "Check files"), re.M)]
     return [p for p in paths if p.lower() != "none"]
 
 

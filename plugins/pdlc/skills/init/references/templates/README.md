@@ -472,6 +472,8 @@ project applies the preset `unattended`: `{"presets": ["unattended"]}` in
   closes the issue. A merge commit keeps the trace trailers of each commit on main.
 - A high-risk change still needs a person. The script labels the issue
   `needs-approval`, and a person merges the pull requests.
+- The merge waits for green CI on each pull request. While CI runs, the next run tries
+  again. A failed CI check stops the merge.
 - The run ends with a push of main, because the next run starts from a new clone.
 
 ## Quality gate

@@ -570,7 +570,8 @@ def main(argv, root=Path(".")):
     change = (folder / "change.md").read_text()
     base = field(change, "Base") or "main"
 
-    checks = re.findall(r"^-\s+`?([^`\s]+)`?", section(change, "Check files"), re.M)
+    # A note can follow the path, as in "- tests/x.cs: the pattern table".
+    checks = [p.rstrip(":") for p in re.findall(r"^-\s+`?([^`\s]+)`?", section(change, "Check files"), re.M)]
     checks = [c for c in checks if c.lower() != "none"]
     listed = subprocess.run(["git", "diff", "--name-only", base + "...HEAD"], cwd=root,
                             capture_output=True, text=True)

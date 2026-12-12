@@ -42,7 +42,7 @@ The project has `pdlc/` with stub specs, conventions, working checks, and adapte
 - The user confirms six Checks items (`{intent}`, `{files}`, `none`). If checks run, prove
   "all" skips a failing `IN-9999` acceptance file. Delete it.
 - Use `visual-web` or `visual-terminal`. `.gitignore` gets `pdlc/.tools/`, `pdlc/.logs/`,
-  and `!pdlc/bin/` if ignored.
+  and `!pdlc/bin/` then `pdlc/bin/__pycache__/` if ignored.
 
 ## Done when
 

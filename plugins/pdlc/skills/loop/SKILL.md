@@ -32,7 +32,8 @@ stopped with its question on the issue.
 
 ## Constraints
 
-- Merge only through `issues.py merge`. Exit 5 leaves the merge to a person.
+- Merge only through `issues.py merge`. Exit 5 leaves the merge to a person. Exit 6
+  waits for CI. The next run tries again.
 - Without the preset `unattended` or GitHub access: stop, and say which is missing.
 
 ## Done when
