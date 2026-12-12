@@ -100,6 +100,7 @@ python3 skills/quiz-visual/scripts/test_quiz_visual.py
 python3 skills/soft-ui/scripts/test_softui.py
 python3 skills/codescore/scripts/test_codescore.py
 python3 skills/code-triage/scripts/test_triage.py
+python3 skills/risk-review/scripts/test_risk_review.py
 python3 bench/test_bench.py
 python3 scripts/pdlc_known_files.py --check
 (cd plugins/pdlc && python3 -m unittest discover -s tests)
