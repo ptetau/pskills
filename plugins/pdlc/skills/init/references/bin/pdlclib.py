@@ -121,6 +121,7 @@ PROPOSED = re.compile(r"\s*\u00b7\s*proposed\b")
 
 # The output formats. The first pattern that finds a line names the language.
 LANGUAGES = [
+    ("dotnet", r": error CS\d{4}: |^\s*(?:Passed|Failed)!\s+- Failed:|^Starting test execution|^Test Run (?:Successful|Failed)"),
     ("rust", r"^error(\[E\d+\])?: |^\s*Running |^test \S+ \.\.\. |^running \d+ tests?|^test result:|^\s*Compiling "),
     ("python", r"test session starts|collected \d+ item|ERROR collecting|_FailedTest|^Ran \d+ tests? in|"
                r"Failed to import test module|\.\.\. (?:ok|FAIL|ERROR)$"),
@@ -130,6 +131,10 @@ LANGUAGES = [
 # A compile error that names a missing item: (language, pattern). Group 1 holds the name,
 # or the backticked names of a list.
 MISSING = [
+    ("dotnet", r"does not contain a definition for '([^']+)'"),
+    ("dotnet", r"The type or namespace name '([^']+)' (?:could not be found|does not exist)"),
+    ("dotnet", r"The name '([^']+)' does not exist in the current context"),
+    ("dotnet", r"does not have a parameter named '([^']+)'"),
     ("rust", r"cannot find [a-z ]+ `([^`]+)`"),
     ("rust", r"\bno [a-z ]*?named `([^`]+)`"),
     ("rust", r"\bno field `([^`]+)` on type"),
@@ -147,6 +152,7 @@ MISSING = [
 ]
 # Where a compile error starts, and where its block ends.
 RUST_ERROR = re.compile(r"^error(?:\[E\d+\])?: ")
+DOTNET_ERROR = re.compile(r"(error CS\d{4}: .*?)(?: \[[^\]]*\.\w+proj\])?\s*$")
 RUST_SUMMARY = re.compile(r"aborting due to|could not compile|build failed|test failed|didn't exit|failed to run")
 BLOCKS = {
     "python": (r"^(?:_{3,} ERROR collecting|ERROR: .*_FailedTest)", r"^(?:_{3,} |={3,}|Ran \d+ tests?)"),
@@ -154,6 +160,7 @@ BLOCKS = {
 }
 # One line per check in a run: named groups name, status, and (when the line gives it) file.
 RESULTS = [
+    r"^\s+(?P<status>Passed|Failed) (?P<name>.+?) \[[^\]]*\]\s*$",
     r"^test (?P<name>\S+) \.\.\. (?P<status>ok|FAILED)$",
     r"^(?P<file>\S+?)::(?P<name>\S+) (?P<status>PASSED|FAILED|ERROR)\b",
     r"^(?P<status>FAILED|ERROR) (?P<file>\S+?)::(?P<name>\S+)",
@@ -176,6 +183,9 @@ def red_run_command(command):
     targets after the first target fails, so the classifier would see some errors only."""
     if re.match(r"cargo test(\s|$)", command) and "--no-fail-fast" not in command:
         return re.sub(r"^cargo test", "cargo test --no-fail-fast", command, count=1)
+    # `dotnet test` names each check only with the normal console logger.
+    if re.search(r"\bdotnet test\b", command) and "--logger" not in command:
+        return re.sub(r"\bdotnet test\b", 'dotnet test --logger "console;verbosity=normal"', command, count=1)
     return command
 
 
@@ -232,6 +242,9 @@ def _blocks(lang, text):
     if lang == "rust":
         found = [l for l in lines if RUST_ERROR.match(l) and not RUST_SUMMARY.search(l)]
         return found or None
+    if lang == "dotnet":  # MSBuild prints each error twice: once while it builds, once at the end
+        found = [DOTNET_ERROR.search(l).group(1) for l in lines if DOTNET_ERROR.search(l)]
+        return list(dict.fromkeys(found)) or None
     if lang == "clojure" and re.search(r"Ran \d+ tests containing", text):
         return None
     start, end = BLOCKS[lang]
@@ -273,7 +286,7 @@ def _results(text):
             if m:
                 d = m.groupdict()
                 key = (d.get("file") or context, d["name"])
-                ok = d["status"] in ("ok", "PASSED")
+                ok = d["status"] in ("ok", "PASSED", "Passed")
                 found[key] = found.get(key, True) and ok
                 break
     return [{"name": n, "file": f, "ok": ok} for (f, n), ok in found.items()]
@@ -306,7 +319,7 @@ def classify_red(entries, reqs, check_files, output, exit_code, allow_pass=()):
     text = ANSI.sub("", output or "")
     lang = next((name for name, pattern in LANGUAGES if re.search(pattern, text, re.M)), None)
     if not lang:
-        return done("unknown", ["the output format is not recognised (known: rust, python, clojure); "
+        return done("unknown", ["the output format is not recognised (known: dotnet, rust, python, clojure); "
                                 "a person must read the output"])
     proposed = set()
     for key, mark in entries:

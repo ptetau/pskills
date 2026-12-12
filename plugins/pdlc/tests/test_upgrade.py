@@ -368,8 +368,11 @@ class Apply(Project):
         git(self.root, "add", ".gitignore")
         git(self.root, "commit", "-qm", "Ignore bin")
         self.apply()
-        self.assertIn("!pdlc/bin/", (self.root / ".gitignore").read_text().splitlines())
+        lines = (self.root / ".gitignore").read_text().splitlines()
+        self.assertIn("!pdlc/bin/", lines)
         self.assertIn("pdlc/bin/pdlc.py", git(self.root, "ls-files", "pdlc/bin").splitlines())
+        self.assertGreater(lines.index("pdlc/bin/__pycache__/"), lines.index("!pdlc/bin/"))
+        git(self.root, "check-ignore", "-q", "pdlc/bin/__pycache__/pdlc.cpython-313.pyc")
 
     def test_open_changes_stop_the_upgrade(self):
         self.edit_plugin("ports/checks.md")
