@@ -1014,8 +1014,9 @@ def list_edit(text, title, lines):
 
 
 def new_intent(root, args):
-    if inbox_adapter(root) != "inbox-files":
-        raise Problem("intent new works only with the inbox-files adapter (pdlc/config.md); "
+    # Both adapters keep each intent as a file in pdlc/inbox/.
+    if inbox_adapter(root) not in ("inbox-files", "inbox-github-issues"):
+        raise Problem("intent new works only with the inbox-files or inbox-github-issues adapter (pdlc/config.md); "
                       "use the inbox port of the adapter in place of it")
     if args.migrate:
         spec, convention = args.migrate

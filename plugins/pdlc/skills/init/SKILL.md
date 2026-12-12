@@ -41,7 +41,8 @@ The project has `pdlc/` with stub specs, conventions, working checks, and adapte
 - `Ask at init: yes` is a question. A changed answer sets `Default: no`.
 - The user confirms six Checks items (`{intent}`, `{files}`, `none`). If checks run, prove
   "all" skips a failing `IN-9999` acceptance file. Delete it.
-- Use `visual-web` or `visual-terminal`. `.gitignore` gets `pdlc/.tools/` and `pdlc/.logs/`.
+- Use `visual-web` or `visual-terminal`. `.gitignore` gets `pdlc/.tools/`, `pdlc/.logs/`,
+  and `!pdlc/bin/` if ignored.
 
 ## Done when
 
