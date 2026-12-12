@@ -248,6 +248,10 @@ def merge(root, intent_id, api=native_stack.gh_api, gate=native_stack.merge_chec
     if [c for c, _ in pulls] != waiting:
         raise Problem("%s: each unmerged change needs an open pull request first: %s"
                       % (intent_id, ", ".join(waiting)))
+    drafts = ["#%d" % pull["number"] for _, pull in pulls if pull.get("draft")]
+    if drafts:
+        raise Problem("%s: a draft pull request cannot merge. Mark each ready for review, then run merge again: %s"
+                      % (intent_id, ", ".join(drafts)))
     needs = []
     for change_id, _ in pulls:
         passed, output = gate(root, change_id)
@@ -267,8 +271,9 @@ def merge(root, intent_id, api=native_stack.gh_api, gate=native_stack.merge_chec
         raise NeedsPerson("%s: a person approves the merge: %s" % (intent_id, "; ".join(needs)))
     main = default_branch(api)
     merged = []
-    for position, (change_id, pull) in enumerate(pulls):
-        if position:
+    for change_id, pull in pulls:
+        # The bottom pull request can target the intent branch. Each one lands on main.
+        if (pull.get("base") or {}).get("ref") != main:
             api("PATCH", "%s/pulls/%d" % (REPO, pull["number"]), {"base": main})
         api("PUT", "%s/pulls/%d/merge" % (REPO, pull["number"]),
             {"merge_method": "merge", "sha": pull["head"]["sha"]})
