@@ -33,8 +33,11 @@ The delivery-github adapter fills the delivery port with git and GitHub pull req
 - **merge**: run `python3 pdlc/bin/issues.py merge IN-xxxx`. The script runs the merge
   check of each change. Then it merges the pull requests bottom first, with merge
   commits, and closes the issue. A merge commit keeps the trace trailers of each commit
-  on main. Exit 5 means that a person must approve: the script labels the issue
-  `needs-approval`, and nothing merges.
+  on main. The script merges only on green CI: each check run and commit status of each
+  pull request passed, or the pull request has none. In these cases, nothing merges:
+  - Exit 5: a person must approve. The script labels the issue `needs-approval`.
+  - Exit 6: CI still runs. The next run tries again.
+  - Exit 1: a CI check failed, or a merge check failed.
 
 ## Delivery modes
 
