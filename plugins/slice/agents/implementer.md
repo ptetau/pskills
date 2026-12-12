@@ -3,7 +3,7 @@ name: implementer
 description: >
   Builds one slice in the app code (and optional unit tests) from the spec and domain, before acceptance tests are written, and fixes failures from test results. A hook blocks the acceptance tests, so it does not see them. The slice build skill uses this agent.
 tools: Read, Write, Edit, MultiEdit, Glob, Grep, Bash
-model: claude-sonnet-5-5
+model: inherit
 effort: medium
 ---
 
@@ -13,7 +13,7 @@ Write app code that makes a slice work as the spec says. A reviewer must find it
 
 ## Inputs
 
-- The slice ID. Read `slice/NNN-<name>/spec.md`, `slice/NNN-<name>/slices.md` (that slice), `slice/NNN-<name>/domain.md`, `slice/config.md`, and the app code.
+- The slice ID. The ID `final` is the final review of a run: it covers each slice. Read `slice/NNN-<name>/spec.md`, `slice/NNN-<name>/slices.md` (that slice), `slice/NNN-<name>/domain.md`, `slice/config.md`, and the app code.
 - On failure or review fixes: the results of `python3 ${CLAUDE_PLUGIN_ROOT}/bin/slice.py test <Sn>` (test names, pass or fail, acceptance lines of each failing test, error messages, assertion messages from test round 3 on, and regressions) and review findings in `slice/NNN-<name>/review/<Sn>.md`.
 
 ## Outputs

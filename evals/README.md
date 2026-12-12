@@ -28,10 +28,15 @@ other runs. To read one, check out an older commit.
 | `argue`, `quiz`, `quiz-plan`, `quiz-plan-execute`, `pdlc-board`, `pdlc-conventions`, `pdlc-init`, `pdlc-trace` | The newest run | The newest run is the latest score. |
 | `pdlc-acceptance`, `pdlc-build`, `pdlc-change`, `pdlc-intake`, `pdlc-ready`, `pdlc-ship`, `pdlc-show`, `pdlc-tests`, `pdlc-verify` | Each `plugin-M*` and `plugin-N*` run, with its pooled files | `M` is the run of the earlier skill text, and `N` is the run of the new text. They use the same suite and runner, so they compare. |
 | `pdlc-acceptance`, `pdlc-change`, `pdlc-intake`, `pdlc-ready`, `pdlc-ship` | The `decl*` and `master-base*` runs that `scripts/skill_budgets.json` names | The `evidence` fields of that file name these runs. |
-| `blueprint`, `decompose`, `quiz-visual` | None | These suites have no run yet. |
+| `blueprint`, `decompose`, `quiz-visual`, `slice-run` | None | These suites have no run yet. |
 
 Older runs used older suites, runners, or workflow scripts. `compare_vet.py` cannot compare
 them with a new run.
+
+The suite `slice-run` has its own fixtures: `evals/slice-run/fixture.py` prepares a project with a
+ratified spec, and prints the report that the rubric scores. Its first two prompts use
+the default policy of the slice plugin. Each later prompt sets the policy `review` or `roles`, so that
+its run compares with a default run.
 
 ## Compare two runs
 

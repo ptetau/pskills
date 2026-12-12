@@ -57,7 +57,7 @@
     "ready": [
       {
         "rule": "Each line, also an existing or `ready` line, gives concrete values and exact output; each failure line, also for an existing error, names a code",
-        "words": 30,
+        "words": 26,
         "evidence": "evals/pdlc-ready/runs/decl200-20261101T200131Z: R3 (concrete input, exact output, error code on each failure line)"
       },
       {
@@ -222,16 +222,21 @@
         "evidence": "slice improvement A (reviewer judges the tests): the build skill is the only router of the test findings; no vet run yet"
       },
       {
-        "rule": "Give the implementer `model: opus` when the slice says `- Tier: hard`, and from test round 3 of any slice.",
-        "words": 21,
-        "evidence": "Rail stage 0 run (2026-11-20): all jobs on one model wastes tokens; a hard slice on the weaker model costs more in rounds. No vet run yet"
+        "rule": "`unit` from `slice.py next --json`. For `final-review`, `Sn` is `final`.",
+        "words": 10,
+        "evidence": "slice policies `review` and `roles` (2026-12-12): the script gives the result of the two policies for the unit, so the skill does not work it out from the tier. No vet run yet"
+      },
+      {
+        "rule": "With `session_writes`, write the tests, then the code, yourself. Without `review_now`, skip the review. For `final`, start at `slice.py round final review`: `slice:reviewer` judges `git diff <diff_base>`.",
+        "words": 26,
+        "evidence": "slice policies `review: final` and `roles: hard-only` (2026-12-12): without the rule, the build runs the three agents and a review on each slice, and the run has no final review. No vet run yet"
       }
     ],
     "slice:plan": [
       {
         "rule": "Give each slice `- Tier: hard` when it creates the structure that later slices extend, or holds inference or proofs. Else `- Tier: standard`.",
         "words": 25,
-        "evidence": "Rail stage 0 run (2026-11-20): the build skill reads the `- Tier:` line to pick the implementer model, so the plan must write it. No vet run yet"
+        "evidence": "Rail stage 0 run (2026-11-20): the build read the `- Tier:` line to pick the implementer model. Since 2026-12-12, the policies `review` and `roles` read it, so the plan must write it. No vet run yet"
       }
     ]
   },

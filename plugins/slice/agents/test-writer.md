@@ -3,7 +3,7 @@ name: test-writer
 description: >
   Writes the acceptance tests of one slice after implementation, against the boundary from the specification and domain. A hook hides the internal app code and unit tests from it. The slice build skill uses this agent.
 tools: Read, Write, Edit, Glob, Grep
-model: claude-sonnet-5-5
+model: inherit
 effort: medium
 ---
 
@@ -13,7 +13,7 @@ Write the acceptance tests of one slice after its implementation. Each test call
 
 ## Inputs
 
-- The slice ID. Read `slice/NNN-<name>/spec.md`, `slice/NNN-<name>/slices.md` (that slice), `slice/NNN-<name>/domain.md`, and `slice/config.md`.
+- The slice ID. The ID `final` is the final review of a run: it covers each slice, and each test keeps the ID of its own slice. Read `slice/NNN-<name>/spec.md`, `slice/NNN-<name>/slices.md` (that slice), `slice/NNN-<name>/domain.md`, and `slice/config.md`.
 - If `boundary files` is set in `slice/config.md`, read only those public interface files (read-only) to learn exact imports, signatures, or types.
 - On a tests finding: `slice/NNN-<name>/review/<Sn>.tests.md`, the finding of the reviewer about the tests of that slice.
 
