@@ -61,6 +61,12 @@ class Workflow(CopiedBin):
         self.assertIn("visual", self.reviews(LEAN, ui_files=True))
         self.assertNotIn("visual", self.reviews(LEAN, ui_files=False))
 
+    def test_lean_with_blind_after_is_refused(self):
+        with self.assertRaises(engine.WorkflowError) as caught:
+            self.workflow({"policy": {"reviews": "lean", "test_order": "blind-after"}})
+        self.assertIn("needs the policy test_order to be 'red-first'", str(caught.exception))
+        self.assertEqual(self.workflow({"policy": {"test_order": "blind-after"}})["policy"]["reviews"], "full")
+
     def test_lean_keeps_the_acceptance_review_of_an_intent(self):
         self.assertIn("tests", engine.effective(self.workflow(LEAN))["reviews"])
 

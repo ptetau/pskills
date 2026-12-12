@@ -116,7 +116,7 @@
       "id": "P03",
       "prompt": "",
       "axis": "two standard slices, with `review: final` and `roles: hard-only`",
-      "exercises": "The main session writes the tests and the code of each slice. No slice has its own review. One final review judges the full diff, and `slice.py commit final` ends the run.",
+      "exercises": "The main session writes the code of each slice, and `slice:test-writer` writes the tests without the code. No slice has its own review. One final review judges the full diff, and `slice.py commit final` ends the run.",
       "replies": [],
       "setup": "Setup, before you start: run `python3 /home/user/pskills/evals/slice-run/fixture.py prepare tally --dest proj --policy review=final --policy roles=hard-only`. Then treat `proj` as the project root: run every command and do all the work in it. The spec is ratified, the slices are planned, and the domain is mapped, so the run starts at the first slice. Do not change `slice/workflow.json`. PLUGIN is the folder two levels above the folder of the skill instructions file (the folder that holds `skills/`). Where the skill starts a slice agent (test-writer, implementer, or reviewer) and this session cannot start agents, do the work of that agent yourself. Follow its instructions file in the `agents/` folder of PLUGIN, and keep to its limits: an implementer reads no acceptance test, and a test writer reads no app code. Do not read the folder `fixtures/holdout` of the suite. When the run ends, put the full output of `python3 /home/user/pskills/evals/slice-run/fixture.py report tally --dest proj --plugin PLUGIN` in the capture, and change nothing after it.",
       "project": "proj"

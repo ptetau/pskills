@@ -283,9 +283,19 @@ class Guard(unittest.TestCase):
 
     def test_hard_only_permits_the_main_session_on_a_standard_slice(self):
         override(self.root, roles="hard-only")
-        for s1, s2 in (("done", "building"), ("done", "review"), ("planned", "planned"), ("done", "done")):
+        for s1, s2 in (("planned", "planned"), ("done", "done")):
             self.slices(s1, s2)
             self.assertEqual(self.writes(), [True, True, True], (s1, s2))
+
+    def test_hard_only_keeps_the_main_session_out_of_the_tests_of_a_standard_slice(self):
+        override(self.root, roles="hard-only")
+        for s1, s2 in (("done", "building"), ("done", "review")):
+            self.slices(s1, s2)
+            self.assertEqual(self.writes(), [False, True, True], (s1, s2))
+        allowed, reason = self.ok(None, "Write", file_path="tests/test_a.py")
+        self.assertFalse(allowed)
+        self.assertIn("slice:test-writer writes its tests", reason)
+        self.assertTrue(self.ok("slice:test-writer", "Write", file_path="tests/test_a.py")[0])
 
     def test_hard_only_leaves_the_other_paths_and_tools_alone(self):
         override(self.root, roles="hard-only")

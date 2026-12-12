@@ -157,6 +157,7 @@
     },
     "reviews": {
       "type": "enum", "values": ["full", "lean"],
+      "needs": {"lean": {"test_order": "red-first"}},
       "note": "full: the tests review, one review for each verify remit, and the visual review. lean: one review of the finished change. The tests stage locks the checks and starts no review. The verify stage sends the joined remits specification-tests and security-privacy, and quality only with the policy quality on. The visual review runs only when the change touches a user-interface file: a file under its Files or in its diff matches a glob of ui_paths, or the visual adapter is visual-terminal and the scope is a job. The acceptance review of each intent stays. Use lean with test_order red-first.",
       "ui_paths": ["*.html", "*.htm", "*.css", "*.scss", "*.jsx", "*.tsx", "*.vue", "*.svelte", "*.cshtml", "*.razor",
                    "*.erb", "*.hbs", "*.ejs", "templates/*", "*/templates/*", "views/*", "*/views/*",

@@ -25,8 +25,8 @@ its requirements on a `- Requirements:` line, and domain.md maps each requiremen
 "stop Sn: <reason>" (a stopped slice: ask the user), or "done". "status" ends with "next: <that line>".
 "next --json" prints the line, its stage, its slice, and the effective policy of the stage.
 "next --json" also gives "unit" for a slice and for the final review: its tier (hard, or standard),
-"review_now" (the reviewer judges it now), and "session_writes" (the main session writes its tests
-and code, not the agents). The policies review and roles of workflow.json set them. The final
+"review_now" (the reviewer judges it now), and "session_writes" (the main session writes its
+code, not the implementer: the test writer still writes its tests). The policies review and roles of workflow.json set them. The final
 review also has "diff_base": `git diff <diff_base>` is the full diff of the run.
 With the policy review: final, a slice that is not `- Tier: hard` gets no review of its own. When each
 slice is done, "next" prints "final-review": the reviewer judges the full diff of the run in

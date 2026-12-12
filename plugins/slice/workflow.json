@@ -138,13 +138,13 @@
     },
     "roles": {
       "type": "enum", "values": ["always", "hard-only"],
-      "note": "Default: always, also when the policy does not name the key. always: the three agents build each slice. hard-only: the agents build a slice with `- Tier: hard`, and the main session writes the tests and then the code of each other slice. The reviewer is an agent with each value.",
+      "note": "Default: always, also when the policy does not name the key. always: the three agents build each slice. hard-only: the agents build a slice with `- Tier: hard`, and the main session writes the code of each other slice. The test writer is an agent with each value, so it stays blind to the code. The reviewer is an agent with each value.",
       "layers": {
         "hard-only": {
           "roles": {
             "session": {"agent": "main session", "read": ["tests", "source", "unit_tests", "source_files", "boundary", "records", "code_findings", "test_findings"],
-                        "write": ["tests", "source", "unit_tests", "source_files"],
-                        "note": "The main session. The guard refuses its writes to these path sets while a slice with `- Tier: hard` is building or in review."}
+                        "write": ["source", "unit_tests", "source_files"],
+                        "note": "The main session. The guard refuses its writes to these path sets while a slice with `- Tier: hard` is building or in review. The guard refuses its writes to the tests folder while any slice is building or in review."}
           }
         }
       }

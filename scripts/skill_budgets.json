@@ -227,9 +227,9 @@
         "evidence": "slice policies `review` and `roles` (2026-12-12): the script gives the result of the two policies for the unit, so the skill does not work it out from the tier. No vet run yet"
       },
       {
-        "rule": "With `session_writes`, write the tests, then the code, yourself. Without `review_now`, skip the review. For `final`, start at `slice.py round final review`: `slice:reviewer` judges `git diff <diff_base>`.",
+        "rule": "With `session_writes`, write the code yourself, in place of `slice:implementer`. Without `review_now`, skip the review. For `final`, start at `slice.py round final review`: `slice:reviewer` judges `git diff <diff_base>`.",
         "words": 26,
-        "evidence": "slice policies `review: final` and `roles: hard-only` (2026-12-12): without the rule, the build runs the three agents and a review on each slice, and the run has no final review. No vet run yet"
+        "evidence": "slice policies `review: final` and `roles: hard-only` (2026-12-12): without the rule, the build runs the implementer and a review on each slice, and the run has no final review. No vet run yet"
       }
     ],
     "slice:plan": [

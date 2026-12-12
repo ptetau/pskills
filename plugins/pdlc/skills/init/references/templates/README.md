@@ -228,8 +228,8 @@ finished work against the spec finds more than a review of each step.
 - Show still records the change. `make_packets.py CH-xxxx visual` then writes a packet, or
   it writes a pass result and says "Start no reviewer".
 - The acceptance review of each intent stays, because a person approved those scenarios.
-- `lean` needs `test_order: red-first`. The `tests-blind` gate reads a tests packet, and
-  `lean` writes none.
+- `lean` needs `test_order: red-first`, and the workflow refuses `lean` with `blind-after`.
+  The `tests-blind` gate reads a tests packet, and `lean` writes none.
 
 ## Direct builds
 

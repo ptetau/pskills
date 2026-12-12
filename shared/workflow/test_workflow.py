@@ -605,5 +605,26 @@ class LessonAsConfig(unittest.TestCase):
         self.assertFalse(run_bench.harness_stages("slice")["skill_file"].search("skills/deploy/SKILL.md"))
 
 
+class PolicyNeeds(unittest.TestCase):
+    """A policy value can need a value of a different policy."""
+
+    TYPES = {"reviews": {"type": "enum", "values": ["full", "lean"],
+                         "needs": {"lean": {"test_order": "red-first"}}},
+             "test_order": {"type": "enum", "values": ["red-first", "blind-after"]}}
+
+    def found(self, **policy):
+        return workflow.policy_problems(self.TYPES, policy)
+
+    def test_a_value_with_its_need_met_has_no_problem(self):
+        self.assertEqual(self.found(reviews="lean", test_order="red-first"), [])
+        self.assertEqual(self.found(reviews="full", test_order="blind-after"), [])
+
+    def test_a_value_with_its_need_not_met_is_a_problem(self):
+        for policy in ({"reviews": "lean", "test_order": "blind-after"}, {"reviews": "lean"}):
+            found = self.found(**policy)
+            self.assertEqual(len(found), 1, policy)
+            self.assertIn("needs the policy test_order to be 'red-first'", found[0])
+
+
 if __name__ == "__main__":
     unittest.main()

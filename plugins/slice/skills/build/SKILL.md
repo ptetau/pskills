@@ -32,7 +32,7 @@ One slice is built, passes its acceptance tests, has no open major finding, and 
 - Open findings in `review/<Sn>.tests.md` go to `slice:test-writer` and not to the implementer. Then re-run `slice.py test <Sn>`.
 - Failing tests or `review/<Sn>.md` findings go to `slice:implementer`: `slice.py round <Sn> test`, `slice.py test <Sn>`, then `slice:reviewer`.
 - A refused round stops the slice: `[ESCALATE]`, then `slice.py resume <Sn>`. Run agents in the foreground.
-- With `session_writes`, write the tests, then the code, yourself. Without `review_now`, skip the review. For `final`, start at `slice.py round final review`: `slice:reviewer` judges `git diff <diff_base>`.
+- With `session_writes`, write the code yourself, in place of `slice:implementer`. Without `review_now`, skip the review. For `final`, start at `slice.py round final review`: `slice:reviewer` judges `git diff <diff_base>`.
 - Outputs give each reader exactly what it reads: see `contracts.json`.
 
 ## Done when
