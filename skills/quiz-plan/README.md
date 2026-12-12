@@ -44,10 +44,10 @@ already answers.
    writes `plans/<kebab-case-name>.plan.md`, with the name taken from your answer to the
    first question. For example, "Add OAuth login to the API" becomes
    `plans/add-oauth-login.plan.md`.
-5. **Red-team.** Before you see the plan, `/quiz-plan` attacks its own draft. It runs a
-   premortem and checks the riskiest assumption, the Boundaries, each `Done when`,
-   coverage gaps, step order, scope creep, rollback, and the parallel groups. It fixes
-   what it can. It asks you about what it cannot fix.
+5. **Red-team.** Before you see the plan, `/quiz-plan` tries to break its own draft. The
+   plan is ready when each `Done when` can fail, Step 1 tests the riskiest assumption, no
+   step leaves the Boundaries, the steps cover all the work, and the rollback still works.
+   It fixes what it can. It asks you about what it cannot fix.
 6. **Show.** It shows the file path and one line per step. It adds one line on what the
    red-team pass found. Then it asks "Do you want to execute this plan now?" If you say yes,
    it runs `/quiz-plan-execute <path>`. If you say no, the file stays on disk.
