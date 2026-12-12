@@ -155,6 +155,37 @@
         }
       }
     },
+    "reviews": {
+      "type": "enum", "values": ["full", "lean"],
+      "note": "full: the tests review, one review for each verify remit, and the visual review. lean: one review of the finished change. The tests stage locks the checks and starts no review. The verify stage sends the joined remits specification-tests and security-privacy, and quality only with the policy quality on. The visual review runs only when the change touches a user-interface file: a file under its Files or in its diff matches a glob of ui_paths, or the visual adapter is visual-terminal and the scope is a job. The acceptance review of each intent stays. Use lean with test_order red-first.",
+      "ui_paths": ["*.html", "*.htm", "*.css", "*.scss", "*.jsx", "*.tsx", "*.vue", "*.svelte", "*.cshtml", "*.razor",
+                   "*.erb", "*.hbs", "*.ejs", "templates/*", "*/templates/*", "views/*", "*/views/*",
+                   "components/*", "*/components/*", "pages/*", "*/pages/*", "static/*", "*/static/*", "public/*"],
+      "layers": {
+        "lean": {
+          "reviews": [
+            {"id": "tests", "when": {"unless": {"for_change": true}},
+             "note": "Judges the acceptance checks of an intent. For a change, the remit specification-tests judges the checks together with the code."},
+            {"id": "specification", "remove": true},
+            {"id": "security", "remove": true},
+            {"id": "compliance", "remove": true},
+            {"id": "privacy", "remove": true},
+            {"id": "quality", "when": {"policy.quality": "on"}},
+            {"id": "visual", "when": {"ui_files": true}},
+            {"id": "specification-tests", "raises_risk": true, "includes": ["specification", "tests"],
+             "note": "Judges if the code does what the spec says, the writing of the change, and the checks together with the code."},
+            {"id": "security-privacy", "raises_risk": true,
+             "includes": ["security", "privacy",
+                          {"id": "compliance", "when": {"unless": {"rules_listed": false, "dependency_files": false}}}],
+             "note": "Judges if the change is safe, how it treats personal data, and the rules of the project when the compliance facts hold."}
+          ]
+        }
+      }
+    },
+    "roles": {
+      "type": "enum", "values": ["always", "low-risk-direct"],
+      "note": "always: the pdlc:builder agent builds each change. low-risk-direct: the main session builds a change that has exactly one requirement and the lowest risk tier, against the locked checks, with no builder. The tier comes from the paths under Files of the change spec. The test writer stays separate and blind. The guard then lets the main session write only the app files under Files of that change."
+    },
     "test_order": {
       "type": "enum", "values": ["red-first", "blind-after"],
       "note": "red-first: the component checks are written and locked before any app code. blind-after: the app code comes first, then a test writer that cannot see the code writes the checks. The acceptance checks come first in both, because a person approved their scenarios.",
@@ -175,7 +206,7 @@
     }
   },
   "policy": {"delivery": "stacked-branches", "test_order": "red-first", "mutation": "off", "provenance": "off",
-             "quality": "off", "proof": "off"},
+             "quality": "off", "proof": "off", "reviews": "full", "roles": "always"},
   "outcomes": {"changes": {"unit": "Change", "link": "Req"}, "intents": {"unit": "Intent", "link": "Req"}},
   "reviews": [
     {"id": "tests", "raises_risk": true, "note": "Judges the checks against the spec, without the code, and names a wrong version that each check fails on."},

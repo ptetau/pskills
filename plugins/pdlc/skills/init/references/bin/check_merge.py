@@ -910,6 +910,8 @@ def check_change(root, folder):
     """A list of problems with one change. Empty means it may merge."""
     data = load_workflow(root)
     facts = risk_facts(root, folder, data)
+    from make_packets import lean_facts  # the facts that the policy `reviews` reads
+    facts.update(lean_facts(root, folder, data, facts["changed_files"]))
     change = Change(root, folder, remits(root, data, facts))
     problems = []
     for gate in merge_gates(data, facts):

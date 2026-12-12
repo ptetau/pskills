@@ -18,5 +18,9 @@ section of `pdlc/config.md`.
   "acceptance" command once, with `{files}` replaced by all those files. If there are no
   such files, report "none".
 
+To show the time of a run against the time limit, run its command as
+`python3 pdlc/bin/pdlc.py timed -- <command>`. The last line is
+`time: <n> s of the 300 s limit`, and the exit code is that of the command.
+
 If the project has no command that runs the checks of one requirement, run all the checks.
 Then read the output for the names that carry the ID.

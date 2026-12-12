@@ -15,6 +15,12 @@ roles, the path sets, and the barriers of workflow.roles.json (see FORMAT.md of 
   - A reviewer may not search (Glob or Grep): it reads only its packet and the frames.
 If the workflow cannot load, or an override breaks a barrier, each pdlc agent is blocked.
 
+With the policy `roles: low-risk-direct`, the main session also has a lane, on the branch of a
+change. It writes an app file only when the change has one requirement and the lowest risk
+tier (pdlclib.direct_build), and only a file under "Files" of the change spec. On such a
+change it writes no check file. It still writes each pdlc/ file. With `roles: always`, the
+default, the main session is left alone.
+
 The guard loads the engine and the workflow from pdlc/bin/ of the project when the copy is
 there, else from this plugin. The override is pdlc/workflow.json. The project is the nearest
 folder holding pdlc/config.md. The guard looks for that folder from the file first, then
@@ -123,6 +129,7 @@ class Policy:
         default = os.path.join(bin_dir, "workflow.json")
         data = engine.load(default, os.path.join(self.root, "pdlc", "workflow.json"))
         base = engine.default_layer(default)
+        self.engine, self.data, self.bin_dir = engine, data, bin_dir
         self.paths = data.get("paths", {})
         # A barrier and the agent of a role come from the default workflow, so an override can
         # neither empty a barrier's path set nor move a protected agent off its role.
@@ -254,6 +261,8 @@ def decide(call):
     tool = call.get("tool_name") or ""
     cwd = call.get("cwd") or os.getcwd()
     args = call.get("tool_input") or {}
+    if not agent and tool in WRITES:
+        return direct_lane(call.get("cwd") or os.getcwd(), tool, call.get("tool_input") or {})
     if tool not in READS | WRITES or not agent:
         return True, ""
     access = "read" if tool in READS else "write"
@@ -277,6 +286,74 @@ def decide(call):
             allowed, reason = False, "the workflow of pdlc has a path set that cannot resolve (%s)" % error
         if not allowed:
             return False, reason
+    return True, ""
+
+
+def shared_lib(bin_dir):
+    """pdlclib.py of the project when it has direct_build, else the copy of this plugin."""
+    for folder in (bin_dir, PLUGIN_BIN):
+        path = os.path.join(folder, "pdlclib.py")
+        if not os.path.isfile(path):
+            continue
+        spec = importlib.util.spec_from_file_location("pdlc_guard_lib", path)
+        lib = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lib)
+        if hasattr(lib, "direct_build"):
+            return lib
+    raise ValueError("no pdlclib.py with direct_build")
+
+
+def branch_change(root, lib):
+    """The text of the change spec whose "Branch:" is the current branch, or None."""
+    branch = lib.git(root, "rev-parse", "--abbrev-ref", "HEAD")
+    if not branch or branch == "HEAD":
+        return None
+    changes = os.path.join(root, "pdlc", "changes")
+    for folder in sorted(os.listdir(changes) if os.path.isdir(changes) else []):
+        try:
+            with open(os.path.join(changes, folder, "change.md")) as text:
+                found = text.read()
+        except OSError:
+            continue
+        if lib.field(found, "Branch") == branch:
+            return found
+    return None
+
+
+def direct_lane(cwd, tool, args):
+    """(allowed, reason) for a write of the main session. Only the policy `roles:
+    low-risk-direct` gives the main session a lane. Any other project leaves it alone."""
+    for path in targets(cwd, tool, args):
+        root = project_root(path) or project_root(cwd)
+        if not root:
+            continue
+        lanes = Policy(root)
+        if lanes.error or lanes.data.get("policy", {}).get("roles") != "low-risk-direct":
+            continue
+        name = rel(path, root)
+        if name.startswith("../") or name == "pdlc" or name.startswith("pdlc/"):
+            continue
+        try:  # From here the policy is on, so a fault blocks: the guard fails closed.
+            lib = shared_lib(lanes.bin_dir)
+            change = branch_change(root, lib)
+            if change is None:
+                continue
+            direct, why = lib.direct_build(lanes.engine, lanes.data, change)
+            check = lanes.in_config("check folders", path) or lanes.in_config("acceptance file", path)
+            files = lib.planned_files(change)
+        except Exception as error:
+            return False, "the guard cannot read the change of this branch (%s)" % error
+        if check and direct:
+            return False, ("the main session builds this change, so it may not change the check %s. "
+                           "If a check looks wrong, stop and say why" % name)
+        if check:
+            continue
+        if not direct:
+            return False, ("the main session may not write the app file %s: %s. Start pdlc:builder "
+                           "for this change" % (name, why))
+        if name not in files:
+            return False, ("the main session may write only the app files under \"Files\" of the "
+                           "change, not %s. Ask the user about another file" % name)
     return True, ""
 
 
