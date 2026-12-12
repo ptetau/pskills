@@ -463,6 +463,9 @@ override cannot weaken a barrier or a protected gate. These changes need no code
 | Write the component checks after the build, blind | `{"policy": {"test_order": "blind-after"}}` |
 | Add a mutation score to the merge check | `{"policy": {"mutation": "on"}}` |
 | Ask a person to approve only a high-risk merge | `{"presets": ["risk-tiered"]}` |
+| Block a merge that adds or worsens complex code | `{"policy": {"quality": "on"}}` |
+| Ask the builder for an informal proof, and review it | `{"policy": {"proof": "on"}}` |
+| Run unattended from GitHub issues, and merge on green | `{"presets": ["unattended"]}` |
 | Require the trailer `Assisted-by` on each commit | `{"policy": {"provenance": "on"}}` |
 | Make the changes of an intent one GitHub stack | `{"policy": {"delivery": "native-stack"}}` |
 | Count the fix commits of a change by ticket | `{"outcomes": {"changes": {"link": "Ticket"}}}` |

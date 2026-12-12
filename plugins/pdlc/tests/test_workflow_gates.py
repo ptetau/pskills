@@ -27,6 +27,11 @@ INTENT = ("# IN-0002 · Password reset\n\nStatus: building · Ticket: none · Br
 PASS = "Result: pass\n\nProblems: none\n"
 MUTANTS = "m.a__mutmut_1: killed\nm.a__mutmut_2: survived\nm.b__mutmut_1: survived\nm.b__mutmut_2: killed\n"
 MUTATION_ON = json.dumps({"policy": {"mutation": "on"}})
+QUALITY_ON = json.dumps({"policy": {"quality": "on"}})
+PROOF_ON = json.dumps({"policy": {"proof": "on"}})
+# A stand-in for codescore: prints its base, and fails when the file "worse" exists.
+QUALITY = "import os, sys\nprint('compare', sys.argv[1])\nsys.exit(1 if os.path.exists('worse') else 0)\n"
+QUALITY_CONFIG = "# pdlc config\n\n## Checks\n\n- quality: `python3 q.py {base}`\n\n## Reviews\n\nNo remits line.\n"
 
 
 def load(path, name):
@@ -220,6 +225,44 @@ class MergeGates(CopiedBin):
         self.assertEqual(code, 0, out)
         self.assertNotIn("mutation", out)
 
+    def test_quality_on_needs_a_quality_command(self):
+        self.put("pdlc/workflow.json", QUALITY_ON)
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("quality-not-worse: config.md has no `quality:` command", out)
+
+    def test_quality_on_runs_the_command_against_the_base(self):
+        self.put("pdlc/workflow.json", QUALITY_ON)
+        self.put("pdlc/config.md", QUALITY_CONFIG)
+        self.put("q.py", QUALITY)
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.put("worse", "")
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("quality-not-worse: a new or worse function is over a limit", out)
+        self.assertIn("compare main", out)
+
+    def test_proof_on_needs_a_passed_proof_review(self):
+        self.put("pdlc/workflow.json", PROOF_ON)
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("proof", out)
+        self.put("pdlc/changes/CH-0001-email-templates/review/proof/result.md", PASS)
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+
+    def test_the_unattended_preset_turns_on_quality_and_proof_and_needs_no_approval(self):
+        self.put("pdlc/workflow.json", json.dumps({"presets": ["unattended"]}))
+        self.put("pdlc/config.md", QUALITY_CONFIG)
+        self.put("q.py", QUALITY)
+        self.put("pdlc/changes/CH-0001-email-templates/review/proof/result.md", PASS)
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("approval: not needed", out)
+        self.put("worse", "")
+        self.assertEqual(self.run_check()[0], 1)
+
     def test_a_merge_gate_with_no_code_fails_the_merge(self):
         self.edit_workflow(lambda data: data["gates"].append(
             {"id": "approved", "kind": "human-approval", "at": "merge", "note": "A person approves."}))
@@ -278,6 +321,29 @@ class PacketReviews(CopiedBin):
         self.assertTrue((self.folder / "compliance/packet.md").exists())
         self.assertFalse((self.folder / "compliance/result.md").exists())
 
+
+    def test_with_quality_on_the_quality_packet_shows_the_scores(self):
+        self.put("pdlc/config.md", QUALITY_CONFIG)
+        self.put("q.py", QUALITY)
+        self.put("pdlc/workflow.json", QUALITY_ON)
+        self.assertEqual(self.make("quality"), 0)
+        packet = (self.folder / "quality/packet.md").read_text()
+        self.assertIn("## Code scores", packet)
+        self.assertIn("compare main", packet)
+        self.assertIn("finds no new or worse function over a limit", packet)
+
+    def test_with_quality_off_the_quality_packet_has_no_scores(self):
+        self.assertEqual(self.make("quality"), 0)
+        self.assertNotIn("Code scores", (self.folder / "quality/packet.md").read_text())
+
+    def test_with_proof_on_verify_makes_a_proof_packet_with_the_proof(self):
+        self.put("pdlc/workflow.json", PROOF_ON)
+        self.put("pdlc/reviews/proof.md", "# Remit: proof\nJudge the proof.\n")
+        self.assertEqual(self.make("--verify"), 0)
+        self.assertIn("has no proof.md", (self.folder / "proof/packet.md").read_text())
+        self.put("pdlc/changes/CH-0001-email-templates/proof.md", "## CAP-email.R2 (send)\n- Path: src/email.js:1\n")
+        self.assertEqual(self.make("proof"), 0)
+        self.assertIn("- Path: src/email.js:1", (self.folder / "proof/packet.md").read_text())
 
     def mutation_project(self):
         self.put("mut.py", "print(%r)\n" % MUTANTS)

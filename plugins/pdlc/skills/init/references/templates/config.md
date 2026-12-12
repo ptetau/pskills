@@ -4,7 +4,7 @@
 
 Each port has one adapter. The name of an adapter is a file in `pdlc/adapters/`.
 
-- inbox: inbox-files
+- inbox: inbox-files (or inbox-github-issues, for `/pdlc:loop`)
 - checks: checks-command
 - review: review-agent
 - visual: visual-terminal (or visual-web)
@@ -27,7 +27,10 @@ checks yet keeps its checks in `tests/`.
   go)
 - mutation: none (a command that prints the result of a mutation tool, for example
   `mutmut run; mutmut results --all true`. pdlc runs it only when the policy `mutation`
-  is `on`)
+    is `on`)
+- quality: none (a command that scores the changed functions against `{base}`, the base of
+  the change, for example `python3 pdlc/bin/codescore.py score --compare {base} --fail-on
+  "cognitive>15,nesting>4"`. pdlc runs it only when the policy `quality` is `on`)
 - ID form in check names: `dotted` (`CAP-email.R3`) or `underscored` (`CAP_email_R3`). Use
   `underscored` for runners that do not accept `.` or `-` in names. Write only one of the
   two words.

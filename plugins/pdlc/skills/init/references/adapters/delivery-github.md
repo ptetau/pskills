@@ -30,6 +30,11 @@ The delivery-github adapter fills the delivery port with git and GitHub pull req
 - **gate**: run `python3 pdlc/bin/check_merge.py <change-id>`.
 - **merged?**: find if the pull request is merged. If there is no pull request, and
   `git merge-base --is-ancestor <branch> main` succeeds, the branch counts as merged.
+- **merge**: run `python3 pdlc/bin/issues.py merge IN-xxxx`. The script runs the merge
+  check of each change. Then it merges the pull requests bottom first, with merge
+  commits, and closes the issue. A merge commit keeps the trace trailers of each commit
+  on main. Exit 5 means that a person must approve: the script labels the issue
+  `needs-approval`, and nothing merges.
 
 ## Delivery modes
 

@@ -141,7 +141,7 @@ The first rule whose facts match gives the next step.
 
 | Checkpoint | Kind | Stage | When | Note |
 |---|---|---|---|---|
-| approve-merge | approve-merge | show | always | A person approves the merge. /pdlc:show proposes it and stops. The preset risk-tiered asks only for a high-risk change. |
+| approve-merge | approve-merge | show | always | A person approves the merge. /pdlc:show proposes it and stops. The presets risk-tiered and unattended ask only for a high-risk change. |
 
 ## Risk
 
@@ -162,6 +162,8 @@ Tiers: low, standard, high. Default: standard. A reviewer can raise the tier: ye
 | test_order | red-first | ["red-first", "blind-after"] | red-first: the component checks are written and locked before any app code. blind-after: the app code comes first, then a test writer that cannot see the code writes the checks. The acceptance checks come first in both, because a person approved their scenarios. |
 | mutation | off | ["off", "on"] | on: a mutation tool runs on the code of the change. The tests packet lists each surviving mutant, and the merge needs a minimum score. The command is the mutation line of the Checks section of config.md. |
 | provenance | off | ["off", "on"] | on: each pdlc commit carries the trailer Assisted-by: <agent>:<model>, and the commit hook checks it. Add it with --trailer, or once with git config pdlc.trailer. |
+| quality | off | ["off", "on"] | on: the quality command of the Checks section of config.md scores the changed functions against the base of the change. The merge fails when a new function, or a function that got worse, is over a limit. Old code never blocks a change. |
+| proof | off | ["off", "on"] | on: the builder writes an informal proof of each acceptance line, saved as proof.md in the folder of the change, and a fresh reviewer judges it against the code (the remit proof). |
 
 ### Policy layers
 
@@ -170,7 +172,9 @@ A policy value with a layer changes the workflow when a project chooses that val
 | Key | Value | Changes |
 |---|---|---|
 | mutation | on | {"gates": [{"at": "merge", "config": "mutation", "format": "mutmut", "id": "mutation-score", "kind": "mutation-score", "min_score": 80, "note": "The checks kill at least 80% of the mutants. make_packets.py writes the result to review/tests/mutation.json. A project changes the format or the score in its override."}]} |
+| proof | on | {"reviews": [{"id": "proof", "note": "Judges the informal proof of the builder against the code: each acceptance line, each step cited, each edge case."}]} |
 | provenance | on | {"gates": [{"at": "commit", "id": "provenance", "kind": "trailers-present", "note": "Each pdlc commit names the agent and the model that helped write it.", "trailers": {"Assisted-by": "<agent>:<model>"}}]} |
+| quality | on | {"gates": [{"at": "merge", "config": "quality", "id": "quality-not-worse", "kind": "quality-not-worse", "note": "The quality command exits 0 at the merge. make_packets.py shows its table in the quality packet."}]} |
 | test_order | blind-after | {"gates": [{"at": "merge", "id": "tests-blind", "kind": "tests-blind", "note": "The tests packet holds the checks and the specs, and no app file of the change. It replaces the guarantee of the red-first lock: the checks were not fitted to the code."}], "routes": {"change": [{"id": "planned", "then": "build"}]}, "stages": [{"id": "acceptance", "next": "build"}, {"id": "build", "next": "tests", "sends_back": ["acceptance"]}, {"id": "tests", "next": "verify", "sends_back": ["build"]}]} |
 
 ## Presets
@@ -180,3 +184,4 @@ A project applies a preset with `"presets": ["<name>"]` in its override file.
 | Preset | Note | Changes |
 |---|---|---|
 | risk-tiered | A person approves only a high-risk merge. Any other change merges when each gate passes. | {"checkpoints": [{"id": "approve-merge", "when": {"risk": "high"}}]} |
+| unattended | For a scheduled run of /pdlc:loop with no person watching. The quality and proof checks are on. A change merges when each gate passes. A person approves only a high-risk merge. | {"checkpoints": [{"id": "approve-merge", "when": {"risk": "high"}}], "policy": {"proof": "on", "quality": "on"}} |

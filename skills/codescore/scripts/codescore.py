@@ -414,6 +414,7 @@ NOT_CODE = {".md", ".txt", ".rst", ".json", ".jsonl", ".yaml", ".yml", ".toml", 
             ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".pdf", ".lock", ".csproj", ".props", ".targets",
             ".sln", ".editorconfig", ".gitignore", ".gitattributes", ".license", ".html", ".css"}
 BUNDLED = {".cs": "csharp.py"}     # adapters in ../adapters, used when .codescore.json maps no command
+# A copy of this script beside the adapters, as pdlc/bin keeps it, finds each one as codescore_<name>.
 
 
 def adapter_for(ext, cfg):
@@ -422,7 +423,10 @@ def adapter_for(ext, cfg):
     if ext == ".py":
         return "python"
     if ext in BUNDLED:
-        script = Path(__file__).resolve().parent.parent / "adapters" / BUNDLED[ext]
+        here = Path(__file__).resolve().parent
+        script = here.parent / "adapters" / BUNDLED[ext]
+        if not script.exists():
+            script = here / ("codescore_" + BUNDLED[ext])
         return f"{shlex.quote(sys.executable)} {shlex.quote(str(script))}"
     return None
 

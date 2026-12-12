@@ -81,6 +81,7 @@ branch of the intent.
 """
 import json
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -171,6 +172,51 @@ def mutation_report(root, folder, data, facts=None):
              "The mutation tool caught %d%% of %d mutants. For each survivor below, no check fails. "
              "Judge if a check is missing." % (score, total), ""]
     return "\n".join(lines + (["- %s" % s for s in survivors] or ["- none"]))
+
+
+def quality_gate(data, facts=None):
+    """The quality-not-worse gate of the effective workflow, or None when the policy is off."""
+    on = engine().effective(data, facts=facts)["gates"]
+    return next((g for g in data.get("gates", []) if g.get("kind") == "quality-not-worse" and g["id"] in on), None)
+
+
+def run_quality(root, gate, base):
+    """(exit code, output) of the quality command of config.md, with {base} filled in. The exit
+    code is None when config.md has no command for the gate."""
+    config = root / "pdlc" / "config.md"
+    text = config.read_text() if config.exists() else ""
+    line = re.search(r"^- %s:\s*`([^`]+)`" % re.escape(gate["config"]), text, re.M)
+    if not line:
+        return None, "config.md has no `%s:` command" % gate["config"]
+    command = line.group(1).replace("{base}", shlex.quote(base))
+    try:
+        done = subprocess.run(command, shell=True, cwd=root, capture_output=True, text=True, timeout=900)
+    except subprocess.TimeoutExpired:
+        return 1, "the quality command ran for more than 15 minutes: %s" % command
+    return done.returncode, (done.stdout + done.stderr).strip()
+
+
+def quality_report(root, folder, data, facts=None):
+    """With the quality-not-worse gate on, the section of the quality packet that shows the scores
+    of the changed functions. With the gate off, None."""
+    gate = quality_gate(data, facts)
+    if gate is None:
+        return None
+    base = field((folder / "change.md").read_text(), "Base") or "main"
+    code, output = run_quality(root, gate, base)
+    if code is None:
+        return "## Code scores\n\nThe policy `quality` is on, but %s." % output
+    verdict = "finds no new or worse function over a limit" if code == 0 else \
+        "finds a new or worse function over a limit. Each such function is a problem in this remit"
+    return "## Code scores\n\nThe quality command, against %s, %s.\n\n%s" % (base, verdict, fence(output))
+
+
+def proof_section(root, folder):
+    """The informal proof of the builder, for the proof packet."""
+    path = folder / "proof.md"
+    if not path.exists():
+        return "## The proof\n\nThe change has no proof.md. That is a problem in this remit."
+    return "## The proof\n\n%s" % fence(path.read_text())
 
 
 def acceptance_file(root):
@@ -623,6 +669,12 @@ def main(argv, root=Path(".")):
                 out.append("- %s%s" % (path, " (unchanged since the earlier review)" if same else ""))
         else:
             out.append(material(root, base, code, "The code"))
+        if remit == "quality":
+            scores = quality_report(root, folder, data, facts)
+            if scores:
+                out.append(scores)
+        if remit == "proof":
+            out.append(proof_section(root, folder))
         if remit == "specification":
             out.append(writing_check(root, earlier[0] if earlier else base, text_files))
         target.mkdir(parents=True, exist_ok=True)

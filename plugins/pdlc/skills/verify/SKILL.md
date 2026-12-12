@@ -2,7 +2,7 @@
 name: verify
 description: >
   Examines a built pdlc change before the merge. Runs each check, and sends one packet
-  for each review remit (specification, security, quality, compliance, privacy) to a
+  for each review remit (specification, security, quality, compliance, privacy, proof) to a
   fresh, independent reviewer, all at the same time. When all pass, marks the
   requirements verified. Then /pdlc:show records the change and proposes the merge. Does
   not merge. Use when the user says "/pdlc:verify", or when a change is built.

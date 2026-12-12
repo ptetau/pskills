@@ -1,6 +1,7 @@
 {
   "enforced": [
     "intake",
+    "loop",
     "ready",
     "tests",
     "trace",
@@ -33,6 +34,7 @@
   "intake": 200,
   "ready": 200,
   "ship": 200,
+  "loop": 200,
   "show": 200,
   "tests": 200,
   "trace": 200,
