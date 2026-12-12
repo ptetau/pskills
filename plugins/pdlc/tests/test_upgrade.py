@@ -362,6 +362,15 @@ class Apply(Project):
         self.assertEqual(self.subjects()[0], "Upgrade pdlc")
         self.assertTrue(data["gitignore"])
 
+    def test_an_ignored_pdlc_folder_is_put_back(self):
+        (self.root / ".gitignore").write_text("bin/\n")
+        git(self.root, "rm", "-rq", "--cached", "pdlc/bin")
+        git(self.root, "add", ".gitignore")
+        git(self.root, "commit", "-qm", "Ignore bin")
+        self.apply()
+        self.assertIn("!pdlc/bin/", (self.root / ".gitignore").read_text().splitlines())
+        self.assertIn("pdlc/bin/pdlc.py", git(self.root, "ls-files", "pdlc/bin").splitlines())
+
     def test_open_changes_stop_the_upgrade(self):
         self.edit_plugin("ports/checks.md")
         (self.root / "stray.txt").write_text("x\n")

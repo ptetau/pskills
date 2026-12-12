@@ -365,8 +365,16 @@ def workflow_changes(root, plugin):
 
 
 def missing_ignores(root):
+    """The lines that .gitignore lacks: each required line, and a "!" line for each managed
+    folder that a wider pattern hides, for example "bin/" in a .NET project."""
     have = [line.strip() for line in (read_text(os.path.join(root, ".gitignore")) or "").splitlines()]
-    return [line for line in REQUIRED_IGNORES if line not in have]
+    lines = [line for line in REQUIRED_IGNORES if line not in have]
+    for folder in FOLDERS:
+        probe = subprocess.run(["git", "-C", root, "check-ignore", "-q", "pdlc/%s/x" % folder],
+                               capture_output=True)
+        if probe.returncode == 0:
+            lines.append("!pdlc/%s/" % folder)
+    return lines
 
 
 def compute(root, plugin, takes):

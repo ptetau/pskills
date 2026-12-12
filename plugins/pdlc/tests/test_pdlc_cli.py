@@ -1142,6 +1142,12 @@ class IntentTests(Project):
         self.assertIn("inbox-files", done.stdout)
         self.assertFalse(list((self.root / "pdlc/inbox").glob("IN-0002*")))
 
+    def test_new_works_with_the_github_issues_inbox(self):
+        self.write("pdlc/config.md", CONFIG.replace("inbox-files", "inbox-github-issues"))
+        done = self.intent("new", "--name", "x", "--what", "y")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertTrue(list((self.root / "pdlc/inbox").glob("IN-0002*")))
+
     def test_status(self):
         self.assertEqual(self.intent("IN-0001", "--status", "ready").returncode, 0)
         self.assertEqual(self.intent("IN-0001", "--status", "planned").returncode, 1)
