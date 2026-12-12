@@ -23,7 +23,9 @@
     "slice:run",
     "codescore",
     "code-triage",
-    "risk-review"
+    "risk-review",
+    "quiz-plan",
+    "quiz-plan-execute"
   ],
   "acceptance": 200,
   "board": 200,
@@ -49,6 +51,8 @@
   "codescore": 200,
   "code-triage": 200,
   "risk-review": 200,
+  "quiz-plan": 200,
+  "quiz-plan-execute": 200,
   "earned": {
     "ready": [
       {
