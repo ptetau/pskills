@@ -839,6 +839,19 @@ def mutation_gate(change):
     return []
 
 
+def quality_gate(change):
+    """quality-not-worse: the quality command of config.md exits 0 against the base of the change."""
+    from make_packets import run_quality  # one runner for the packet and the gate
+    base = field(change.text, "Base") or "main"
+    code, output = run_quality(change.root, change.gate, base)
+    if code is None:
+        return ["quality-not-worse: %s" % output]
+    if code != 0:
+        tail = "\n".join(output.splitlines()[-12:])
+        return ["quality-not-worse: a new or worse function is over a limit. Send it to build.\n%s" % tail]
+    return []
+
+
 # The code of each gate kind that this script runs. The workflow names the gates.
 GATES = {
     "requirements-verified": requirements_gate,
@@ -849,6 +862,7 @@ GATES = {
     "acceptance-passed": acceptance_gate,
     "tests-blind": tests_blind_gate,
     "mutation-score": mutation_gate,
+    "quality-not-worse": quality_gate,
 }
 
 

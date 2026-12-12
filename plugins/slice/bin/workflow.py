@@ -45,6 +45,7 @@ GATE_KINDS = {
     "no-open-major": "No review file has an open major finding.",
     "round-limit": "The rounds that ran are within the limit of the policy.",
     "mutation-score": "The mutation tool kills at least min_score percent of the mutants.",
+    "quality-not-worse": "The quality command finds no new or worse function over a limit.",
 }
 # The output forms that the mutation-score gate reads. The command comes from the config field
 # that the gate names in "config".

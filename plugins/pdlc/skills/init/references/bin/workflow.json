@@ -72,7 +72,7 @@
   ],
   "checkpoints": [
     {"id": "approve-merge", "kind": "approve-merge", "stage": "show",
-     "note": "A person approves the merge. /pdlc:show proposes it and stops. The preset risk-tiered asks only for a high-risk change."}
+     "note": "A person approves the merge. /pdlc:show proposes it and stops. The presets risk-tiered and unattended ask only for a high-risk change."}
   ],
   "risk": {
     "tiers": ["low", "standard", "high"], "default": "standard", "reviewer_can_raise": true,
@@ -94,6 +94,11 @@
     "risk-tiered": {
       "note": "A person approves only a high-risk merge. Any other change merges when each gate passes.",
       "checkpoints": [{"id": "approve-merge", "when": {"risk": "high"}}]
+    },
+    "unattended": {
+      "note": "For a scheduled run of /pdlc:loop with no person watching. The quality and proof checks are on. A change merges when each gate passes. A person approves only a high-risk merge.",
+      "checkpoints": [{"id": "approve-merge", "when": {"risk": "high"}}],
+      "policy": {"quality": "on", "proof": "on"}
     }
   },
   "policy_types": {
@@ -127,6 +132,29 @@
         }
       }
     },
+    "quality": {
+      "type": "enum", "values": ["off", "on"],
+      "note": "on: the quality command of the Checks section of config.md scores the changed functions against the base of the change. The merge fails when a new function, or a function that got worse, is over a limit. Old code never blocks a change.",
+      "layers": {
+        "on": {
+          "gates": [
+            {"id": "quality-not-worse", "kind": "quality-not-worse", "at": "merge", "config": "quality",
+             "note": "The quality command exits 0 at the merge. make_packets.py shows its table in the quality packet."}
+          ]
+        }
+      }
+    },
+    "proof": {
+      "type": "enum", "values": ["off", "on"],
+      "note": "on: the builder writes an informal proof of each acceptance line, saved as proof.md in the folder of the change, and a fresh reviewer judges it against the code (the remit proof).",
+      "layers": {
+        "on": {
+          "reviews": [
+            {"id": "proof", "note": "Judges the informal proof of the builder against the code: each acceptance line, each step cited, each edge case."}
+          ]
+        }
+      }
+    },
     "test_order": {
       "type": "enum", "values": ["red-first", "blind-after"],
       "note": "red-first: the component checks are written and locked before any app code. blind-after: the app code comes first, then a test writer that cannot see the code writes the checks. The acceptance checks come first in both, because a person approved their scenarios.",
@@ -146,7 +174,8 @@
       }
     }
   },
-  "policy": {"delivery": "stacked-branches", "test_order": "red-first", "mutation": "off", "provenance": "off"},
+  "policy": {"delivery": "stacked-branches", "test_order": "red-first", "mutation": "off", "provenance": "off",
+             "quality": "off", "proof": "off"},
   "outcomes": {"changes": {"unit": "Change", "link": "Req"}, "intents": {"unit": "Intent", "link": "Req"}},
   "reviews": [
     {"id": "tests", "raises_risk": true, "note": "Judges the checks against the spec, without the code, and names a wrong version that each check fails on."},

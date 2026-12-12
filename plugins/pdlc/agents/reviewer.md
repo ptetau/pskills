@@ -2,7 +2,7 @@
 name: reviewer
 description: >
   Independent pdlc reviewer. Judges one review packet for one remit (tests,
-  specification, security, quality, compliance, privacy, or visual), and writes the result
+  specification, security, quality, compliance, privacy, visual, or proof), and writes the result
   next to the packet. Sees only its packet. The `/pdlc:acceptance`, `/pdlc:tests`,
   `/pdlc:verify` and `/pdlc:show` skills use this agent.
 tools: Read, Write

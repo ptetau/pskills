@@ -128,7 +128,7 @@ for each kind.
 
 | Group | Kinds |
 |---|---|
-| Gates | `checks-pass`, `lock-unchanged`, `review-passed`, `interface-in-specs`, `acceptance-passed`, `requirements-verified`, `stack-ready`, `trailers-present`, `human-approval`, `tests-pass`, `no-regression`, `security-scan`, `no-open-major`, `round-limit`, `tests-blind`, `mutation-score` |
+| Gates | `checks-pass`, `lock-unchanged`, `review-passed`, `interface-in-specs`, `acceptance-passed`, `requirements-verified`, `stack-ready`, `trailers-present`, `human-approval`, `tests-pass`, `no-regression`, `security-scan`, `no-open-major`, `round-limit`, `tests-blind`, `mutation-score`, `quality-not-worse` |
 | Checkpoints | `ratify`, `answer`, `approve-merge` |
 | Mutation formats | `mutmut`, `stryker-json` |
 | Delivery modes | `stacked-branches`, `commit-on-branch`, `pr-per-slice`, `native-stack` |
@@ -137,6 +137,10 @@ for each kind.
 A `mutation-score` gate has three more keys. `config` names the config field that holds the
 mutation command. `format` is a mutation format. `min_score` is the lowest score that passes,
 from 0 to 100.
+
+A `quality-not-worse` gate has one more key. `config` names the config field that holds the
+quality command. The command gets `{base}`, the base of the change. It exits 1 when a new function, or a
+function that got worse, is over a limit.
 
 A `delivery` policy type can have `values`: the delivery modes that the harness runs. Each
 value must be a delivery mode. Then the policy can select only a listed mode. With no `values`,

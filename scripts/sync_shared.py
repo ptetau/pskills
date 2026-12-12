@@ -18,6 +18,9 @@ plugins/a2h/PROTOCOL.md              skills/<skill>/references/a2h-protocol.md, 
                                      (with the paths of a copy install: ~/.a2h, /a2h-plan)
 shared/workflow/workflow.py          plugins/pdlc/skills/init/references/bin/workflow.py
                                      plugins/slice/bin/workflow.py
+skills/codescore/scripts/codescore.py
+                                     plugins/pdlc/skills/init/references/bin/codescore.py
+skills/codescore/adapters/csharp.py  plugins/pdlc/skills/init/references/bin/codescore_csharp.py
 
 Usage:
   python scripts/sync_shared.py           write each copy
@@ -91,6 +94,9 @@ def copies():
     engine = (ROOT / "shared/workflow/workflow.py").read_text(encoding="utf-8")
     for dest in ("plugins/pdlc/skills/init/references/bin/workflow.py", "plugins/slice/bin/workflow.py"):
         out.append((ROOT / dest, engine))
+    pdlc_bin = ROOT / "plugins/pdlc/skills/init/references/bin"
+    out.append((pdlc_bin / "codescore.py", (ROOT / "skills/codescore/scripts/codescore.py").read_text(encoding="utf-8")))
+    out.append((pdlc_bin / "codescore_csharp.py", (ROOT / "skills/codescore/adapters/csharp.py").read_text(encoding="utf-8")))
     return out
 
 

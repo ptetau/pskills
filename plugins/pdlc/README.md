@@ -66,6 +66,9 @@ high-risk merge. `OUTLINE.md` section 8 lists each policy and preset.
 - `/pdlc:board`: show intents and changes as cards on a GitHub project or in Linear.
 - `/pdlc:dashboard`: install the optional live dashboard.
 - `/pdlc:upgrade`: bring the pdlc files of a project up to the installed version.
+- `/pdlc:loop`: run one unattended pass over the GitHub issues of the project. It needs
+  the preset `unattended` and the inbox adapter `inbox-github-issues`. Each issue becomes
+  an intent. A question goes on its issue, and an intent merges when each gate passes.
 
 ## Read more
 

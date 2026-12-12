@@ -63,6 +63,23 @@ Not built: a limit on the item count, because no acceptance line asks for one.
 ```
 </example>
 
+When the skill asks for a proof, end your reply with an informal proof in `<proof>` tags.
+The proof lets a fresh reviewer check, line by line, why the code meets the spec. Write
+one part for each acceptance line of the change:
+
+<proof_format>
+```
+## <requirement ID> (<short description>)
+- Path: <file>:<line>, then each step of the code path, each with its file and line.
+- Why: why the result of the line holds, in one to three sentences.
+- Edge cases: each error, limit, and empty input that the line and the Interface name,
+  each with the file and line that handles it.
+```
+</proof_format>
+
+Cite only code that is in "Files" or that the code calls. Write "not proved" for a step that you cannot show. A
+guess fails, because the reviewer fails each step that the code does not support.
+
 Write your reply, and each spec, comment, or message that you write, to the rules in
 `pdlc/specs/design/DES-writing-style.md`. If that file does not exist yet, write short
 sentences in the active voice. Give each ID a short description.

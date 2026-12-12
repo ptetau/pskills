@@ -17,6 +17,9 @@ The delivery port moves a change from a branch to main.
   not `in review` or `merged`. The gate also fails until the acceptance checks of the
   intent are locked, reviewed, and passed at the last change.
 - **merged?**: the input is a change. Say if the branch of the change is merged.
+- **merge**: the input is an intent. This operation runs only in an unattended run
+  ("Unattended runs" in `pdlc/README.md`). When the gate passes for each change of the
+  intent, and no person must approve, merge the changes, bottom first. Then close the ticket of the intent.
 
 ## Success
 

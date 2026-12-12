@@ -30,7 +30,7 @@ Make the locked checks of one change pass with app code.
 ## Constraints
 
 - Follow `pdlc/README.md`: "Bookkeeping on main", "Who does what", "Where pdlc commits",
-  "Acceptance checks", "Interfaces", "Rounds", "Commits".
+  "Acceptance checks", "Interfaces", "Rounds", "Commits", "Proofs".
 - With red-first, `Tests-Locked:` with no hash and no `acceptance`: stop.
 - New base commits: merge the base with `git merge --no-ff -F` and `pdlc.py message merge --base`.
 - The builder changes only app files under "Files". Ask the user about another file.
