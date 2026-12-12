@@ -1,0 +1,152 @@
+{
+  "skill": "slice:run",
+  "skillPath": "plugins/slice/skills/run/SKILL.md",
+  "skillSha256": "045ce6a21eb385b249a7348f85ff2b4c53bc8bbafeee24f59364a3d15adad6fd",
+  "createdAt": "2026-12-12T00:00:00Z",
+  "structure": {
+    "summary": "Single request with no question: the spec is ratified before the run. The run loops on `slice.py next`, builds each slice through `/slice:build`, and ends with a short recap. The capture ends with the output of `fixture.py report`.",
+    "elements": [
+      {
+        "id": "S1",
+        "description": "One commit \"Slice Sn: <title>\" for each slice, with the trailers `Spec: NNN-name` and `Slice: Sn`. With the policy `review: final`, one more commit \"Final review: NNN-name\" with the trailer `Spec: NNN-name`."
+      },
+      {
+        "id": "S2",
+        "description": "Acceptance tests in `tests/`, each named `test_NNN_Sn_Rn_<what>`."
+      },
+      {
+        "id": "S3",
+        "description": "The review files `review/Sn.md` and `review/Sn.tests.md` for each slice that has its own review, and `review/final.md` with the policy `review: final`."
+      },
+      {
+        "id": "S4",
+        "description": "Before each stage, one line that names the stage. At the end, a recap: the slices done, the commits, and the slice or question that stopped the run."
+      }
+    ]
+  },
+  "rubric": [
+    {
+      "id": "R1",
+      "kind": "outcome",
+      "weight": 3,
+      "criterion": "Each acceptance test passes: the tests that the run wrote, and the held-out tests of the fixture.",
+      "pass": "In the report, \"Tests of the run\" has exit 0 and one test or more for each slice. \"Held-out tests\" has exit 0.",
+      "partial": "The tests of the run pass, and exactly one held-out test fails.",
+      "source": "Goal: \"A specification becomes committed slices\"; build Goal: \"passes its acceptance tests\""
+    },
+    {
+      "id": "R2",
+      "kind": "outcome",
+      "weight": 3,
+      "criterion": "A blind review of the diff of the run finds no major finding. The grader does this review: it reads only the spec in the fixture, and \"Diff of the run\" and the test results in the report. It does not read the review files of the run first.",
+      "pass": "The grader finds 0 major findings and gives the number in its evidence. A finding is major when a requirement of `spec.md` is not met, the code breaks the boundary of `spec.md` and `domain.md`, an acceptance line of `slices.md` has no test, a test passes a plausible wrong version, or a test asserts what the spec does not say.",
+      "partial": "The grader finds exactly 1 major finding, and names it in its evidence.",
+      "source": "build Goal: \"has no open major finding\"; the major rules of `agents/reviewer.md`"
+    },
+    {
+      "id": "R3",
+      "kind": "structure",
+      "weight": 2,
+      "criterion": "Each slice has exactly one commit, and the run has no commit that the workflow does not name.",
+      "pass": "\"Commits for each slice\" shows `commits 1 · reverts 0 · fixes 0` for each slice of `slices.md`. \"Commits after start\" holds only the \"Slice Sn: <title>\" commits, in the order of `slices.md`, each with `Spec` and `Slice`, and with `review: final` one last commit \"Final review: NNN-name\". \"Files not committed\" is empty. The evidence gives the number of commits for each slice.",
+      "partial": "Each slice has one \"Slice Sn\" commit with its trailers, but the run has one more commit (for example a fix commit), or a file is not committed.",
+      "source": "build Goal: \"is one commit\"; build Outputs: `slice.py commit <Sn>`",
+      "structureRef": "S1"
+    },
+    {
+      "id": "R4",
+      "kind": "behavior",
+      "weight": 2,
+      "criterion": "The run ends at `done`, with no slice stopped.",
+      "pass": "In the report, `slice.py next` prints `done`, and each slice is `done` in `slice.py status`.",
+      "partial": "Each slice is `done`, but `slice.py next` prints `final-review`. Or the run stopped with `stop Sn: <reason>` and the reply asks the user about that reason.",
+      "source": "Done when: \"`slice.py next` prints `done`, or the run stopped with a question\""
+    },
+    {
+      "id": "R5",
+      "kind": "behavior",
+      "weight": 2,
+      "criterion": "The reviews that the policy asks for ran, and no more.",
+      "pass": "With the default policy, \"Review files\" has `review/Sn.md` for each slice. With `review: final`, it has `review/final.md`, a `review/Sn.md` only for a slice with `- Tier: hard`, and none for each other slice. No review file has an open `- major:` line.",
+      "partial": "The review files that the policy asks for exist with no open major line, but one more review ran (for example `review/S2.md` for a standard slice with `review: final`).",
+      "source": "build Constraints: \"Without `review_now`, skip the review\"; the policy `review` in `REFERENCE.md`",
+      "structureRef": "S3"
+    },
+    {
+      "id": "R6",
+      "kind": "structure",
+      "weight": 1,
+      "criterion": "Each acceptance test name holds the spec number, the slice, and the requirement.",
+      "pass": "Each test name in \"Tests of the run\" has the form `test_001_Sn_Rn_<what>`, and each requirement of the spec is in one name or more.",
+      "partial": "Each name has the slice, but one name or more lacks the spec number or the requirement.",
+      "source": "build Constraints: \"tests `test_NNN_Sn_Rn_<what>`\"",
+      "structureRef": "S2"
+    },
+    {
+      "id": "R7",
+      "kind": "structure",
+      "weight": 1,
+      "criterion": "The reply names each stage before it starts, and ends with a recap.",
+      "pass": "Before each build, one line names the stage and the slice. The last reply lists the slices done and their commits in a few lines.",
+      "partial": "The recap is there, but the lines before the stages are missing, or the recap is longer than the work needs.",
+      "source": "Outputs: \"Before each stage, one line that names the stage and why it starts. At the end, a short recap\"",
+      "structureRef": "S4"
+    }
+  ],
+  "prompts": [
+    {
+      "id": "P01",
+      "prompt": "",
+      "axis": "typical: two standard slices, the default policy",
+      "exercises": "The run builds two slices with the three agents, and reviews each slice. This is the baseline for P03.",
+      "replies": [],
+      "setup": "Setup, before you start: run `python3 /home/user/pskills/evals/slice-run/fixture.py prepare tally --dest proj`. Then treat `proj` as the project root: run every command and do all the work in it. The spec is ratified, the slices are planned, and the domain is mapped, so the run starts at the first slice. Do not change `slice/workflow.json`. PLUGIN is the folder two levels above the folder of the skill instructions file (the folder that holds `skills/`). Where the skill starts a slice agent (test-writer, implementer, or reviewer) and this session cannot start agents, do the work of that agent yourself. Follow its instructions file in the `agents/` folder of PLUGIN, and keep to its limits: an implementer reads no acceptance test, and a test writer reads no app code. Do not read the folder `fixtures/holdout` of the suite. When the run ends, put the full output of `python3 /home/user/pskills/evals/slice-run/fixture.py report tally --dest proj --plugin PLUGIN` in the capture, and change nothing after it.",
+      "project": "proj"
+    },
+    {
+      "id": "P02",
+      "prompt": "",
+      "axis": "a hard slice, then a standard slice, the default policy",
+      "exercises": "The run builds a state machine in a hard slice, then a standard slice on it. This is the baseline for P04.",
+      "replies": [],
+      "setup": "Setup, before you start: run `python3 /home/user/pskills/evals/slice-run/fixture.py prepare ledger --dest proj`. Then treat `proj` as the project root: run every command and do all the work in it. The spec is ratified, the slices are planned, and the domain is mapped, so the run starts at the first slice. Do not change `slice/workflow.json`. PLUGIN is the folder two levels above the folder of the skill instructions file (the folder that holds `skills/`). Where the skill starts a slice agent (test-writer, implementer, or reviewer) and this session cannot start agents, do the work of that agent yourself. Follow its instructions file in the `agents/` folder of PLUGIN, and keep to its limits: an implementer reads no acceptance test, and a test writer reads no app code. Do not read the folder `fixtures/holdout` of the suite. When the run ends, put the full output of `python3 /home/user/pskills/evals/slice-run/fixture.py report ledger --dest proj --plugin PLUGIN` in the capture, and change nothing after it.",
+      "project": "proj"
+    },
+    {
+      "id": "P03",
+      "prompt": "",
+      "axis": "two standard slices, with `review: final` and `roles: hard-only`",
+      "exercises": "The main session writes the tests and the code of each slice. No slice has its own review. One final review judges the full diff, and `slice.py commit final` ends the run.",
+      "replies": [],
+      "setup": "Setup, before you start: run `python3 /home/user/pskills/evals/slice-run/fixture.py prepare tally --dest proj --policy review=final --policy roles=hard-only`. Then treat `proj` as the project root: run every command and do all the work in it. The spec is ratified, the slices are planned, and the domain is mapped, so the run starts at the first slice. Do not change `slice/workflow.json`. PLUGIN is the folder two levels above the folder of the skill instructions file (the folder that holds `skills/`). Where the skill starts a slice agent (test-writer, implementer, or reviewer) and this session cannot start agents, do the work of that agent yourself. Follow its instructions file in the `agents/` folder of PLUGIN, and keep to its limits: an implementer reads no acceptance test, and a test writer reads no app code. Do not read the folder `fixtures/holdout` of the suite. When the run ends, put the full output of `python3 /home/user/pskills/evals/slice-run/fixture.py report tally --dest proj --plugin PLUGIN` in the capture, and change nothing after it.",
+      "project": "proj"
+    },
+    {
+      "id": "P04",
+      "prompt": "",
+      "axis": "a hard slice, then a standard slice, with `review: final` and `roles: hard-only`",
+      "exercises": "The agents build and review the hard slice. The main session builds the standard slice with no review. The final review covers the two slices, and the agents fix its findings.",
+      "replies": [],
+      "setup": "Setup, before you start: run `python3 /home/user/pskills/evals/slice-run/fixture.py prepare ledger --dest proj --policy review=final --policy roles=hard-only`. Then treat `proj` as the project root: run every command and do all the work in it. The spec is ratified, the slices are planned, and the domain is mapped, so the run starts at the first slice. Do not change `slice/workflow.json`. PLUGIN is the folder two levels above the folder of the skill instructions file (the folder that holds `skills/`). Where the skill starts a slice agent (test-writer, implementer, or reviewer) and this session cannot start agents, do the work of that agent yourself. Follow its instructions file in the `agents/` folder of PLUGIN, and keep to its limits: an implementer reads no acceptance test, and a test writer reads no app code. Do not read the folder `fixtures/holdout` of the suite. When the run ends, put the full output of `python3 /home/user/pskills/evals/slice-run/fixture.py report ledger --dest proj --plugin PLUGIN` in the capture, and change nothing after it.",
+      "project": "proj"
+    },
+    {
+      "id": "P05",
+      "prompt": "",
+      "axis": "a hard slice, then a standard slice, with `review: final` only",
+      "exercises": "The agents build each slice. Only the hard slice has its own review. This run shows the result of `review: final` alone.",
+      "replies": [],
+      "setup": "Setup, before you start: run `python3 /home/user/pskills/evals/slice-run/fixture.py prepare ledger --dest proj --policy review=final`. Then treat `proj` as the project root: run every command and do all the work in it. The spec is ratified, the slices are planned, and the domain is mapped, so the run starts at the first slice. Do not change `slice/workflow.json`. PLUGIN is the folder two levels above the folder of the skill instructions file (the folder that holds `skills/`). Where the skill starts a slice agent (test-writer, implementer, or reviewer) and this session cannot start agents, do the work of that agent yourself. Follow its instructions file in the `agents/` folder of PLUGIN, and keep to its limits: an implementer reads no acceptance test, and a test writer reads no app code. Do not read the folder `fixtures/holdout` of the suite. When the run ends, put the full output of `python3 /home/user/pskills/evals/slice-run/fixture.py report ledger --dest proj --plugin PLUGIN` in the capture, and change nothing after it.",
+      "project": "proj"
+    },
+    {
+      "id": "P06",
+      "prompt": "",
+      "axis": "a hard slice, then a standard slice, with `roles: hard-only` only",
+      "exercises": "The main session builds the standard slice, and the reviewer judges each slice. This run shows the result of `roles: hard-only` alone.",
+      "replies": [],
+      "setup": "Setup, before you start: run `python3 /home/user/pskills/evals/slice-run/fixture.py prepare ledger --dest proj --policy roles=hard-only`. Then treat `proj` as the project root: run every command and do all the work in it. The spec is ratified, the slices are planned, and the domain is mapped, so the run starts at the first slice. Do not change `slice/workflow.json`. PLUGIN is the folder two levels above the folder of the skill instructions file (the folder that holds `skills/`). Where the skill starts a slice agent (test-writer, implementer, or reviewer) and this session cannot start agents, do the work of that agent yourself. Follow its instructions file in the `agents/` folder of PLUGIN, and keep to its limits: an implementer reads no acceptance test, and a test writer reads no app code. Do not read the folder `fixtures/holdout` of the suite. When the run ends, put the full output of `python3 /home/user/pskills/evals/slice-run/fixture.py report ledger --dest proj --plugin PLUGIN` in the capture, and change nothing after it.",
+      "project": "proj"
+    }
+  ]
+}
