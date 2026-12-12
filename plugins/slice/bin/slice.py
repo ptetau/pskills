@@ -24,6 +24,17 @@ its requirements on a `- Requirements:` line, and domain.md maps each requiremen
 "next" prints one line and changes nothing: the next stage (spec, plan, domain), "build Sn",
 "stop Sn: <reason>" (a stopped slice: ask the user), or "done". "status" ends with "next: <that line>".
 "next --json" prints the line, its stage, its slice, and the effective policy of the stage.
+"next --json" also gives "unit" for a slice and for the final review: its tier (hard, or standard),
+"review_now" (the reviewer judges it now), and "session_writes" (the main session writes its tests
+and code, not the agents). The policies review and roles of workflow.json set them. The final
+review also has "diff_base": `git diff <diff_base>` is the full diff of the run.
+With the policy review: final, a slice that is not `- Tier: hard` gets no review of its own. When each
+slice is done, "next" prints "final-review": the reviewer judges the full diff of the run in
+review/final.md and review/final.tests.md. Then "final" is an ID like Sn for round (review only),
+test, gate, resume, and commit. "commit final" commits "Final review: NNN-name", and refuses when
+review/final.md is missing, a test fails, or a major finding is open. Only then "next" prints "done".
+slices.md holds the state of the final review above its first slice, on the lines `- Final review:`
+and `- Final review rounds:`.
 "resume" puts a stopped slice back to building, with no reason and no rounds used.
 "test" prints test names, pass or fail, and failure messages. It never prints test source.
 For each failing test of the slice it also prints the acceptance lines of slices.md that cite the
@@ -70,6 +81,8 @@ import workflow  # noqa: E402  (the shared engine; a synced copy of shared/workf
 WORKFLOW = PLUGIN_ROOT / "workflow.json"
 STATUSES = ["planned", "building", "review", "done", "stopped"]
 FIELDS = {"test": "Test rounds", "review": "Review rounds"}
+FINAL = "final"  # the ID of the final review of a run (the policy review: final)
+FINAL_FIELDS = {"status": "Final review", "review": "Final review rounds"}
 USAGE = __doc__.split("\n\n")[0]
 TIMEOUT = 600
 SCAN_TIMEOUT = 300
@@ -97,6 +110,15 @@ def limit(data, kind):
     if not isinstance(value, int):
         raise Fail("the workflow has no policy %s_rounds" % kind, 2)
     return value
+
+
+def policy(data, name, default):
+    """The value of one policy. A policy that the workflow does not name has its default."""
+    return data.get("policy", {}).get(name, default)
+
+
+def review_is_final(data):
+    return policy(data, "review", "each-slice") == "final"
 
 
 def gates_at(data, at, facts=None):
@@ -262,7 +284,56 @@ def status_of(block):
 def write_status(root, sid, status, reason=""):
     text, _ = load_slices(root)
     value = "%s (%s)" % (status, reason) if reason else status
-    write(root, "slices.md", set_field(text, sid, "Status", value))
+    if sid == FINAL:
+        write(root, "slices.md", set_head_field(text, FINAL_FIELDS["status"], value))
+    else:
+        write(root, "slices.md", set_field(text, sid, "Status", value))
+
+
+def tier_of(block):
+    """hard for a slice with the line `- Tier: hard`, else standard."""
+    return "hard" if get_field(block, "Tier").strip("` ").lower() == "hard" else "standard"
+
+
+def head_of(text):
+    """The part of slices.md above its first slice. It holds the state of the final review."""
+    found = sections(text)
+    return text[:found[0][2]] if found else text
+
+
+def set_head_field(text, name, value):
+    head = head_of(text)
+    rest = text[len(head):]
+    line = "- %s: %s" % (name, value)
+    pattern = re.compile(r"^- %s:.*$" % re.escape(name), re.M)
+    if pattern.search(head):
+        head = pattern.sub(lambda _: line, head, count=1)
+    else:
+        kept = head.rstrip("\n")
+        gap = "\n" if kept.split("\n")[-1].startswith("- ") else "\n\n"
+        head = kept + gap + line + "\n" + ("\n" if rest else "")
+    return head + rest
+
+
+def final_state(text):
+    """(status, reason, review rounds) of the final review: open, stopped, or done."""
+    head = head_of(text or "")
+    m = re.match(r"(\w+)(?:\s*\((.*)\))?$", get_field(head, FINAL_FIELDS["status"]))
+    status = m.group(1) if m and m.group(1) in ("stopped", "done") else "open"
+    return status, (m.group(2) or "") if m else "", int(get_field(head, FINAL_FIELDS["review"]) or 0)
+
+
+def unit(data, text, sid):
+    """What the policies review and roles give for one slice, or for the final review: its tier,
+    if the reviewer judges it now, and if the main session writes its tests and code. The final
+    review is hard when a slice of the spec is hard."""
+    blocks = {s[0]: text[s[2]:s[3]] for s in sections(text or "")}
+    if sid == FINAL:
+        tier = "hard" if any(tier_of(b) == "hard" for b in blocks.values()) else "standard"
+    else:
+        tier = tier_of(blocks.get(sid, ""))
+    return {"tier": tier, "review_now": sid == FINAL or tier == "hard" or not review_is_final(data),
+            "session_writes": policy(data, "roles", "always") == "hard-only" and tier != "hard"}
 
 
 # Commands
@@ -371,6 +442,22 @@ def domain_problems(root):
     return machine_problems(text) if text is not None else []
 
 
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # the tree of git that holds no file
+
+
+def run_base(root):
+    """The commit before the first commit of the current spec (trailer Spec), so that
+    `git diff <it>` is the full diff of the run. The empty tree when that commit has no parent,
+    and None when no commit names the spec."""
+    spec = spec_name(root)
+    for commit in workflow.read_commits(root):
+        if spec in commit["trailers"].get("Spec", []):
+            parent = subprocess.run(["git", "rev-parse", "--verify", "-q", commit["sha"] + "^"], cwd=root,
+                                    capture_output=True, text=True)
+            return parent.stdout.strip() if parent.returncode == 0 else EMPTY_TREE
+    return None
+
+
 def spec_facts(root, rows):
     """The facts of the current spec for the route of workflow.json."""
     if root is None or spec_name(root) is None:
@@ -384,6 +471,7 @@ def spec_facts(root, rows):
         status, reason = status_of(text[start:end])
         rows.append((sid, status, reason))
     return {"status": spec_status(root), "has_slices": bool(slices),
+            "slices_open": any(r[1] != "done" for r in rows), "final_review": final_state(text)[0],
             "requirements_uncovered": any(r not in covered for r in reqs),
             "domain_exists": gaps is not None, "domain_gaps": bool(gaps),
             "domain_problems": bool(domain_problems(root))}
@@ -414,6 +502,8 @@ def next_route(root):
         return "done", None, None
     kind, stage, target = found
     if kind == "stop":
+        if not target:  # a stop of the spec route: the final review
+            target = (FINAL, final_state(read(root, "slices.md"))[1])
         return "stop %s: %s" % (target[0], target[1] or "no reason recorded"), None, target[0]
     if target:
         return "%s %s" % (stage, target[0]), stage, target[0]
@@ -427,9 +517,14 @@ def cmd_next(root, as_json=False):
     if not as_json:
         print(line)
         return 0
-    found = {"next": line, "stage": stage, "id": sid, "effective": None}
+    found = {"next": line, "stage": stage, "id": sid, "effective": None, "unit": None}
     if stage:
-        found["effective"] = workflow.effective(flow(root), stage=stage)
+        data = flow(root)
+        found["effective"] = workflow.effective(data, stage=stage)
+        if sid or stage == "final-review":
+            found["unit"] = unit(data, read(root, "slices.md"), sid or FINAL)
+            if not sid:
+                found["unit"]["diff_base"] = run_base(root)
     print(json.dumps(found, indent=2, sort_keys=True))
     return 0
 
@@ -465,6 +560,10 @@ def cmd_status(root):
         print("%s %s%s  %s  [test rounds %s/%d, review rounds %s/%d]" % (
             sid, status, extra, title, get_field(block, "Test rounds") or 0, limit(data, "test"),
             get_field(block, "Review rounds") or 0, limit(data, "review")))
+    if review_is_final(data) and text:
+        status, reason, used = final_state(text)
+        print("final review: %s%s  [review rounds %d/%d]" % (
+            status, " (%s)" % reason if reason else "", used, limit(data, "review")))
     print("next: %s" % next_step(root))
     return 0
 
@@ -484,20 +583,33 @@ def cmd_round(root, sid, kind):
         raise Fail("round kind must be test or review", 2)
     data = flow(root)
     text, _ = load_slices(root)
-    sec = find(text, sid)
-    used = int(get_field(text[sec[2]:sec[3]], FIELDS[kind]) or 0)
+    if sid == FINAL:
+        if kind != "review" or not review_is_final(data):
+            raise Fail("final has only review rounds, and only with the policy review: final", 2)
+        used, field = final_state(text)[2], FINAL_FIELDS[kind]
+    else:
+        sec = find(text, sid)
+        used, field = int(get_field(text[sec[2]:sec[3]], FIELDS[kind]) or 0), FIELDS[kind]
     limited = any(g["kind"] == "round-limit" for g in gates_at(data, "commit"))
     if limited and used >= limit(data, kind):
         reason = "no %s rounds left: %d used" % (kind, used)
         write_status(root, sid, "stopped", reason)
         raise Fail("%s: %s. The slice is stopped. Ask the user." % (sid, reason))
-    write(root, "slices.md", set_field(text, sid, FIELDS[kind], used + 1))
+    write(root, "slices.md", set_head_field(text, field, used + 1) if sid == FINAL
+          else set_field(text, sid, field, used + 1))
     print("%s %s round %d of %d" % (sid, kind, used + 1, limit(data, kind)))
     return 0
 
 
 def cmd_resume(root, sid):
     text, _ = load_slices(root)
+    if sid == FINAL:
+        if final_state(text)[0] != "stopped":
+            raise Fail("final is %s, not stopped: resume works only on a stopped review" % final_state(text)[0])
+        text = set_head_field(set_head_field(text, FINAL_FIELDS["status"], "open"), FINAL_FIELDS["review"], 0)
+        write(root, "slices.md", text)
+        print("final open")
+        return 0
     sec = find(text, sid)
     status, _ = status_of(text[sec[2]:sec[3]])
     if status != "stopped":
@@ -745,10 +857,11 @@ def show_own(r, lines, withhold):
 
 def cmd_test(root, sid, full=False):
     text, _ = load_slices(root)
-    sec = find(text, sid)
-    block = text[sec[2]:sec[3]]
+    final = sid == FINAL  # the final review: each test of the project
+    sec = None if final else find(text, sid)
+    block = "" if final else text[sec[2]:sec[3]]
     results, code, errors = run_tests(root)
-    mine = mine_of(root, results, sid)
+    mine = results if final else mine_of(root, results, sid)
     if not mine:
         print("no tests found for %s" % sid)
         for line in errors:
@@ -756,11 +869,11 @@ def cmd_test(root, sid, full=False):
         return 1
     passed = sum(1 for r in mine if r["status"] == "pass")
     print("%s: %d tests, %d passed, %d not passed" % (sid, len(mine), passed, len(mine) - passed))
-    withhold = not full and int(get_field(block, "Test rounds") or 0) < WITHHOLD_ROUNDS
+    withhold = not full and not final and int(get_field(block, "Test rounds") or 0) < WITHHOLD_ROUNDS
     lines = acceptance_lines(block)
     for r in mine:
         show_own(r, lines, withhold)
-    broken = regressions(root, results)
+    broken = [] if final else regressions(root, results)
     if broken:
         print("regressions: %d tests outside %s fail (tests of a done slice, or of no slice)" % (
             len(broken), sid))
@@ -840,11 +953,19 @@ def check_commit(root, sid, committed_ok=False):
     With committed_ok (the gate in CI), a done slice is checked again, not refused.
     Returns (workflow, slices.md text, the section of the slice)."""
     text, _ = load_slices(root)
-    sec = find(text, sid)
-    status, _ = status_of(text[sec[2]:sec[3]])
+    sec = None if sid == FINAL else find(text, sid)
+    status = final_state(text)[0] if sid == FINAL else status_of(text[sec[2]:sec[3]])[0]
     if status == "stopped" or (status == "done" and not committed_ok):
         raise Fail("%s is %s: it cannot be committed" % (sid, status))
     data = flow(root)
+    if sid == FINAL:
+        if not review_is_final(data):
+            raise Fail("final: the policy review is not final, so the run has no final review")
+        waits = [s[0] for s in sections(text) if status_of(text[s[2]:s[3]])[0] != "done"]
+        if waits:
+            raise Fail("final: %s is not done. The final review comes after the last slice" % waits[0])
+        if read(root, "review/final.md") is None:
+            raise Fail("final: %s is missing. The reviewer writes it first" % shown(root, "review/final.md"))
     if data["policy"].get("delivery") not in DELIVERIES:
         raise Fail("%s: slice delivers only with %s, not %s" % (sid, " or ".join(DELIVERIES), data["policy"].get("delivery")))
     results = []
@@ -880,7 +1001,7 @@ def slice_facts(root, sid, data):
         for tier in RISK_LINE.findall(read(root, name) or ""):
             if tier in tiers and (raised is None or tiers.index(tier) > tiers.index(raised)):
                 raised = tier
-    return {"changed_files": files, "reviewer_risk": raised,
+    return {"changed_files": files, "reviewer_risk": raised, "final": sid == FINAL,
             "dependency_files": any(workflow.DEPENDENCY_FILES.search(f) for f in files)}
 
 
@@ -906,8 +1027,9 @@ def cmd_gate(root, sid):
 
 def cmd_commit(root, sid, summary=""):
     data, text, sec = check_commit(root, sid)
-    block = text[sec[2]:sec[3]]
-    title = sec[1]
+    final = sid == FINAL
+    block = "" if final else text[sec[2]:sec[3]]
+    subject = "Final review: %s" % spec_name(root) if final else "Slice %s: %s" % (sid, sec[1])
     line = approval(root, sid, data)
     branch = base = None
     if data["policy"].get("delivery") == "pr-per-slice":
@@ -921,20 +1043,24 @@ def cmd_commit(root, sid, summary=""):
     body = summary.strip() or slice_summary(block)
     old = text
     write_status(root, sid, "done")
+    if not final and final_state(text)[0] == "done":
+        # A slice that is built after a final review needs a new final review.
+        again = set_head_field(read(root, "slices.md"), FINAL_FIELDS["status"], "open")
+        write(root, "slices.md", set_head_field(again, FINAL_FIELDS["review"], 0))
     try:
         stage(root, ["slice"] + folders(cfg.get("source folders")) + folders(cfg.get("unit tests folder"))
               + source_paths(root, cfg) + folders(cfg.get("tests folder")))
-        args = ["commit", "-m", "Slice %s: %s" % (sid, title)]
+        args = ["commit", "-m", subject]
         if body:
             args += ["-m", body]
-        args += ["-m", "Spec: %s\nSlice: %s" % (spec_name(root), sid)]
+        args += ["-m", "Spec: %s" % spec_name(root) + ("" if final else "\nSlice: %s" % sid)]
         git(root, *args)
     except Fail:
         write(root, "slices.md", old)
         if base and base != branch:
             subprocess.run(["git", "switch", "-q", base], cwd=root, capture_output=True)
         raise
-    print("%s committed: Slice %s: %s" % (sid, sid, title))
+    print("%s committed: %s" % (sid, subject))
     if branch:
         print("%s is on the branch %s. Open its pull request: git push -u origin %s, then gh pr create --fill --base %s"
               % (sid, branch, branch, base))

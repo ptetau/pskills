@@ -28,6 +28,44 @@ This page holds the details of `bin/slice.py`, the guard hook, and the test name
   `unit tests folder`, `source files`, and `review/Sn.md`. It limits its writes to `tests folder`.
   The check is by name and by path, so it is a guard, not a sandbox.
 
+## The policies `review` and `roles`
+
+A project sets a policy in `slice/workflow.json`, for example
+`{"policy": {"review": "final", "roles": "hard-only"}}`. A policy that the workflow does not name
+has its default.
+
+| Policy | Value | Result |
+|---|---|---|
+| `review` | `each-slice` (default) | The reviewer judges each slice after its build. |
+| `review` | `final` | A hard slice keeps its review. Each other slice has none. After the last slice, `slice.py next` prints `final-review`: the reviewer judges the full diff of the run once. Only after `slice.py commit final` does `next` print `done`. |
+| `roles` | `always` (default) | The three agents build each slice. |
+| `roles` | `hard-only` | The agents build a hard slice. The main session writes the tests first, and then the code, of each other slice. The reviewer is an agent with each value. |
+
+- `slice.py next --json` gives `unit` for a slice and for the final review. `tier` is `hard` for
+  a slice with the line `- Tier: hard`, and `standard` for each other slice. `review_now` is true
+  when the reviewer judges the unit now. `session_writes` is true when the main session writes
+  the tests and the code. `/slice:build` reads these values.
+- With `review: final`, `final` is an ID like `Sn`. `round final review` counts the review
+  rounds of the final review, with the limit of 3. A refused round prints `stop final: <reason>`
+  on `next`, and `resume final` opens the review again. `test final` shows each test of the
+  project. `gate final` checks the gates and commits nothing.
+- The reviewer writes `review/final.md` and `review/final.tests.md`. The `unit` of the final
+  review has `diff_base`: `git diff <diff_base>` is the full diff of the run.
+- `commit final` makes the commit "Final review: NNN-name" with the trailer `Spec: NNN-name`. It
+  refuses when a slice is not done, `review/final.md` is missing, a test fails, a major finding
+  is open, or the security scan fails. A slice that commits after it opens the final review again.
+- `slices.md` holds the state of the final review above its first slice, on the lines
+  `- Final review:` and `- Final review rounds:`. The script writes them.
+- The final review is `hard` when one slice of the spec is hard. Then the agents fix its
+  findings. With `roles: hard-only` and no hard slice, the main session fixes them.
+- With `roles: hard-only`, `hooks/guard.py` refuses some file-tool writes of the main session
+  while a hard slice is `building` or in `review`. These are the writes to the tests folder, the
+  source folders, the unit tests folder, and the source files. At each other time, and with `roles: always`, the guard
+  leaves the main session alone. The guard reads the policy from `slice/workflow.json`, and
+  the slices from the spec folder with the highest number. It does not check a Bash command of
+  the main session.
+- The Workflow script `workflows/slice-build.js` runs only the default of each policy.
+
 ## Test names
 
 Each test name holds its spec number, slice ID, and requirement ID: `test_NNN_Sn_Rn_<what>`,

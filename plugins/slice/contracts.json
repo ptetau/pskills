@@ -76,7 +76,7 @@
     "slice/NNN-<name>/slices.md": {
       "producer": "plan",
       "template": "slices.md",
-      "form": "one `## Sn: title` section per slice, with `- Story:`, `- Requirements: R1, R2`, `- Acceptance:`, `- Layers:`, `- Status:`, `- Test rounds:`, `- Review rounds:`",
+      "form": "one `## Sn: title` section per slice, with `- Story:`, `- Requirements: R1, R2`, `- Acceptance:`, `- Layers:`, `- Status:`, `- Test rounds:`, `- Review rounds:`; the optional `- Tier: hard|standard`; above the first slice, slice.py writes `- Final review:` and `- Final review rounds:` with the policy `review: final`",
       "fields": [
         "## S1:",
         "- Requirements:",
@@ -116,7 +116,7 @@
     },
     "slice/NNN-<name>/review/Sn.md": {
       "producer": "reviewer",
-      "form": "one `- major: [part] file:line text` or `- minor: [part] file:line text` line for each open code finding, or `none`; part is requirement, architecture, or security. The guard hides it from the test writer",
+      "form": "one `- major: [part] file:line text` or `- minor: [part] file:line text` line for each open code finding, or `none`; part is requirement, architecture, or security. The guard hides it from the test writer; with the policy `review: final`, the same form in `review/final.md` for the final review of the run",
       "consumers": [
         "implementer",
         "build",
@@ -126,7 +126,7 @@
     },
     "slice/NNN-<name>/review/Sn.tests.md": {
       "producer": "reviewer",
-      "form": "one `- major: [tests] <test name> <what a wrong version would pass, and the fix>` or `- minor: [tests] <test name> <...>` line for each open test finding, or `none`; the wrong version is named as a behaviour, with no test code, no app code, and no file:line. The guard hides it from the implementer. `slice.py commit Sn` refuses on a major line",
+      "form": "one `- major: [tests] <test name> <what a wrong version would pass, and the fix>` or `- minor: [tests] <test name> <...>` line for each open test finding, or `none`; the wrong version is named as a behaviour, with no test code, no app code, and no file:line. The guard hides it from the implementer. `slice.py commit Sn` refuses on a major line; with the policy `review: final`, the same form in `review/final.tests.md` for the final review of the run",
       "consumers": [
         "test-writer",
         "build",
@@ -150,7 +150,12 @@
       "consumers": [
         "run",
         "build"
-      ]
+      ],
+      "policy forms": [
+        "final-review",
+        "stop final: reason"
+      ],
+      "policy note": "Only with the policy `review: final`: `final-review` after the last slice, and `stop final: reason` when the final review has no round left. `next --json` adds `unit` for a slice and for the final review: `tier`, `review_now`, `session_writes`, and for the final review `diff_base`."
     },
     "tests folder files": {
       "producer": "test-writer",

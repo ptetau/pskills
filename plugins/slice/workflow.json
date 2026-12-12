@@ -112,6 +112,43 @@
     "delivery": {"type": "delivery", "note": "How slice.py commit delivers a slice."},
     "test_order": {"type": "enum", "values": ["blind-after"],
                    "note": "blind-after: the code comes first, then a test writer that cannot see the code writes the tests."},
+    "review": {
+      "type": "enum", "values": ["each-slice", "final"],
+      "note": "Default: each-slice, also when the policy does not name the key. each-slice: the reviewer judges each slice after its build. final: a slice with `- Tier: hard` keeps its review, each other slice has none, and one review of the full diff of the run comes after the last slice.",
+      "layers": {
+        "final": {
+          "stages": [
+            {"id": "final-review", "entity": "spec", "skill": "slice:build",
+             "note": "The reviewer judges the full diff of the run once, in review/final.md and review/final.tests.md. slice.py commit final ends the stage."}
+          ],
+          "routes": {
+            "spec": [
+              {"id": "slices", "when": {"slices_open": true}},
+              {"id": "final-review-stopped", "when": {"final_review": "stopped"}, "then": "stop",
+               "note": "slice.py next prints `stop final: <reason>`. The user answers, then slice.py resume final."},
+              {"id": "final-review", "when": {"final_review": {"not": "done"}}, "then": "final-review",
+               "note": "Each slice is done, and slice.py commit final did not run yet."}
+            ]
+          },
+          "gates": [
+            {"id": "slice-tests-pass", "when": {"final": {"not": true}}}
+          ]
+        }
+      }
+    },
+    "roles": {
+      "type": "enum", "values": ["always", "hard-only"],
+      "note": "Default: always, also when the policy does not name the key. always: the three agents build each slice. hard-only: the agents build a slice with `- Tier: hard`, and the main session writes the tests and then the code of each other slice. The reviewer is an agent with each value.",
+      "layers": {
+        "hard-only": {
+          "roles": {
+            "session": {"agent": "main session", "read": ["tests", "source", "unit_tests", "source_files", "boundary", "records", "code_findings", "test_findings"],
+                        "write": ["tests", "source", "unit_tests", "source_files"],
+                        "note": "The main session. The guard refuses its writes to these path sets while a slice with `- Tier: hard` is building or in review."}
+          }
+        }
+      }
+    },
     "mutation": {
       "type": "enum", "values": ["off", "on"],
       "note": "on: slice.py commit runs the mutation command of slice/config.md. Each surviving mutant becomes a major finding in review/Sn.tests.md for the test writer.",

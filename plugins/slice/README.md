@@ -50,11 +50,11 @@ The frontmatter sets the model of each job.
 | Job | Model | Effort |
 |---|---|---|
 | `spec`, `plan`, `domain` | `claude-opus-5-5` | medium |
-| `run`, `build`, `slice:test-writer` | `claude-sonnet-5-5` | medium |
-| `slice:implementer` | `claude-sonnet-5-5`. `opus` for `- Tier: hard`, and from test round 3 | medium |
+| `run`, `build` | `claude-sonnet-5-5` | medium |
+| `slice:implementer`, `slice:test-writer` | `inherit`: the model of the session | medium |
 | `slice:reviewer` | `claude-opus-5-5` | high |
 
-`/slice:plan` writes the `- Tier:` line. `CLAUDE_CODE_EFFORT_LEVEL` overrides `effort`. A skill's `model`
+`CLAUDE_CODE_EFFORT_LEVEL` overrides `effort`. A skill's `model`
 lasts one turn, and an allowlist or auto mode can drop it.
 
 The Workflow script `workflows/slice-build.js` runs the build with this routing. It starts the plugin
@@ -88,6 +88,9 @@ of `slice.py commit`, commits nothing, and exits 1 when a gate fails:
 ```
 python3 <the slice plugin>/bin/slice.py gate Sn
 ```
+
+The policies `review: final` and `roles: hard-only` remove work from a slice that is not
+`- Tier: hard`. The defaults keep the full work. Read `REFERENCE.md`.
 
 Two more lessons need only an override. `{"policy": {"mutation": "on"}}` makes `slice.py commit`
 refuse a slice whose tests kill too few mutants. `slice.py outcomes` counts the commits, the

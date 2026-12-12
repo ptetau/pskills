@@ -47,11 +47,12 @@ class Layout(unittest.TestCase):
     def test_each_agent_and_skill_is_bound_to_the_model_and_the_effort(self):
         paths = sorted((PLUGIN / "agents").glob("*.md")) + sorted((PLUGIN / "skills").glob("*/SKILL.md"))
         self.assertEqual(len(paths), 8)
-        sonnet = {"test-writer.md", "implementer.md", "build", "run"}
+        sonnet = {"build", "run"}
+        inherit = {"test-writer.md", "implementer.md"}  # these agents use the model of the session
         for path in paths:
             fm = front_matter(path)
             job = path.name if path.parent.name == "agents" else path.parent.name
-            model = "claude-sonnet-5-5" if job in sonnet else "claude-opus-5-5"
+            model = "inherit" if job in inherit else "claude-sonnet-5-5" if job in sonnet else "claude-opus-5-5"
             self.assertEqual(fm.get("model"), model, path)
             self.assertEqual(fm.get("effort"), "high" if path.name == "reviewer.md" else "medium", path)
 

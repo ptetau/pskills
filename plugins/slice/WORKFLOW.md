@@ -127,6 +127,8 @@ A policy value with a layer changes the workflow when a project chooses that val
 | Key | Value | Changes |
 |---|---|---|
 | mutation | on | {"gates": [{"at": "commit", "config": "mutation", "format": "mutmut", "id": "mutation-score", "kind": "mutation-score", "min_score": 80, "note": "The tests kill at least 80% of the mutants. A project changes the format or the score in slice/workflow.json."}]} |
+| review | final | {"gates": [{"id": "slice-tests-pass", "when": {"final": {"not": true}}}], "routes": {"spec": [{"id": "slices", "when": {"slices_open": true}}, {"id": "final-review-stopped", "note": "slice.py next prints `stop final: <reason>`. The user answers, then slice.py resume final.", "then": "stop", "when": {"final_review": "stopped"}}, {"id": "final-review", "note": "Each slice is done, and slice.py commit final did not run yet.", "then": "final-review", "when": {"final_review": {"not": "done"}}}]}, "stages": [{"entity": "spec", "id": "final-review", "note": "The reviewer judges the full diff of the run once, in review/final.md and review/final.tests.md. slice.py commit final ends the stage.", "skill": "slice:build"}]} |
+| roles | hard-only | {"roles": {"session": {"agent": "main session", "note": "The main session. The guard refuses its writes to these path sets while a slice with `- Tier: hard` is building or in review.", "read": ["tests", "source", "unit_tests", "source_files", "boundary", "records", "code_findings", "test_findings"], "write": ["tests", "source", "unit_tests", "source_files"]}}} |
 
 ## Presets
 
