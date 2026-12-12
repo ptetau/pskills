@@ -203,6 +203,50 @@ A guard in the pdlc plugin keeps the roles in these lanes. For each agent:
   once more from the project root. A second block is one failure of the stage. A blocked
   agent is not a reason to stop.
 
+Two policies change these lanes: `reviews` ("Lean reviews") and `roles` ("Direct builds").
+Each stage reads the two values in the `effective` policy of `pdlc.py next --json`.
+
+## Lean reviews
+
+The policy `reviews` is `full` (the default) or `lean`. With `full`, each rule of this file
+holds as written. With `lean`, one review judges the finished change. A review of the
+finished work against the spec finds more than a review of each step.
+
+- The tests stage starts no review: no `review-tests` commit, no packet, and no reviewer.
+  The stage ends with the `tests-reviewed` commit, as the short path of "Acceptance checks"
+  does. The red proof and the lock stay, so the checks still come before the code.
+- `make_packets.py CH-xxxx --verify` writes one packet for each joined remit:
+  `specification-tests` (the code, the checks, and the writing) and `security-privacy`. It
+  writes `quality` only with the policy `quality` on, and `proof` only with the policy `proof`
+  on. The `verify` stage starts one fresh reviewer for each packet that the script wrote.
+- The compliance remit joins `security-privacy` when the project lists rules, or the change
+  touches a dependency file. Those rules are about safe and lawful handling, as that remit is.
+- The visual review runs only when the change touches a user-interface file. That is a
+  path under "Files", or a changed file, that matches a glob of `ui_paths` (policy type
+  `reviews` in `bin/workflow.json`). With the adapter `visual-terminal`, a change whose scope
+  is a job also counts, because a job owns the commands that a user types.
+- Show still records the change. `make_packets.py CH-xxxx visual` then writes a packet, or
+  it writes a pass result and says "Start no reviewer".
+- The acceptance review of each intent stays, because a person approved those scenarios.
+- `lean` needs `test_order: red-first`. The `tests-blind` gate reads a tests packet, and
+  `lean` writes none.
+
+## Direct builds
+
+The policy `roles` is `always` (the default) or `low-risk-direct`. With `always`,
+`pdlc:builder` builds each change. With `low-risk-direct`, the main session builds a small
+change itself, because a second agent costs more than it gives on such a change.
+
+- `pdlc.py next` prints a second line, `build: direct (...)`, when the change has exactly
+  one requirement and the lowest risk tier. Only then does the build stage start no builder.
+- The risk tier comes from the paths under "Files" of the change spec, by the risk rules of
+  the workflow. The guard decides before any app file changes, so it cannot read a diff.
+- The main session then keeps each rule of the builder: it writes only the app files under
+  "Files", and it changes no check. The guard blocks any other write outside `pdlc/`.
+- With the policy `proof` on, the main session writes `proof.md` itself.
+- The test writer stays a separate agent that reads no app code, so the checks stay
+  independent of the code.
+
 ## Stages and handoffs
 
 The intent stages are intake → ready → change → acceptance. The change stages are tests →
@@ -226,6 +270,13 @@ merge.
   nothing and exits 1.
 - A handoff says only what the files show, with real counts of the checks that ran and of
   the acceptance lines shown.
+- `pdlc.py done <stage> <ID> [<next>] --json FILE|-` ends a stage in one call: `pdlc.py set`
+  with the fields of the stage, then the handoff, then the commit of the stage. The fields,
+  the subject, and the trailers are those of the three calls. One call cannot leave a stage
+  half recorded. The three calls stay valid, and each skill names the calls that it makes.
+- `done` sets `--reqs built` for build, and `--reqs verified --status "in review"
+  --unpropose` for `verify`. A send-back (`done verify CH-xxxx build`) sets no field. A stop
+  is `pdlc.py stop`.
 
 At the end of each stage, and at each stop:
 
@@ -268,6 +319,9 @@ change spec.
   existing behaviour with `--allow-pass REQ`, so that its passing check is not `broken`.
 - A run has a time limit of a few minutes. A run that does not finish has a broken check,
   not a red one. The broken check goes back to the test writer before the lock.
+- Each run shows its time against that limit, so a slow run is seen before it is too slow.
+  `pdlc.py red` prints `time: <n> s of the 300 s limit`. `pdlc.py timed -- <command>` prints
+  the same line for any command of the checks port, and gives the exit code of the command.
 - When the test writer reports a missing "Interface" item, the skill adds the item to its
   spec, as `proposed` ("Interfaces"). The skill can see the code. Then the skill copies
   the item into the change spec that builds it. Suppose the spec that owns the item is
@@ -281,6 +335,8 @@ change spec.
 - Review: `bin/make_packets.py` makes the tests packet, and a fresh `pdlc:reviewer` gets
   only its path. A later packet is a re-review: the earlier problems, and the diff of the
   checks since the earlier lock. The reviewer judges only these two items.
+- With the policy `reviews: lean`, the tests stage starts no review ("Lean reviews"). The
+  acceptance stage keeps its review.
 - A failed review sends its problems to the test writer, and red, lock, and review run
   again ("Rounds"). The prompt of the test writer holds each problem as text, copied from
   `result.md`. The test writer cannot read a review, so the prompt does not give a path to
@@ -325,6 +381,11 @@ report that a check is wrong. A failed visual review is also a round. A fix of a
 before its lock is not a round. An agent blocked twice is one round. Each change has two rounds, and so does the acceptance stage
 of each intent. The third failure of the same stage stops the work, and the skill asks the
 user.
+
+`pdlc.py next` shows the count, so that no stage counts from memory. After a failure, it
+prints a second line under the step, for example `rounds: 2 of 2 used at build of CH-0031`.
+`pdlc.py next --json` gives the same count in `limits`, with the time limit of a check run.
+The count comes from the commit subjects, and starts again after a "Stop" commit.
 
 ## Where pdlc commits
 

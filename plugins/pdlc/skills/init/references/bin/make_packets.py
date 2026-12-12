@@ -135,8 +135,87 @@ def remits(root, data=None):
     text = config.read_text() if config.exists() else ""
     line = re.search(r"^- remits:\s*(.+)$", section(text, "Reviews"), re.M)
     if not line:
-        return engine().effective(data or load_workflow(root))["reviews"]
+        data = data or load_workflow(root)
+        return engine().effective(data, facts=policy_facts(data))["reviews"]
     return [r.strip() for r in line.group(1).split(",") if r.strip() and r.strip() != "none"]
+
+
+def policy_facts(data):
+    """Each policy value as a fact, for example "policy.quality": "on". The "when" of a review can
+    read them."""
+    return {"policy.%s" % name: value for name, value in data.get("policy", {}).items()}
+
+
+def ui_files(root, folder, data, changed):
+    """True when the change touches a user-interface file. A path under "Files" of the change
+    spec, or a changed file, matches a glob of "ui_paths" of the policy type `reviews`. With the
+    adapter visual-terminal, a change whose scope is a job also counts: a job owns the commands
+    that a user types."""
+    import fnmatch
+    change = (folder / "change.md").read_text()
+    listed = [f.rstrip(":") for f in re.findall(r"^-\s+`?([^`\s]+)`?", section(change, "Files"), re.M)]
+    files = [f for f in listed + list(changed) if f.lower() != "none" and not f.startswith("pdlc/")]
+    globs = data.get("policy_types", {}).get("reviews", {}).get("ui_paths", [])
+    if any(fnmatch.fnmatch(f, glob) for f in files for glob in globs):
+        return True
+    config = root / "pdlc" / "config.md"
+    adapter = re.search(r"^- visual:\s*(\S+)", config.read_text() if config.exists() else "", re.M)
+    return bool(adapter and adapter.group(1) == "visual-terminal"
+                and (field(change, "Scope") or "").startswith("JOB-"))
+
+
+def lean_facts(root, folder, data, changed):
+    """The facts that the policy `reviews` reads: each policy value, "for_change" (the review is
+    of a change, not of the acceptance checks of an intent), and "ui_files"."""
+    return dict(policy_facts(data), for_change=True, ui_files=ui_files(root, folder, data, changed))
+
+
+def joined_parts(data, remit, facts):
+    """The remits that a joined review holds: each entry of its "includes" whose "when" matches
+    the facts. [] for a review that is not joined."""
+    review = next((r for r in data.get("reviews", []) if r["id"] == remit), {})
+    parts = [{"id": p} if isinstance(p, str) else p for p in review.get("includes", [])]
+    return [p["id"] for p in parts if engine().applies(p.get("when"), facts)]
+
+
+def joined_packet(root, folder, remit, parts, made):
+    """Write the packet of a joined review: the remit text of each part, the spec, the code, and
+    the material that a part adds (the checks for tests, the writing check for specification,
+    the code scores for quality). `made` holds what main() worked out for the change."""
+    target = folder / "review" / remit
+    judged = list(made["code"])
+    if "tests" in parts:
+        judged += made["tests"]
+    if "specification" in parts:
+        judged = list(dict.fromkeys(judged + made["text_files"]))
+    earlier = earlier_review(root, target, remit)
+    diff = diff_since(root, earlier[0], judged) if earlier else None
+    earlier = earlier + (diff,) if diff is not None else None
+    out = ["# Review packet · %s · %s\n" % (folder.name, remit),
+           "Judge only what is in this packet. Write your result next to it, in result.md.\n",
+           "Made at: %s\n" % made["head"]]
+    if earlier:
+        out.append(re_review(remit, *earlier))
+    out.append("This packet joins the remits %s. Judge each remit below, and write one result with\n"
+               "\"Remit: %s\". The packet holds the code and the checks together, also where a\n"
+               "remit below names a packet of its own.\n" % (", ".join(parts), remit))
+    for part in parts:
+        remit_file = root / "pdlc" / "reviews" / (part + ".md")
+        out.append((remit_file.read_text() if remit_file.exists() else "# Remit: %s\n" % part).strip() + "\n")
+    out.append(made["spec_for"]["specification" if "specification" in parts else "other"])
+    out.append(material(root, made["base"], made["code"], "The code"))
+    if "tests" in parts:
+        out.append(material(root, made["base"], made["tests"], "The checks"))
+    if "quality" in parts:
+        scores = quality_report(root, folder, made["data"], made["facts"])
+        if scores:
+            out.append(scores)
+    if "specification" in parts:
+        out.append(writing_check(root, earlier[0] if earlier else made["base"], made["text_files"]))
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "packet.md").write_text("\n".join(out) + "\n")
+    (target / "result.md").unlink(missing_ok=True)
+    print("wrote %s" % (target / "packet.md").relative_to(root).as_posix())
 
 
 def mutation_gate(data, facts=None):
@@ -263,7 +342,8 @@ def change_facts(root, folder, data, changed):
     """The facts of a change for the "when" of a review or a gate: the review facts, and the facts
     that set its risk tier (from check_merge.py)."""
     from check_merge import risk_facts
-    return dict(risk_facts(root, folder, data), **review_facts(root, changed))
+    return dict(risk_facts(root, folder, data), **review_facts(root, changed),
+                **lean_facts(root, folder, data, changed))
 
 
 def skipped_reviews(data, facts):
@@ -636,6 +716,12 @@ def main(argv, root=Path(".")):
         if remit == "visual" and not frames:
             print("%s has no frames yet. The visual review runs in /pdlc:show, after the recording."
                   % args[0])
+            continue
+        parts = joined_parts(data, remit, facts)
+        if parts:
+            joined_packet(root, folder, remit, parts, dict(
+                base=base, head=head, code=code, tests=tests, text_files=text_files, spec_for=spec_for,
+                data=data, facts=facts))
             continue
         judged = tests if remit == "tests" else code
         if remit == "specification":

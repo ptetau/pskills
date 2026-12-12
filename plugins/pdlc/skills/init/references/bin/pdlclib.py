@@ -364,3 +364,30 @@ def red_allowed(change_text):
     """The requirements that the "Red:" line of a change spec lets pass."""
     found = re.search(r"^Red:.*?may pass: ([^;\n]+)", change_text, re.M)
     return re.findall(r"[A-Z][A-Za-z]*-[\w-]*\.R\d+", found.group(1)) if found else []
+
+
+def direct_build(engine, data, change_text):
+    """(True, reason) when the main session builds this change itself: the policy `roles` is
+    low-risk-direct, the change lists exactly one requirement, and its risk tier is the lowest
+    tier of the workflow. Else (False, reason). The tier comes from the paths under "Files" of
+    the change spec, because the guard decides before any app file changes. `engine` is the
+    workflow engine (workflow.py), and `data` is the effective workflow."""
+    if data.get("policy", {}).get("roles") != "low-risk-direct":
+        return False, "the policy roles is not low-risk-direct"
+    reqs = re.findall(r"^### (?:JOB|CAP|DES)-[a-z0-9-]+\.R\d+\b", section(change_text, "Requirements"), re.M)
+    if len(reqs) != 1:
+        return False, "the change lists %d requirements, not one" % len(reqs)
+    files = planned_files(change_text)
+    tiers = (data.get("risk") or {}).get("tiers", [])
+    tier, rule = engine.risk_tier(data, {"changed_files": files, "diff_lines": 0,
+                                         "dependency_files": any(engine.DEPENDENCY_FILES.search(f) for f in files)})
+    if not tiers or tier != tiers[0]:
+        return False, "the risk tier of its Files is %s, not the lowest tier" % tier
+    return True, "one requirement, risk %s (rule %s)" % (tier, rule)
+
+
+def planned_files(change_text):
+    """The paths under "Files" of a change spec. An entry can name its part of a shared file
+    after a colon: `src/server.py: the reset route`."""
+    found = re.findall(r"^-\s+`?([^`\s]+)`?", section(change_text, "Files"), re.M)
+    return [f.rstrip(":") for f in found if f.rstrip(":").lower() != "none"]

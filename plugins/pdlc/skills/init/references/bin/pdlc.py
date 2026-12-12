@@ -3,7 +3,8 @@
 
 Usage: python3 pdlc/bin/pdlc.py <subcommand> [options]
 
-Subcommands: commit, message, handoff, stop, set, intent, change, start, red, next.
+Subcommands: commit, message, handoff, stop, set, intent, change, start, red, next, outcomes,
+done, timed.
 
 Exit codes, for every subcommand:
   0  done
@@ -11,7 +12,8 @@ Exit codes, for every subcommand:
   2  a usage error
   3  a git error
   4  not a pdlc project
-(`red` uses 0 for red or red-compile, 1 for broken, and 3 for unknown.)
+(`red` uses 0 for red or red-compile, 1 for broken, and 3 for unknown. `timed` gives the exit
+code of the command that it runs.)
 
 Run it from anywhere under the project root.
 """
@@ -45,6 +47,8 @@ SUBCOMMANDS = {
     "red": "run the checks of a change and prove that they are red; --record writes the Red: line",
     "next": "print the next stage and its target, or done, or stopped <ID>: <reason>",
     "outcomes": "count the commits, reverts, and fix commits of each change and intent, from git log",
+    "done": "end a stage in one call: set the fields, write the handoff, and make the commit",
+    "timed": "run a command, and print its elapsed time against the time limit of a check run",
 }
 
 
@@ -1342,6 +1346,33 @@ EXIT_UNKNOWN = 3
 RED_TIME_LIMIT = 300  # seconds; README "Checks before code": a run that does not finish is broken
 
 
+def time_line(seconds, limit):
+    """The line that shows the elapsed time of a check run against its time limit."""
+    return "time: %d s of the %d s limit%s" % (seconds, limit, " (over the limit)" if seconds > limit else "")
+
+
+def handle_timed(args, extra):
+    """Run a command of the checks port, and print its elapsed time against the time limit. The
+    command is not stopped at the limit. The exit code is that of the command."""
+    words = [w for w in list(args.words) + list(extra)]
+    if words[:1] == ["--"]:
+        words = words[1:]
+    if not words:
+        raise Usage("timed needs a command: pdlc.py timed -- <command>")
+    command = words[0] if len(words) == 1 else __import__("shlex").join(words)
+    started = __import__("time").monotonic()
+    sys.stdout.flush()
+    code = subprocess.run(command, shell=True).returncode
+    print(time_line(__import__("time").monotonic() - started, args.limit))
+    return code
+
+
+def options_timed(parser):
+    parser.add_argument("--limit", type=int, default=RED_TIME_LIMIT, metavar="SECONDS",
+                        help="the time limit to show (default: the limit of a red run)")
+    parser.add_argument("words", nargs=argparse.REMAINDER, metavar="-- COMMAND")
+
+
 def record_red(path, line):
     """Write the Red: line under the Tests-Locked: line of the change spec, or replace it."""
     text = path.read_text()
@@ -1370,6 +1401,7 @@ def handle_red(args, extra):
     command = pdlclib.checks_command((root / "pdlc" / "config.md").read_text())
     if not command:
         raise Problem('pdlc/config.md has no usable "all:" command under "Checks"')
+    started = __import__("time").monotonic()
     try:
         done = subprocess.run(pdlclib.red_run_command(command), shell=True, cwd=str(root), capture_output=True,
                               text=True, errors="replace", stdin=subprocess.DEVNULL, timeout=RED_TIME_LIMIT)
@@ -1381,6 +1413,7 @@ def handle_red(args, extra):
     allow = list(args.allow_pass or [])
     got = pdlclib.classify_red(allow_pass=allow, output=output, exit_code=code, **pdlclib.red_inputs(text, scope_text))
     print("%s: %s" % (args.id, got["verdict"]))
+    print(time_line(__import__("time").monotonic() - started, RED_TIME_LIMIT))
     for line in got["evidence"]:
         print("- " + line)
     if got["verdict"] in ("red", "red-compile"):
@@ -1570,14 +1603,138 @@ def handle_next(args, extra):
 def say_next(root, line, step, as_json):
     """Print the next step. With --json, also the stage, the ID, and the effective policy of the
     stage (`workflow.py explain`), so that a skill reads its policy and its next stage there."""
+    limits, direct = step_limits(root, step), step_direct(root, step)
     if not as_json:
         print(line)
+        if limits and limits["rounds"]["used"]:
+            print("rounds: %d of %d used at %s of %s" % (limits["rounds"]["used"], limits["rounds"]["limit"],
+                                                       step[0], step[1]))
+        if direct:
+            print("build: direct (%s). The main session writes the app files under Files, with no builder."
+                  % direct)
         return
     stage = step[0] if step and step[0] != "stopped" else None
     found = {"next": line, "stage": stage, "id": step[1].split(":")[0] if step else None, "effective": None}
     if stage:
         found["effective"] = workflow.effective(load_workflow(root), stage=stage)
+        found["limits"] = limits
+        found["builder"] = "main session" if direct else "pdlc:builder"
     print(json.dumps(found, indent=2, sort_keys=True))
+
+
+ROUND_LIMIT = 2  # README "Rounds": each change has two rounds, and so does the acceptance stage
+# The commit subjects that record one failure of a stage. {id} is the change or the intent.
+ROUND_SUBJECTS = {
+    "acceptance": (r"Review acceptance {id}", 1),
+    "tests": (r"Review tests {id}", 1),
+    "build": (r"Send back {id}: .+|Update {id}: .+ sent back", 0),
+    "verify": (r"Send back {id}: .+|Update {id}: .+ sent back", 0),
+    "show": (r"Send back {id}: .+|Update {id}: .+ sent back", 0),
+}
+
+
+def rounds_used(root, stage, id_):
+    """The rounds that a stage used, from the commit subjects of each branch. A "Stop <ID>"
+    commit starts the count again, because the answer of the user gives two new rounds. The
+    first review of a lock is no round, so the count of the review commits starts one lower."""
+    pattern, first = ROUND_SUBJECTS[stage]
+    used = 0
+    for subject in run_git(root, "log", "--all", "--format=%s", check=False).stdout.splitlines():
+        if re.fullmatch(r"Stop %s: .+" % re.escape(id_), subject):
+            break
+        if re.fullmatch(pattern.format(id=re.escape(id_)), subject):
+            used += 1
+    return max(0, used - first)
+
+
+def step_limits(root, step):
+    """The limits of the next step: the rounds used against the round limit, and the time limit
+    of a check run in seconds. None when the step is no stage with rounds."""
+    if not step or step[0] not in ROUND_SUBJECTS:
+        return None
+    return {"rounds": {"used": rounds_used(root, step[0], step[1]), "limit": ROUND_LIMIT},
+            "check_seconds": RED_TIME_LIMIT}
+
+
+def step_direct(root, step):
+    """Why the main session builds the change of a build step itself (policy `roles:
+    low-risk-direct`), or None when the pdlc:builder agent builds it."""
+    if not step or step[0] != "build" or not step[1].startswith("CH-"):
+        return None
+    direct, why = pdlclib.direct_build(workflow, load_workflow(root), change_record(root, step[1])[1])
+    return why if direct else None
+
+
+# ---------------------------------------------------------------------------------------
+# done
+
+# stage -> (the commit kind that ends the stage, the fields that `set` writes then). They hold
+# when the stage hands off to its next stage. A send-back sets no field.
+DONE = {
+    "intake": ("specify", {}),
+    "ready": ("ready", {}),
+    "change": ("plan", {}),
+    "acceptance": ("acceptance-reviewed", {}),
+    "tests": ("tests-reviewed", {}),
+    "build": ("built", {"reqs": "built"}),
+    "verify": ("verified", {"reqs": "verified", "status": "in review", "unpropose": True}),
+    "show": ("propose", {}),
+}
+SET_OPTIONS = ("status", "branch", "base", "ticket", "tests_locked", "acceptance_file", "acceptance_locked",
+               "acceptance_passed", "reqs", "req", "unpropose")
+
+
+def handle_done(args, extra):
+    """End a stage in one call: `set`, then `handoff`, then `commit`, with the same fields,
+    subject, and trailers as the three calls. On a problem of the handoff, the fields go back."""
+    reject_extra(extra)
+    root = project()
+    os.chdir(str(root))
+    data = read_json(args.json)
+    default = import_check_handoff().NEXT.get(args.stage, [None])[0]
+    next_ = args.next or default
+    kind, fields = DONE[args.stage]
+    text = args.text
+    if next_ != default:
+        if next_ == "user":
+            raise Problem("a stop is not the end of a stage: use pdlc.py stop %s --stage %s" % (args.id, args.stage))
+        kind, fields = ("send-back" if args.stage in ("verify", "show") else "update"), {}
+        text = text or (next_ if kind == "send-back" else None)
+    kind = args.kind or kind
+    fields = dict(fields, **{k: v for k, v in (("status", args.status), ("reqs", args.reqs),
+                                               ("req", args.set_req), ("unpropose", args.unpropose)) if v})
+    if args.stage not in ("build", "verify", "show", "tests") and "reqs" in fields and args.id.startswith("IN-"):
+        raise Problem("--reqs works on a change; use --set-req ID=STATUS for an intent")
+    kept = {p: p.read_text() for p in list((root / "pdlc" / "specs").glob("*/*.md"))
+            + [find_intent(root, args.id) if args.id.startswith("IN-") else find_change(root, args.id)]}
+    if fields:
+        handle_set(argparse.Namespace(id=args.id, **{name: fields.get(name) for name in SET_OPTIONS}), [])
+    try:
+        path, _ = write_handoff(root, args.id, args.stage, next_, data)
+    except BaseException:
+        restore(kept)
+        raise
+    print("wrote the handoff %s \u2192 %s in %s" % (args.stage, next_, path.relative_to(root).as_posix()))
+    return handle_commit(argparse.Namespace(kind=kind, id=args.id, text=text, req=args.req, ticket=args.ticket,
+                                            trailer=args.trailer, intent=args.intent, base=None, amend=False,
+                                            paths=None), [])
+
+
+def options_done(parser):
+    parser.add_argument("stage", choices=sorted(DONE))
+    parser.add_argument("id", help="CH-xxxx, or IN-xxxx for an intent stage")
+    parser.add_argument("next", nargs="?", help="the next stage (default: the next of the stage in workflow.json)")
+    parser.add_argument("--json", required=True, metavar="FILE|-", help="the content of the handoff, as JSON")
+    parser.add_argument("--kind", choices=sorted(KINDS), help="the commit kind (default: the kind that ends the stage)")
+    parser.add_argument("--text", help="the words after the colon of the subject (or a body)")
+    parser.add_argument("--status", help="as in set (default: the status that the stage sets)")
+    parser.add_argument("--reqs", metavar="STATUS", help="as in set (default: built for build, verified for verify)")
+    parser.add_argument("--set-req", action="append", metavar="ID=STATUS", help="as --req of set")
+    parser.add_argument("--unpropose", action="store_true", help="as in set (default: on for verify)")
+    parser.add_argument("--req", nargs="+", action="extend", help="requirement IDs for Req")
+    parser.add_argument("--ticket", help="the ticket key for Ticket")
+    parser.add_argument("--trailer", action="append", help='another trailer, "Key: value"')
+    parser.add_argument("--intent", help="the intent ID, when the ID is not an IN or CH ID")
 
 
 def options_next(parser):
@@ -1634,12 +1791,15 @@ HANDLERS["start"] = handle_start
 HANDLERS["red"] = handle_red
 HANDLERS["next"] = handle_next
 HANDLERS["outcomes"] = handle_outcomes
+HANDLERS["done"] = handle_done
+HANDLERS["timed"] = handle_timed
 
 OPTIONS = {"commit": add_commit_options, "message": add_commit_options,
            "handoff": options_handoff, "stop": options_stop,
            "set": options_set, "intent": options_intent,
            "change": options_change, "start": options_start, "red": options_red,
-           "next": options_next, "outcomes": options_outcomes}
+           "next": options_next, "outcomes": options_outcomes,
+           "done": options_done, "timed": options_timed}
 
 
 def build_parser():
