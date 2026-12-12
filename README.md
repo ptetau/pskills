@@ -25,6 +25,7 @@ and the answer first.
 | Hunt for bugs in a running app | `/probe` | [skills/probe/README.md](skills/probe/README.md) |
 | Find the functions that are hard to read, in a program or a change | `/codescore` | [skills/codescore/README.md](skills/codescore/README.md) |
 | Keep a short backlog of issues for the worst code of a repository | `/code-triage` | [skills/code-triage/README.md](skills/code-triage/README.md) |
+| Review a pull request by risk, and gate its merge | `/risk-review` | [skills/risk-review/README.md](skills/risk-review/README.md) |
 | Show data, findings, or a diff as a checked page | `/soft-ui` | [skills/soft-ui/README.md](skills/soft-ui/README.md) |
 | Check a skill for quality and stability | `/vet` | [skills/vet/README.md](skills/vet/README.md) |
 | Make agents talk to you in a fixed, quick-to-check form | `a2h` | [plugins/a2h/README.md](plugins/a2h/README.md) (for persons), [plugins/a2h/PROTOCOL.md](plugins/a2h/PROTOCOL.md) (for agents) |
