@@ -318,6 +318,10 @@ class Inputs(unittest.TestCase):
         self.assertEqual(got["check_files"], ["tests/store.rs", "tests/page.rs"])
         self.assertEqual([p for _, p in got["entries"]], [True, False, True])
 
+    def test_a_note_after_a_check_file_path_is_left_out(self):
+        text = CHANGE.replace("- tests/store.rs", "- tests/store.rs: the store checks")
+        self.assertEqual(lib.red_inputs(text, SCOPE)["check_files"], ["tests/store.rs", "tests/page.rs"])
+
     def test_the_scope_alone_can_mark_an_entry(self):
         got = lib.red_inputs(CHANGE.replace(" · proposed", ""), SCOPE)
         self.assertEqual([p for _, p in got["entries"]], [True, False, True])
@@ -332,7 +336,62 @@ class Inputs(unittest.TestCase):
         self.assertIsNone(lib.checks_command("nothing"))
 
 
+DOTNET_ENTRIES = [("`Mapper.ByConstruction` · constant · `src/Correct.Map/Mapper.cs`", True),
+                  ("`Mapper.Map(IReadOnlyList<ClauseResult> clauses, Glossary glossary) -> DomainModel` · call", False)]
+DOTNET_REQS = ["CAP-domain-model.R19", "CAP-domain-model.R2"]
+DOTNET_FILES = ["tests/Correct.Tests/CAP_domain_model_Tests.cs"]
+CS0117 = ("/r/tests/Correct.Tests/CAP_domain_model_Tests.cs(41,30): error CS0117: 'Mapper' does not contain a "
+          "definition for 'ByConstruction' [/r/tests/Correct.Tests/Correct.Tests.csproj]")
+
+
+def dotnet(output, exit_code=1, **kw):
+    return lib.classify_red(DOTNET_ENTRIES, DOTNET_REQS, DOTNET_FILES, output, exit_code, **kw)
+
+
+class DotnetOutput(unittest.TestCase):
+    def test_an_error_on_a_proposed_entry_is_red_compile_and_the_summary_copy_is_one_error(self):
+        out = "  Determining projects to restore...\n%s\n\nBuild FAILED.\n\n%s\n    0 Warning(s)\n    1 Error(s)\n" % (CS0117, CS0117)
+        got = dotnet(out)
+        self.assertEqual((got["verdict"], got["missing"]), ("red-compile", ["ByConstruction"]))
+
+    def test_a_missing_member_with_no_proposed_entry_is_broken(self):
+        out = ("/r/tests/X.cs(9,13): error CS1061: 'GlossaryAdjective' does not contain a definition for 'Grop' "
+               "and no accessible extension method 'Grop' accepting a first argument of type 'GlossaryAdjective' "
+               "could be found (are you missing a using directive or an assembly reference?) [/r/X.csproj]\n")
+        self.assertEqual(dotnet(out)["verdict"], "broken")
+
+    def test_a_type_error_with_no_missing_name_is_broken(self):
+        out = "/r/X.cs(9,13): error CS0029: Cannot implicitly convert type 'int' to 'string' [/r/X.csproj]\n"
+        self.assertEqual(dotnet(out)["verdict"], "broken")
+
+    RUN = """Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+  Passed Correct.Tests.CAP_domain_model_R2.CAP_domain_model_R2_the_X_of_Y_does_not_map [12 ms]
+  Failed Correct.Tests.CAP_domain_model_R19.CAP_domain_model_R19_T7_holds_by_construction [40 ms]
+  Error Message:
+   [T7]: expected the pattern 'by-construction', got ''
+  Passed Correct.Tests.MapperTests.EachClause_MapsToItsPattern(app: "todo", clause: "T1", pattern: "definition") [3 ms]
+
+Failed!  - Failed:     1, Passed:     2, Skipped:     0, Total:     3, Duration: 1 s - Correct.Tests.dll (net10.0)
+"""
+
+    def test_new_checks_fail_and_old_checks_pass_is_red(self):
+        got = dotnet(self.RUN, allow_pass=["CAP-domain-model.R2"])
+        self.assertEqual(got["verdict"], "red", got["evidence"])
+        self.assertEqual(got["evidence"], ["1 new checks fail and 2 other checks pass"])
+
+    def test_a_new_check_that_passes_is_broken(self):
+        got = dotnet(self.RUN)
+        self.assertEqual(got["verdict"], "broken")
+        self.assertIn("CAP_domain_model_R2_the_X_of_Y_does_not_map passes before the code", got["evidence"][0])
+
+
 class RunCommand(unittest.TestCase):
+    def test_dotnet_test_gets_the_normal_console_logger(self):
+        self.assertEqual(lib.red_run_command('export A=1; dotnet test X.slnx'),
+                         'export A=1; dotnet test --logger "console;verbosity=normal" X.slnx')
+        self.assertEqual(lib.red_run_command("dotnet test --logger trx"), "dotnet test --logger trx")
+
     def test_cargo_test_gets_no_fail_fast(self):
         self.assertEqual(lib.red_run_command("cargo test"), "cargo test --no-fail-fast")
         self.assertEqual(lib.red_run_command("cargo test --quiet -- --nocapture"),

@@ -30,13 +30,21 @@ def comment(body, association="OWNER"):
     return {"body": body, "author_association": association}
 
 
+def run(name, status="completed", conclusion="success"):
+    return {"name": name, "status": status, "conclusion": conclusion if status == "completed" else None}
+
+
 class FakeGitHub:
     """Answers each call from its records, and keeps each call in order."""
 
-    def __init__(self, issues=(), comments=None, pulls=None):
+    def __init__(self, issues=(), comments=None, pulls=None, checks=None, statuses=None, bases=None, drafts=()):
         self.issues = list(issues)
         self.comments = comments or {}
         self.pulls = pulls or {}
+        self.bases = bases or {}  # pull number: base branch, else main
+        self.drafts = set(drafts)  # the numbers of the draft pull requests
+        self.checks = checks or {}  # head sha: [check run]
+        self.statuses = statuses or {}  # head sha: [commit status]
         self.calls = []
 
     def writes(self):
@@ -54,8 +62,18 @@ class FakeGitHub:
         if method == "GET" and path.startswith(REPO + "/pulls?head="):
             branch = path.split("{owner}:", 1)[1].split("&", 1)[0]
             number = self.pulls.get(branch)
-            return [{"number": number, "state": "open", "merged_at": None, "head": {"sha": "sha%d" % number}}] \
+            return [{"number": number, "state": "open", "merged_at": None, "head": {"sha": "sha%d" % number},
+                     "base": {"ref": self.bases.get(number, "main")}, "draft": number in self.drafts}] \
                 if number else []
+        if method == "GET" and path.startswith(REPO + "/commits/") and "/check-runs?" in path:
+            runs = self.checks.get(path.split("/commits/")[1].split("/")[0], [])
+            return {"total_count": len(runs), "check_runs": runs}
+        if method == "GET" and path.startswith(REPO + "/commits/") and path.endswith("/status"):
+            statuses = self.statuses.get(path.split("/commits/")[1].split("/")[0], [])
+            states = {s["state"] for s in statuses}
+            state = next((s for s in ("error", "failure", "pending") if s in states),
+                         "success" if statuses else "pending")
+            return {"state": state, "statuses": statuses}
         if method == "GET" and path == REPO:
             return {"default_branch": "main"}
         if method in ("POST", "PATCH", "PUT", "DELETE"):
@@ -197,9 +215,10 @@ class Merge(Project):
                 "Branch: none", "Branch: pdlc/%s-x" % change_id))
             self.commit("Propose " + change_id)
         self.git("switch", "-q", "main")
-        self.github = FakeGitHub([issue(9)], pulls={"pdlc/CH-0001-x": 21, "pdlc/CH-0002-x": 22})
+        self.github = FakeGitHub([issue(9)], pulls={"pdlc/CH-0001-x": 21, "pdlc/CH-0002-x": 22},
+                                 bases={22: "pdlc/CH-0001-x"})
 
-    def test_each_gate_passing_merges_bottom_first_and_closes_the_issue(self):
+    def test_each_gate_passing_with_no_ci_checks_merges_bottom_first_and_closes_the_issue(self):
         ok = lambda root, change_id: (True, "ok   %s\n  approval: not needed (risk standard, rule default)" % change_id)
         lines = issues.merge(self.root, "IN-0001", self.github, ok)
         self.assertEqual(lines, ["IN-0001: merged #21, #22, closed #9"])
@@ -208,6 +227,61 @@ class Merge(Project):
                                   ("PUT", REPO + "/pulls/22/merge"), ("POST", REPO + "/issues/9/comments"),
                                   ("PATCH", REPO + "/issues/9")])
         self.assertEqual(self.github.writes()[0][2], {"merge_method": "merge", "sha": "sha21"})
+
+    def test_a_bottom_pull_request_on_the_intent_branch_is_pointed_at_main_first(self):
+        self.github.bases[21] = "pdlc/IN-0001-x"
+        ok = lambda root, change_id: (True, "ok   %s\n  approval: not needed" % change_id)
+        issues.merge(self.root, "IN-0001", self.github, ok)
+        writes = [(m, p, b) for m, p, b in self.github.writes()][:2]
+        self.assertEqual(writes, [("PATCH", REPO + "/pulls/21", {"base": "main"}),
+                                  ("PUT", REPO + "/pulls/21/merge", {"merge_method": "merge", "sha": "sha21"})])
+
+    def test_a_draft_pull_request_merges_nothing(self):
+        self.github.drafts = {22}
+        ok = lambda root, change_id: (True, "ok   %s\n  approval: not needed" % change_id)
+        with self.assertRaisesRegex(issues.Problem, "draft.*#22"):
+            issues.merge(self.root, "IN-0001", self.github, ok)
+        self.assertEqual(self.github.writes(), [])
+
+    OK = staticmethod(lambda root, change_id: (True, "ok   %s\n  approval: not needed" % change_id))
+
+    def test_green_ci_merges(self):
+        self.github.checks = {"sha21": [run("test"), run("lint", conclusion="skipped")],
+                              "sha22": [run("test", conclusion="neutral")]}
+        self.github.statuses = {"sha22": [{"context": "ci/legacy", "state": "success"}]}
+        self.assertEqual(issues.merge(self.root, "IN-0001", self.github, self.OK),
+                         ["IN-0001: merged #21, #22, closed #9"])
+        self.assertIn(("GET", REPO + "/commits/sha22/check-runs?per_page=100", None), self.github.calls)
+
+    def test_a_running_check_merges_nothing_and_exits_6(self):
+        self.github.checks = {"sha22": [run("test", status="in_progress")]}
+        with self.assertRaises(issues.CiRunning) as raised:
+            issues.merge(self.root, "IN-0001", self.github, self.OK)
+        self.assertEqual(raised.exception.args, ("IN-0001: CI still runs on pull request #22: test",))
+        self.assertEqual(self.github.writes(), [])
+        self.assertEqual(issues.EXIT_CI, 6)
+
+    def test_a_pending_commit_status_merges_nothing(self):
+        self.github.statuses = {"sha21": [{"context": "ci/legacy", "state": "pending"}]}
+        with self.assertRaises(issues.CiRunning):
+            issues.merge(self.root, "IN-0001", self.github, self.OK)
+        self.assertEqual(self.github.writes(), [])
+
+    def test_a_failed_check_merges_nothing_and_posts_nothing(self):
+        self.github.checks = {"sha21": [run("test", conclusion="failure"), run("lint")],
+                              "sha22": [run("build", status="queued")]}
+        high = lambda root, change_id: (True, "ok   %s\n  approval: a person approves the merge" % change_id)
+        with self.assertRaises(issues.Problem) as raised:
+            issues.merge(self.root, "IN-0001", self.github, high)
+        self.assertEqual(raised.exception.args, ("IN-0001: CI failed on pull request #21: test",))
+        self.assertEqual(self.github.writes(), [])
+
+    def test_a_failed_commit_status_merges_nothing(self):
+        self.github.statuses = {"sha22": [{"context": "ci/legacy", "state": "error"}]}
+        with self.assertRaises(issues.Problem) as raised:
+            issues.merge(self.root, "IN-0001", self.github, self.OK)
+        self.assertIn("#22: ci/legacy", raised.exception.args[0])
+        self.assertEqual(self.github.writes(), [])
 
     def test_a_failed_gate_merges_nothing(self):
         bad = lambda root, change_id: (change_id == "CH-0001", "FAIL %s\n  - quality-not-worse" % change_id)
