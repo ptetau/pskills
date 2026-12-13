@@ -48,7 +48,7 @@ AGENTS = [
 def render(text, kit_path):
     """Write the kit path in place of the plugin token, and the plain skill names."""
     text = text.replace(TOKEN, kit_path)
-    return re.sub(r"/a2h:(plan|review|debug|learn|lang)\b", r"/a2h-\1", text)
+    return re.sub(r"/a2h:(plan|review|debug|learn|lang|titles)\b", r"/a2h-\1", text)
 
 
 def skill_names():

@@ -11,7 +11,7 @@ from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parent.parent
 REPO = PLUGIN.parent.parent
-SKILLS = ["debug", "lang", "learn", "plan", "review"]
+SKILLS = ["debug", "lang", "learn", "plan", "review", "titles"]
 
 
 def load(path):
@@ -50,7 +50,7 @@ class Layout(unittest.TestCase):
         for path in PLUGIN.rglob("*.md"):
             text = path.read_text()
             self.assertNotIn("~/.a2h/templates", text, path)
-            self.assertNotRegex(text, r"/a2h-(plan|review|debug|learn|lang)\b", path)
+            self.assertNotRegex(text, r"/a2h-(plan|review|debug|learn|lang|titles)\b", path)
 
     def test_protocol_has_each_general_rule(self):
         text = (PLUGIN / "PROTOCOL.md").read_text()

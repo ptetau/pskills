@@ -2,7 +2,8 @@
 
 A2H (agent-to-human) is a protocol for how an agent talks to you. The protocol makes each
 reply quick to read, quick to check, and quick to answer. This plugin loads the protocol
-into each Claude Code session, and gives five skills that write HTML pages.
+into each Claude Code session. The plugin gives five skills that write HTML pages, and
+one skill that renames your sessions.
 
 This page is for persons. The text for agents is [PROTOCOL.md](PROTOCOL.md).
 
@@ -50,7 +51,7 @@ person who opens the repository gets the plugin.
 ### Claude Cowork
 
 In Cowork, add the marketplace `ptetau/pskills`, then install `a2h`. If Cowork does not
-run the hook of the plugin, the five skills still work. Each skill reads `PROTOCOL.md`
+run the hook of the plugin, the six skills still work. Each skill reads `PROTOCOL.md`
 when the protocol is not in the context.
 
 ### Other agents
@@ -186,6 +187,7 @@ protocol.
 | `/a2h:debug` | A root-cause report, with the causal chain and a table of the hypotheses that the agent ruled out |
 | `/a2h:lang` | A language or DSL spec, with the grammar, the AST shapes, and valid and invalid examples |
 | `/a2h:learn` | An explanation of a concept, compared to systems that you know |
+| `/a2h:titles` | No page. Renames your sessions to the form `<kind>: <goal> - <state>`, where the harness has a tool that sets a title |
 
 ## Files
 
@@ -194,7 +196,7 @@ protocol.
 | `PROTOCOL.md` | The protocol, for agents. The hook loads this file into each session. |
 | `overrides.md` | The seed of your learned preferences |
 | `templates/artifact-shell.html` | The base of each HTML page |
-| `skills/` | The five skills |
+| `skills/` | The six skills |
 | `hooks/session_start.py` | The hook that loads the protocol and your preferences |
 | `bin/install.py` | The installer for other agents |
 
