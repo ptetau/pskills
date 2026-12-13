@@ -90,6 +90,7 @@ python3 skills/improve-writing/scripts/test_check_writing.py
 python3 skills/improve-writing/scripts/test_compare_vet.py
 python3 scripts/test_check_skill_form.py
 python3 scripts/check_skill_form.py
+python3 scripts/test_update_global.py
 python3 scripts/test_check_pipeline.py
 python3 scripts/check_pipeline.py
 python3 skills/vet/scripts/test_fingerprint.py

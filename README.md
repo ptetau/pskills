@@ -86,6 +86,20 @@ cp -r skills/quiz ~/.claude/skills/      # Claude Code: the skill is /quiz
 cp -r skills/quiz ~/.agents/skills/      # Codex, Gemini CLI, Copilot
 ```
 
+### Daily update
+
+`scripts/update_global.py` brings `~/.claude/skills` and each installed pskills plugin up to
+the latest master. The script keeps each file that you changed, and reports the file as
+"kept". To run the update each morning at 07:00, do this one time:
+
+```
+python3 scripts/update_global.py --install-schedule
+```
+
+The daily job uses its own clone in `~/.pskills/repo`, and writes its report to
+`~/.pskills/update.log`. Use `--at HH:MM` for a different time, `--force <skill>` to
+replace your changes to a skill, and `--uninstall-schedule` to stop the job.
+
 ### Plugin notes
 
 Install only the plugins that you want. `plugins/pdlc/INSTALL.md` gives the full steps for
