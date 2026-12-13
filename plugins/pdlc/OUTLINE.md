@@ -469,6 +469,8 @@ override cannot weaken a barrier or a protected gate. These changes need no code
 | Require the trailer `Assisted-by` on each commit | `{"policy": {"provenance": "on"}}` |
 | Make the changes of an intent one GitHub stack | `{"policy": {"delivery": "native-stack"}}` |
 | Count the fix commits of a change by ticket | `{"outcomes": {"changes": {"link": "Ticket"}}}` |
+| Review the finished change once, with joined remits | `{"policy": {"reviews": "lean"}}` |
+| Let the main session build a one-requirement, lowest-risk change | `{"policy": {"roles": "low-risk-direct"}}` |
 
 `plugins/pdlc/WORKFLOW.md` shows the default as a diagram and tables. `python3
 pdlc/bin/workflow.py explain pdlc/bin/workflow.json STAGE --override pdlc/workflow.json`

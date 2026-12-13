@@ -477,6 +477,11 @@ def policy_problems(types, policy):
                          % (name, value, ", ".join(spec.get("values", []))))
         elif not fits(spec, value):
             found.append("policy %s: %r does not fit the type %s" % (name, value, spec.get("type")))
+        needs = spec.get("needs", {}).get(value, {}) if spec and isinstance(value, str) else {}
+        for other, want in sorted(needs.items()):
+            if policy.get(other) != want:
+                found.append("policy %s: %r needs the policy %s to be %r, not %r"
+                             % (name, value, other, want, policy.get(other)))
     return found
 
 

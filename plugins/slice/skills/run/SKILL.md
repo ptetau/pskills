@@ -15,6 +15,7 @@ A specification becomes committed slices, with the fewest stops. It stops only f
 ## Inputs
 
 - The output of `python3 ${CLAUDE_PLUGIN_ROOT}/bin/slice.py next`: a stage (`spec`, `plan`, `domain`), `build <Sn>`, `stop <Sn>: <reason>`, or `done`.
+- With `review: final`, also `final-review`: run `/slice:build final-review`.
 - The specification, for a first run: a file path or the words of the user.
 
 ## Outputs

@@ -29,6 +29,12 @@ review/Sn.md (the code findings). The reviewer writes both.
 The roles, their path sets, and the barriers come from workflow.json at the plugin root: a role
 that has a barrier is guarded, and every other agent, and the main session, is left alone. When the
 workflow cannot load, the guard denies each call of the implementer and the test writer.
+With the policy roles: hard-only (slice/workflow.json of the project), the main session writes the
+code of a slice that is not `- Tier: hard`. The workflow then has the role session.
+While a slice with `- Tier: hard` is building or in review in the current spec folder, the guard
+refuses a file-tool write of the main session to the path sets that the role writes: the agents
+build that slice. While any slice is building or in review, the guard refuses a file-tool write of
+the main session to the tests folder: the test writer writes the tests, blind to the code. With roles: always, the workflow has no such role, and the main session is free.
 The check is by name and by
 resolved path, so a command that builds the folder name at run time gets through. That is a
 known limit.
@@ -583,12 +589,73 @@ def bash_decision(call, cwd, root, folders, rules):
     return True, ""
 
 
+SESSION = "session"  # the role of the main session, which only the policy roles: hard-only gives
+SLICE_HEAD = re.compile(r"^## (S\d+):.*$", re.M)
+
+
+def open_slice(root):
+    """(ID, hard) of the first slice that is building or in review, in the spec folder with the
+    highest number. hard is true for a slice with `- Tier: hard`. None when there is none."""
+    top = os.path.join(root, "slice")
+    try:
+        specs = sorted(n for n in os.listdir(top) if re.match(r"^\d{3}-", n) and os.path.isdir(os.path.join(top, n)))
+        with open(os.path.join(top, specs[-1], "slices.md"), encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, IndexError):
+        return None
+    heads = list(SLICE_HEAD.finditer(text))
+    for i, head in enumerate(heads):
+        block = text[head.end():heads[i + 1].start() if i + 1 < len(heads) else len(text)]
+        tier = re.search(r"^- Tier:[ \t]*`?(\w+)", block, re.M)
+        status = re.search(r"^- Status:[ \t]*(\w+)", block, re.M)
+        if status and status.group(1) in ("building", "review"):
+            return head.group(1), bool(tier and tier.group(1).lower() == "hard")
+    return None
+
+
+def session_decision(call):
+    """(allowed, reason) for a file-tool write of the main session. It is refused only with the
+    policy roles: hard-only, while a slice is open. On a hard slice, each path set that the role
+    session writes is refused. On each open slice, the tests folder is refused, so that the test
+    writer stays the only author of the tests and stays blind to the code."""
+    args = call.get("tool_input") or {}
+    target = args.get("file_path") or args.get("notebook_path")
+    if workflow is None or not target:
+        return True, ""
+    cwd = os.path.realpath(call.get("cwd") or os.getcwd())
+    path = os.path.realpath(os.path.join(cwd, os.path.expanduser(target)))
+    root = project_root(path) or project_root(cwd)
+    if root is None:
+        return True, ""
+    try:
+        data = workflow.load(WORKFLOW, os.path.join(root, "slice", "workflow.json"))
+    except Exception:  # noqa: BLE001  (the main session is not a guarded agent: slice.py reports the error)
+        return True, ""
+    role = data.get("roles", {}).get(SESSION)
+    if not role:
+        return True, ""
+    found = open_slice(root)
+    if not found:
+        return True, ""
+    sid, hard = found
+    paths = data.get("paths", {})
+    if may_write(path, root, Rules(None, SESSION, paths, [], [], ["tests"])):
+        return False, "%s is open, so slice:test-writer writes its tests (%s), not the main session" % (
+            sid, os.path.relpath(path, root))
+    if hard and may_write(path, root, Rules(None, SESSION, paths, [], role.get("read", []), role.get("write", []))):
+        return False, "%s is a hard slice, so its agents write the tests and the code (%s), not the main session" % (
+            sid, os.path.relpath(path, root))
+    return True, ""
+
+
 def decide(call):
     """(allowed, reason) for one tool call."""
     tool = call.get("tool_name") or ""
     agent = call.get("agent_type")
     if tool not in READS | WRITES | {"Bash"}:
         return True, ""
+    if not agent:
+        return session_decision(call) if tool in WRITES else (True, "")
     try:
         rules = rules_for(agent)
     except Exception as error:  # noqa: BLE001  (fail closed: any load error denies a guarded agent)

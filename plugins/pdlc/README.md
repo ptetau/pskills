@@ -59,6 +59,25 @@ as a diagram and tables. To change the workflow of a project, write only the cha
 `pdlc/workflow.json`. For example, `{"presets": ["risk-tiered"]}` asks you to approve only a
 high-risk merge. `OUTLINE.md` section 8 lists each policy and preset.
 
+Two policies remove structure that a strong model does not need. Each one is off by default,
+so that you can measure it first.
+
+- `reviews: lean` reviews the finished change once. The tests stage starts no review, the
+  `verify` remits join into `specification-tests` and `security-privacy`, and the visual
+  review runs only for a user-interface file. One review of the finished work against the
+  spec costs less than nine reviews of its steps.
+- `roles: low-risk-direct` lets the main session build a change with one requirement and the
+  lowest risk tier. A builder agent costs more than it gives on such a change. The guard
+  then limits the main session to the files under "Files".
+
+The scripts also show the real limits and do more in one call:
+
+- `pdlc.py done <stage> <ID>` sets the fields, writes the handoff, and commits, in one call.
+  One call cannot leave a stage half recorded.
+- `pdlc.py next` prints the rounds that a stage used, for example `rounds: 2 of 2 used`, and
+  `pdlc.py red` and `pdlc.py timed` print the time of a check run against its limit. An agent
+  that sees a limit plans for it.
+
 ## Other skills
 
 - `/pdlc:conventions`: set or change how the project does a thing everywhere.

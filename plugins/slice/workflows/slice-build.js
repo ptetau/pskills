@@ -3,10 +3,11 @@ export const meta = {
   description: 'Build one slice spec with the slice harness: implement each slice, write acceptance tests after, then review code and tests',
   whenToUse: 'After spec.md is ratified and domain.md is mapped for a spec folder. Routing rules are in slice/models.md.',
   phases: [
-    { title: 'Build', detail: 'implementer (sonnet or opus by tier), test-writer (sonnet), reviewer (opus), script steps (haiku)' },
+    { title: 'Build', detail: 'implementer and test-writer (the model of the session), reviewer (opus), script steps (haiku)' },
   ],
 }
 
+// This script runs the defaults of the policies review and roles: a review of each slice, and the three agents.
 // args: { root, plugin, spec, slices: [{ id, tier: 'hard' | 'standard' }] }
 // The project paths and commands come from slice/config.md, through "slice.py config --json".
 const A = typeof args === 'string' ? JSON.parse(args) : args
@@ -73,11 +74,10 @@ function testWriter(id, extra, label) {
     `only against the public boundary from spec.md and domain.md. ` +
     `Do not run a build or a test command. Use only the inputs of the acceptance lines. Do not invent an input: ` +
     `you cannot run one, and an input that the app cannot take makes a test that no code can pass.\n` + extra,
-    { label: label, phase: 'Build', model: 'sonnet', effort: 'medium', agentType: 'slice:test-writer' })
+    { label: label, phase: 'Build', effort: 'medium', agentType: 'slice:test-writer' })
 }
 
 function implementer(slice, rounds, extra) {
-  const model = slice.tier === 'hard' || rounds >= 3 ? 'opus' : 'sonnet'
   return agent(role('implementer', slice.id) +
     `Never read or search ${ROOT}/${TESTS}. Never run the test command yourself: run "${S} test ${slice.id}" for results, as often as you need. ` +
     (BUILD_APP ? `You can run "${BUILD_APP}" to compile. ` : '') +
@@ -85,7 +85,7 @@ function implementer(slice, rounds, extra) {
     `If a test cannot pass because what it expects conflicts with the project documents or with an earlier spec ` +
     `(for example it expects exit code 0 where the reference says 1), do not spend rounds on it: write no workaround, ` +
     `and end your reply with one line of the form "IMPOSSIBLE TEST: <test name>: <why>". Write that line only for such a test, never to say that there is none.\n` + extra,
-    { label: `implement ${slice.id} (${model}, round ${rounds})`, phase: 'Build', model: model, effort: 'medium', agentType: 'slice:implementer' })
+    { label: `implement ${slice.id} (round ${rounds})`, phase: 'Build', effort: 'medium', agentType: 'slice:implementer' })
 }
 
 function reviewer(id, round) {
@@ -123,7 +123,7 @@ for (const slice of A.slices) {
   await sh(`${S} set ${id} building`, `start ${id}`, 'Build')
   await implementer(slice, 0, 'Build this slice from spec.md and domain.md.')
 
-  await testWriter(id, '', `tests ${id} (sonnet)`)
+  await testWriter(id, '', `tests ${id}`)
   // The tests compile with the "test build command" of the config. With none, this loop does not run.
   for (let i = 0; BUILD_TESTS && i < 4; i++) {
     const b = await sh(`cd ${ROOT} && ${BUILD_TESTS}`, `compile tests ${id} (${i + 1})`, 'Build')
@@ -141,7 +141,7 @@ for (const slice of A.slices) {
     const rev = await reviewer(id, reviewRound)
     if (!rev) { stop = { why: 'the reviewer returned nothing', output: '' }; break }
     if (rev.tests_major > 0) {
-      await testWriter(id, `Fix the open findings of ${DIR}/review/${id}.tests.md.`, `fix tests ${id} (sonnet)`)
+      await testWriter(id, `Fix the open findings of ${DIR}/review/${id}.tests.md.`, `fix tests ${id}`)
       r = await sh(`${S} test ${id}`, `test ${id}`, 'Build')
     }
     if (rev.code_major > 0 || (r && r.exit_code !== 0)) {

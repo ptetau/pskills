@@ -1,7 +1,7 @@
 {
   "skill": "quiz-plan",
   "skillPath": "skills/quiz-plan/SKILL.md",
-  "skillSha256": "edb88175f121d7c657d914a12fa1cc04aab1e63ae7f9e4d02253d29f52d5643f",
+  "skillSha256": "aa0e86b0a5be27c770028a53efdcc2e3ddde09bd0f2c7ed59970c9bce860d5ba",
   "createdAt": "2026-10-16T20:47:05Z",
   "structure": {
     "summary": "Multi-turn. The quiz asks one question in each message, with no fixed length. Each later message starts with a one-line echo of the last answer, then gives the next question. Eval runs have no picker, so the questions use the plain-markdown fallback. When no questions remain, the skill shows a bulleted list of the echoes and asks for a go-ahead in one sentence. After the go-ahead, the skill writes plans/<name>.plan.md from the Change Plan template, red-teams the plan, and ends with a short message: the path, one line for each step, the red-team result, and an offer to start execution.",

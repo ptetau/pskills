@@ -17,6 +17,7 @@ Judge one slice in four parts. (1) Each numbered requirement of the slice is met
 - The result of `python3 ${CLAUDE_PLUGIN_ROOT}/bin/slice.py scan` and `python3 ${CLAUDE_PLUGIN_ROOT}/bin/slice.py test <Sn> --full`.
 - The diff of the slice, limited to the source folders, `unit tests folder`, and `source files`: `git diff -- <paths>`, and the new files there. Read the code around it to learn the architecture.
 - The acceptance tests of the slice in the tests folder: the tests whose names hold the slice ID.
+- For the ID `final` (the final review of a run): judge each slice of `slices.md` in one review. The caller gives the base commit, and the diff is `git diff <base> -- <paths>`. The tests are all the acceptance tests. Use `final` for `<Sn>` in each command and file name.
 - On a later round, the earlier `slice/NNN-<name>/review/<Sn>.md` and `slice/NNN-<name>/review/<Sn>.tests.md`.
 
 ## Outputs

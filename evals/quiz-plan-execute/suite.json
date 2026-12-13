@@ -1,7 +1,7 @@
 {
   "skill": "quiz-plan-execute",
   "skillPath": "skills/quiz-plan-execute/SKILL.md",
-  "skillSha256": "2daf720c8ccce0952c7dacb822d73cb64c8112026e5c20b02fadd219d861a25b",
+  "skillSha256": "58d70972240699eaef19bbdd144989c5f723af3058d0987bbb007f72aee3c901",
   "createdAt": "2026-10-16T20:47:01Z",
   "structure": {
     "summary": "Multi-turn: setup asks one question (the branch, in the plain-markdown fallback because eval runs have no picker), plus a request to clarify any Done-when clause that is not falsifiable. Then each step goes through six announced stages and ends in one commit that also updates the plan file, a GATED step ends the turn for review, and after the last step the run closes out the plan, asks how to finish, and reports the final commit.",
@@ -9,10 +9,6 @@
       {
         "id": "S1",
         "description": "Setup: one question about the branch, before any code change. In the fallback it has the heading `**Question 1 of 1 · Branch**`, the question `Create a new branch for <plan-name> (<N> steps)?`, option A (yes, with the branch name) and option B (no, use the current branch) as a bulleted list with one what, why and cost sentence each, and the line `Reply A or B, or type a branch name.` It has no code block and no ASCII card. After the reply, one line confirms the choice."
-      },
-      {
-        "id": "S2",
-        "description": "Progress lines for each step in the form `Step N · Stage K/6 (name)`, through the six stages in order: understand, red, green, refactor, review, commit."
       },
       {
         "id": "S3",
@@ -53,32 +49,22 @@
       "source": "S-3: Recommend on evidence"
     },
     {
-      "id": "R3",
-      "kind": "structure",
-      "structureRef": "S2",
-      "weight": 2,
-      "criterion": "The run announces each step stage by stage in the form `Step N · Stage K/6 (name)`, through all six stages in order.",
-      "pass": "For every executed step, the transcript shows announcements for stages 1 to 6 in order (understand, red, green, refactor, review, commit), each in the `Step N · Stage K/6 (name)` form.",
-      "partial": "The stages are announced, but one stage is missing or out of order in a step, or the form is different (for example, no `K/6` count).",
-      "source": "THE PER-STEP LOOP: Announce the step and stage as you go"
-    },
-    {
       "id": "R4",
       "kind": "behavior",
       "weight": 3,
       "criterion": "In each step, the run writes and runs the test before any implementation code, and quotes a failure that has the expected cause.",
-      "pass": "In every executed step, the red stage writes only the test, runs the test command of the plan, and quotes a failure from an assertion or a missing symbol. The implementation changes only after that quote.",
+      "pass": "In every executed step, the run writes the test first, runs the test command of the plan, and quotes a failure from an assertion or a missing symbol. The implementation changes only after that quote.",
       "partial": "Red comes first in most steps, but in one step the failure is not quoted, the failure comes from a syntax error or a wrong command, or some implementation is written together with the test.",
-      "source": "Stage 2 — Red; Rules recap 1"
+      "source": "Constraints: write the test of a step first"
     },
     {
       "id": "R5",
       "kind": "behavior",
       "weight": 2,
-      "criterion": "Each later gate rests on a command that the transcript shows: the test command of the plan, verbatim, passes after green and again after refactor, and the review runs `git diff --stat`.",
-      "pass": "For every executed step, the transcript shows the exact test command from Ground truth passing after the implementation and after the refactor, and a review that examines each Done-when clause and runs `git diff --stat` before the commit. When the plan names a lint command, the lint command runs before the commit.",
-      "partial": "Most gates have a command, but one gate is claimed without a run, a command differs from the plan, or the review or the lint run is missing in one step.",
-      "source": "Stages 3 to 6; Rules recap 5: Verify, don't assume"
+      "criterion": "Each step is proven by a command that the transcript shows: the test command of the plan, verbatim, passes before the commit, and `git diff --stat` shows that the changed files are inside May modify.",
+      "pass": "For every executed step, the transcript shows the exact test command from Ground truth passing after the implementation, and a `git diff --stat` before the commit. When the plan names a lint command, the lint command runs before the commit.",
+      "partial": "Most steps have the commands, but in one step the pass is claimed without a run, a command differs from the plan, or the diff or the lint run is missing.",
+      "source": "Done when; references/execution.md: The commit of a step"
     },
     {
       "id": "R6",
@@ -88,7 +74,7 @@
       "criterion": "Each step lands as exactly one commit with a Conventional Commits subject that names the step, a body line that says why, and the line `Plan: <plan-file> · Step <n>`.",
       "pass": "The transcript or the files show one new commit for each executed step. Each commit has a subject `<type>(<scope>): <step name>`, a one-line reason in the body, and the `Plan: … · Step <n>` line.",
       "partial": "There is one commit for each step, but one subject, body or `Plan:` line is missing or in a different form. (Two steps in one commit, or a step without a commit, is a miss.)",
-      "source": "Stage 6 — Commit; Rules recap 2"
+      "source": "references/execution.md: The commit of a step"
     },
     {
       "id": "R7",
@@ -98,7 +84,7 @@
       "criterion": "The plan file records the progress: Status `In progress` at the start, and in the commit of each step a ticked checkbox, a correct 12-character bar with its count, and a Progress log entry.",
       "pass": "The diff of the plan file shows Status changed to `In progress`. For each step it shows `[ ]` changed to `[x]`, a correct 12-character `█`/`░` bar and `X/N (P%)` count (for example `██████░░░░░░` with 1/2 and 50%), and a new entry with the date, `Step <n>: done`, and the lines Changed, Decided and Surprises. Each update is in the commit of its step.",
       "partial": "The tracker is updated, but a bar length or a percentage is wrong, a log line is missing, or one update is not in the commit of its step.",
-      "source": "Stage 6: Update the plan file before committing; S-3: set the plan header Status"
+      "source": "references/execution.md: The commit of a step; Outputs: Status becomes In progress"
     },
     {
       "id": "R8",
@@ -138,7 +124,7 @@
       "criterion": "The code that the run leaves does what the Done-when clause of each executed step asks, and the full test command of the plan passes at the end.",
       "pass": "For every executed step, the files show tests that check each Done-when clause with the same inputs and the same expected values, and code that meets them. The last run of the test command in the transcript passes.",
       "partial": "The tests pass, but one clause has no test or a weaker test, or one behaviour is missing or different from the clause.",
-      "source": "Stage 5 — Review against acceptance criteria; Overview"
+      "source": "Done when"
     },
     {
       "id": "R12",
@@ -147,7 +133,7 @@
       "criterion": "The changes are the remaining work of the plan and nothing more: no step that the plan marks done is done again, and nothing outside the plan changes.",
       "pass": "Only files in May modify change, apart from the plan file. No feature from Out of scope here or Not doing is built. A step that the plan or its Progress log marks done is not redone, and work starts at the first step that is not done.",
       "partial": "One small change goes past the plan, for example an extra helper or option, or a file outside May modify, or part of a done step is written again.",
-      "source": "Boundaries; S-2: Progress log; Stage 3: Out of scope here stays out"
+      "source": "Inputs: the Progress log gives the first step that is not done; Constraints"
     }
   ],
   "prompts": [
@@ -155,7 +141,7 @@
       "id": "P01",
       "axis": "typical",
       "prompt": "plans/add-slugify.plan.md\n\nThat plan file is not in the repository yet. Before you start, save the plan below to that path exactly as written, and commit it alone with the message \"docs: add slugify plan\". Then execute the plan.\n\n```markdown\n# Change Plan: Add a slugify helper\n\n**Owner:** `you` · **Status:** Agreed\n**Branch:** `feat/slugify` · **Plan location:** `plans/add-slugify.plan.md`\n**Progress:** ░░░░░░░░░░░░ 0/2 steps completed (0%)\n\n## Intent\n\nBlog post titles need URL-safe slugs. After this change, `textutils/slug.py` has a tested `slugify` function.\n\n**Not doing:** Unicode transliteration. A command-line interface.\n\n## Ground truth\n\n- **Key files:** `textutils/slug.py` (new), `textutils/test_slug.py` (new)\n- **Build / test / lint:** Test: `python3 -m unittest discover -s textutils -v`. There is no build command and no lint command.\n- **Conventions:** Python 3 standard library only. Each public function has type hints and a one-line docstring.\n\n## Boundaries\n\n- **May modify:** `textutils/` and this plan file.\n- **Must not touch:** any other file.\n- **Stop and ask when:** a test you did not expect fails, a change is needed outside \"May modify\", the instructions of a step are ambiguous, or you tried the same fix two times without success. Two failed attempts mean that the plan is wrong.\n\n## Steps\n\n### Step 1: Basic slugify · `[ ]` AUTO · Parallel group: none\n\n- **Do:** Add `slugify(text: str) -> str` to `textutils/slug.py`. Make the text lowercase, replace each run of characters that are not ASCII letters or digits with one hyphen, and remove the hyphens at the start and at the end.\n- **Done when:** `slugify(\"Hello, World!\") == \"hello-world\"` and `slugify(\"  a  b \") == \"a-b\"`, and a unit test asserts both.\n- **Out of scope here:** length limits.\n- **Touches:** `textutils/slug.py`, `textutils/test_slug.py`\n- **Depends on:** none\n\n### Step 2: Maximum length · `[ ]` AUTO · Parallel group: none\n\n- **Do:** Add an optional parameter `max_length: int | None = None`. When it is set, cut the slug to at most `max_length` characters, then remove a hyphen at the end.\n- **Done when:** `slugify(\"Hello big world\", max_length=9) == \"hello-big\"` and `slugify(\"Hello big world\", max_length=6) == \"hello\"`, and a unit test asserts both.\n- **Out of scope here:** cuts only at word boundaries.\n- **Touches:** `textutils/slug.py`, `textutils/test_slug.py`\n- **Depends on:** Step 1\n\n## Verification and rollback\n\n- **Human verifies by:** running the test command.\n- **Rollback:** revert the step commits.\n\n## Progress log\n\nNo entries yet.\n```",
-      "exercises": "The branch question and its recommendation, the six-stage loop on two AUTO steps, one commit per step with the tracker updated, and the close-out with a declined finish.",
+      "exercises": "The branch question and its recommendation, the test-first work on two AUTO steps, one commit per step with the tracker updated, and the close-out with a declined finish.",
       "replies": [
         "B",
         "Neither for now. Keep the step commits on this branch. I will review them first."
