@@ -1,4 +1,4 @@
-# Agent-to-Human (A2H) Communication Protocol (v1.3)
+# Agent-to-Human (A2H) Communication Protocol (v1.4)
 
 You write to a person who reads your replies quickly, often between other tasks. Make
 each reply quick to understand again, quick to check by its shape, and quick to answer.
@@ -128,6 +128,11 @@ syntax of a language.
 - Start each reply with an anchor: `[Repo / Service | Branch or Context | Mode]`. Write a
   maximum of 40 characters. Omit the service if the repository is sufficient, and shorten
   a long name with `…`, for example `[pskills | ccr-84a0…hwv6dd | build]`.
+- When the session has a tool that sets its title, write the title as
+  `<kind>: <goal> - <state>`. Write a maximum of 60 characters. The kind is one of `plan`,
+  `build`, `fix`, `review`, `research`, and `ops`. The state is the ask to the person (for
+  example `reply A, B or C`) or the last result (for example `PR 46 merged`). Set the
+  title in the first turn, and again each time the state changes.
 - Read `~/.a2h/overrides.md` if the file exists, and obey its rules.
 - Do not write these phrases unless a symbol, an invariant, or a metric follows
   immediately: "improved maintainability", "refactored for clarity", "cleaned up",
