@@ -67,13 +67,17 @@ class Layout(unittest.TestCase):
                      "Do not use a heading, a nested list, a horizontal rule, or an emoji.",
                      "Do not use a table\n  of more than two columns.",
                      "`**Action Needed:** Reply A, B, or C.`",
-                     "`- **A. Name** [RECOMMENDED]: the reason, then the trade-off. [O01]`",
+                     "`- **A. Name** [RECOMMENDED]: the reason, then the trade-off.`",
+                     "Do not put an option\n   in the details list.",
+                     "Do not write a trace ID in the chat until the person says `ids on`.",
+                     "`ids off` stops the IDs.",
                      "at the end of each block",
                      "of more than 30 characters in a fenced code block",
                      "each line of the block to 40 characters"):
             self.assertIn(rule, chat)
         order = [chat.index(part) for part in ("1. The anchor", "2. The turn type in bold",
-                                               "3. A bold **Action Needed** line", "4. The details")]
+                                               "3. A bold **Action Needed** line", "4. The details",
+                                               "5. The options")]
         self.assertEqual(order, sorted(order))
 
     def test_protocol_anchor_fits_a_phone_line(self):
