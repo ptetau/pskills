@@ -2,7 +2,8 @@
 
 A2H (agent-to-human) is a protocol for how an agent talks to you. The protocol makes each
 reply quick to read, quick to check, and quick to answer. This plugin loads the protocol
-into each Claude Code session, and gives five skills that write HTML pages.
+into each Claude Code session. The plugin gives five skills that write HTML pages, and
+one skill that renames your sessions.
 
 This page is for persons. The text for agents is [PROTOCOL.md](PROTOCOL.md).
 
@@ -18,7 +19,8 @@ This page is for persons. The text for agents is [PROTOCOL.md](PROTOCOL.md).
   text, so that you can check the shape first.
 - **The agent shows little code.** You see code only in a review (the changed interfaces)
   and in language work (the grammar and the examples).
-- **Each block has a trace ID.** To give feedback on a block, quote its ID in the chat.
+- **Each block has a trace ID.** To give feedback on a block, quote its ID in the chat. A
+  chat reply hides its IDs, so quote the bold label of the block.
 - **The agent learns.** The agent can save a change that you ask for as a rule for all
   later sessions.
 
@@ -50,7 +52,7 @@ person who opens the repository gets the plugin.
 ### Claude Cowork
 
 In Cowork, add the marketplace `ptetau/pskills`, then install `a2h`. If Cowork does not
-run the hook of the plugin, the five skills still work. Each skill reads `PROTOCOL.md`
+run the hook of the plugin, the six skills still work. Each skill reads `PROTOCOL.md`
 when the protocol is not in the context.
 
 ### Other agents
@@ -88,14 +90,18 @@ these parts, in this order:
 2. The type of the turn in bold, then one sentence that gives the answer.
 3. A bold **Action Needed** line with the shortest answer that you can type, for example
    "Reply A, B, or C".
-4. The details, as a short list. Each item starts with a bold label. Each option is one
-   item, with its letter, its reason, and its trade-off.
+4. The details, as a short list. Each item starts with a bold label.
+5. The options, in a separate list below a bold **Options** line. Each option is one item,
+   with its letter, its reason, and its trade-off.
 
 A reply has a maximum of 15 lines and 150 words. A reply of that length fills one screen
 of a phone. The agent does not use headings, nested lists, emoji, or tables of more than two
 columns, because these items break on a narrow screen. A long command or path goes in a
-code block, with short lines. A trace ID, for example `[O01]` (the first option), comes at
-the end of its block.
+code block, with short lines.
+
+A chat reply shows no trace IDs until you say `ids on`. You refer to a block by its bold
+label or its option letter. After `ids on`, a trace ID, for example `[O01]` (the first
+option), comes at the end of its block. Say `ids off` to hide the IDs again.
 
 An example of a reply:
 
@@ -106,8 +112,12 @@ An example of a reply:
 
 **Action Needed:** Reply A or B.
 
-- **A. Memory** [RECOMMENDED]: no new service. A restart empties the cache. [O01]
-- **B. Redis:** the cache stays after a restart. You must operate one more service. [O02]
+- **Found**: two modules read the cache, and no module names its location.
+
+**Options**
+
+- **A. Memory** [RECOMMENDED]: no new service. A restart empties the cache.
+- **B. Redis:** the cache stays after a restart. You must operate one more service.
 ```
 
 ## When you get an HTML page
@@ -186,6 +196,7 @@ protocol.
 | `/a2h:debug` | A root-cause report, with the causal chain and a table of the hypotheses that the agent ruled out |
 | `/a2h:lang` | A language or DSL spec, with the grammar, the AST shapes, and valid and invalid examples |
 | `/a2h:learn` | An explanation of a concept, compared to systems that you know |
+| `/a2h:titles` | No page. Renames your sessions to the form `<kind>: <goal> - <state>`, where the harness has a tool that sets a title |
 
 ## Files
 
@@ -194,7 +205,7 @@ protocol.
 | `PROTOCOL.md` | The protocol, for agents. The hook loads this file into each session. |
 | `overrides.md` | The seed of your learned preferences |
 | `templates/artifact-shell.html` | The base of each HTML page |
-| `skills/` | The five skills |
+| `skills/` | The six skills |
 | `hooks/session_start.py` | The hook that loads the protocol and your preferences |
 | `bin/install.py` | The installer for other agents |
 

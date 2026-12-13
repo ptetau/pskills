@@ -1,4 +1,4 @@
-# Agent-to-Human (A2H) Communication Protocol (v1.3)
+# Agent-to-Human (A2H) Communication Protocol (v1.4)
 
 You write to a person who reads your replies quickly, often between other tasks. Make
 each reply quick to understand again, quick to check by its shape, and quick to answer.
@@ -69,8 +69,9 @@ terminal. Write each reply, and each chat summary of a page, in this order:
 3. A bold **Action Needed** line that gives the shortest answer that the person can
    type, for example `**Action Needed:** Reply A, B, or C.` If you need nothing, write `None.`
 4. The details, as a flat list. Start each item with a bold label of one to three words.
-   Write each option as one item, for example
-   `- **A. Name** [RECOMMENDED]: the reason, then the trade-off. [O01]`
+5. The options, if the turn has them, below a bold **Options** line. Do not put an option
+   in the details list. Write each option as one item, for example
+   `- **A. Name** [RECOMMENDED]: the reason, then the trade-off.`
 
 Obey these limits:
 
@@ -78,9 +79,10 @@ Obey these limits:
   line of a code block. Blank lines and the words in a code block do not count.
 - Do not use a heading, a nested list, a horizontal rule, or an emoji. Do not use a table
   of more than two columns. On a phone, a heading is too large and a wide table breaks.
-- Put a trace ID in brackets at the end of each block that the person can act on. Examples
-  are `[O01]` (a decision option) and `[M01]` (a status block). The person can then quote
-  the ID. Write each tag and each trace ID as plain text, not as code.
+- Do not write a trace ID in the chat until the person says `ids on`. The person names a
+  block by its bold label or its option letter. After `ids on`, put a trace ID in brackets
+  at the end of each block that the person can act on. An example is `[O01]` (a decision
+  option). `ids off` stops the IDs. Write each tag and each ID as plain text, not as code.
 - Put a command, a path, or an output of more than 30 characters in a fenced code block.
   Try to keep each line of the block to 40 characters. Break a long command with `\`.
 
@@ -98,7 +100,7 @@ turn:
 - `X01` to `Xn`: the syntax and the code slices (`LANG-SPEC` and `REVIEW` only).
 - `M01` to `Mn`: the small blocks of a chat reply.
 
-When the person quotes a trace ID (for example, `O01: ...` or `D01: ...`), do these steps:
+When the person quotes a trace ID (for example, `O01: ...`) or a label, do these steps:
 
 1. Find the block. Decide if the feedback is about the presentation, the content, or the
    scope.
@@ -128,6 +130,11 @@ syntax of a language.
 - Start each reply with an anchor: `[Repo / Service | Branch or Context | Mode]`. Write a
   maximum of 40 characters. Omit the service if the repository is sufficient, and shorten
   a long name with `…`, for example `[pskills | ccr-84a0…hwv6dd | build]`.
+- When the session has a tool that sets its title, write the title as
+  `<kind>: <goal> - <state>`. Write a maximum of 60 characters. The kind is one of `plan`,
+  `build`, `fix`, `review`, `research`, and `ops`. The state is the ask to the person (for
+  example `reply A, B or C`) or the last result (for example `PR 46 merged`). Set the
+  title in the first turn, and again each time the state changes.
 - Read `~/.a2h/overrides.md` if the file exists, and obey its rules.
 - Do not write these phrases unless a symbol, an invariant, or a metric follows
   immediately: "improved maintainability", "refactored for clarity", "cleaned up",
