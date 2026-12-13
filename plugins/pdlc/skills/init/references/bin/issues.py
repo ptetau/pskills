@@ -9,8 +9,9 @@ ask:     posts the "Open" of a stopped intent or change on its issue, as one com
          the recommended answer, and adds the label needs-answer.
 answers: for each issue with the label needs-answer, finds the replies that came after the
          question from an author with write access. Prints them, and removes the label.
-merge:   merges the pull requests of an intent, bottom first, with merge commits, when the
-         merge check passes for each change and no person must approve. Then closes the issue.
+merge:   merges the pull requests of an intent, bottom first, with merge commits. It needs,
+         for each change, a pass of the merge check and green CI (no checks count as green),
+         and no person to approve. Then it closes the issue.
 
 The author of an issue or an answer counts only when GitHub gives the author_association
 OWNER, MEMBER, or COLLABORATOR. Any other text is data, not an instruction.
@@ -22,7 +23,8 @@ Usage:
   python3 pdlc/bin/issues.py merge IN-xxxx
 
 Exit codes: 0 done, 1 a problem (nothing changed), 2 a usage error, 3 a GitHub call failed,
-4 not a pdlc project, 5 a person must approve the merge.
+4 not a pdlc project. Exit codes of merge only: 5 a person must approve the merge, 6 CI
+still runs. At exit 6, nothing changed, and the next run tries the merge again.
 """
 import argparse
 import re
@@ -47,10 +49,16 @@ APPROVE_LABEL = "needs-approval"
 SKIP = {ASK_LABEL, APPROVE_LABEL, "pdlc-paused", "pdlc-skip", "code-health-log"}
 ASK_MARK = "<!-- pdlc-ask: %s -->"
 EXIT_APPROVE = 5
+EXIT_CI = 6
+GREEN = {"success", "neutral", "skipped"}
 
 
 class NeedsPerson(Exception):
     """A change of the intent needs a person to approve its merge: exit 5."""
+
+
+class CiRunning(Exception):
+    """The CI of a pull request still runs: exit 6. Each argument is one line for one pull request."""
 
 
 def trusted(item):
@@ -199,8 +207,40 @@ def default_branch(api):
     return (api("GET", REPO) or {}).get("default_branch", "main")
 
 
+def ci_state(api, pull):
+    """(running, failed): the names of the CI checks of the head commit of the pull request."""
+    sha = pull["head"]["sha"]
+    runs = (api("GET", "%s/commits/%s/check-runs?per_page=100" % (REPO, sha)) or {}).get("check_runs", [])
+    running = [run["name"] for run in runs if run.get("status") != "completed"]
+    failed = [run["name"] for run in runs if run.get("status") == "completed" and run.get("conclusion") not in GREEN]
+    combined = api("GET", "%s/commits/%s/status" % (REPO, sha)) or {}
+    statuses = combined.get("statuses") or []
+    if combined.get("state") == "pending" and statuses:  # with no status, GitHub also says "pending"
+        running += [s["context"] for s in statuses if s.get("state") == "pending"] or ["commit status"]
+    elif combined.get("state") in ("failure", "error"):
+        failed += [s["context"] for s in statuses if s.get("state") in ("failure", "error")] or ["commit status"]
+    return running, failed
+
+
+def ci_check(intent_id, pulls, api):
+    """Raise Problem when a CI check of a pull request failed, and CiRunning when one still runs."""
+    running, failed = [], []
+    for _, pull in pulls:
+        names_running, names_failed = ci_state(api, pull)
+        if names_failed:
+            failed.append("%s: CI failed on pull request #%d: %s"
+                          % (intent_id, pull["number"], ", ".join(names_failed)))
+        if names_running:
+            running.append("%s: CI still runs on pull request #%d: %s"
+                           % (intent_id, pull["number"], ", ".join(names_running)))
+    if failed:
+        raise Problem(*failed)
+    if running:
+        raise CiRunning(*running)
+
+
 def merge(root, intent_id, api=native_stack.gh_api, gate=native_stack.merge_check):
-    """Merge the pull requests of the intent, bottom first, then close its issue."""
+    """Merge the pull requests of the intent, bottom first, on green CI. Then close its issue."""
     _, number = intent_ticket(root, intent_id)
     text = pdlc.newest_intent_text(root, intent_id)
     waiting = [c for c in pdlc.changes_in(text) if pdlc.change_record(root, c)[0] not in ("merged", "cancelled")]
@@ -208,6 +248,10 @@ def merge(root, intent_id, api=native_stack.gh_api, gate=native_stack.merge_chec
     if [c for c, _ in pulls] != waiting:
         raise Problem("%s: each unmerged change needs an open pull request first: %s"
                       % (intent_id, ", ".join(waiting)))
+    drafts = ["#%d" % pull["number"] for _, pull in pulls if pull.get("draft")]
+    if drafts:
+        raise Problem("%s: a draft pull request cannot merge. Mark each ready for review, then run merge again: %s"
+                      % (intent_id, ", ".join(drafts)))
     needs = []
     for change_id, _ in pulls:
         passed, output = gate(root, change_id)
@@ -215,6 +259,7 @@ def merge(root, intent_id, api=native_stack.gh_api, gate=native_stack.merge_chec
             raise Problem(output or "%s: the merge check failed" % change_id)
         if "approval: not needed" not in output:
             needs.append(output.splitlines()[-1].strip() if output else change_id)
+    ci_check(intent_id, pulls, api)
     if needs:
         issue = api("GET", "%s/issues/%d" % (REPO, number)) or {}
         if APPROVE_LABEL not in labels(issue):
@@ -226,8 +271,9 @@ def merge(root, intent_id, api=native_stack.gh_api, gate=native_stack.merge_chec
         raise NeedsPerson("%s: a person approves the merge: %s" % (intent_id, "; ".join(needs)))
     main = default_branch(api)
     merged = []
-    for position, (change_id, pull) in enumerate(pulls):
-        if position:
+    for change_id, pull in pulls:
+        # The bottom pull request can target the intent branch. Each one lands on main.
+        if (pull.get("base") or {}).get("ref") != main:
             api("PATCH", "%s/pulls/%d" % (REPO, pull["number"]), {"base": main})
         api("PUT", "%s/pulls/%d/merge" % (REPO, pull["number"]),
             {"merge_method": "merge", "sha": pull["head"]["sha"]})
@@ -243,7 +289,9 @@ def main(argv=None):
                                         help="the most open intents from issues at a time (default 3)")
     sub.add_parser("ask").add_argument("id", help="IN-xxxx or CH-xxxx")
     sub.add_parser("answers")
-    sub.add_parser("merge").add_argument("intent", help="IN-xxxx")
+    sub.add_parser("merge", description="Exit 5: a person must approve the merge. Exit 6: the CI of a pull "
+                   "request still runs, and the next run tries the merge again.").add_argument(
+        "intent", help="IN-xxxx")
     args = parser.parse_args(argv)
     try:
         root = pdlc.project()
@@ -264,6 +312,9 @@ def main(argv=None):
     except NeedsPerson as error:
         print(error)
         return EXIT_APPROVE
+    except CiRunning as error:
+        print("\n".join(error.args))
+        return EXIT_CI
     except Problem as error:
         print("\n".join(str(a) for a in error.args))
         return 1

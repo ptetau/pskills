@@ -667,6 +667,15 @@ class MergeCheck(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("changed after the tests were locked: test/email.test.js", out)
 
+    def test_a_note_after_a_check_file_path_still_finds_the_change(self):
+        test_file, sha = self.locked_repo()
+        self.write(checks="- test/email.test.js: the fill checks", lock="Tests-Locked: %s\n" % sha)
+        test_file.write_text("test('CAP-email.R2 fills values', () => { /* weakened */ })\n")
+        git(self.root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", "edit")
+        code, out = self.run_check("CH-0001")
+        self.assertEqual(code, 1)
+        self.assertIn("changed after the tests were locked: test/email.test.js", out)
+
     def test_reads_the_newest_lock_when_an_old_one_is_left(self):
         test_file, old = self.locked_repo()
         test_file.write_text("test('CAP-email.R2 fills values', () => { /* fixed */ })\n")
