@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title><!-- [MODE] Project — Concise Title --></title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&family=Sofia+Sans+Condensed:wght@800&display=swap" />
   <script type="module">
     try {
       const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
@@ -50,82 +51,92 @@
     });
   </script>
   <style>
+    /* The look of the A2H editor: white or deep brown ground, one vermilion band, condensed headings. */
     :root {
-      --bg: #0f1117; --surface: #171a23; --surface-2: #1f2430;
-      --border: #2c3344; --text: #e6e9ef; --muted: #9aa4b8;
-      --accent: #5b9cf6; --ok: #3fb950; --warn: #d29922; --bad: #f85149;
+      color-scheme: light dark;
+      --bg: light-dark(#ffffff, #120d0b); --ink: light-dark(#111111, #f3efed); --muted: light-dark(#5f5a57, #a9a19c);
+      --line: light-dark(#e6e1de, #2e2623); --card: light-dark(#f7f4f2, #1b1513);
+      --accent: #ff4a1c; --accent-ink: light-dark(#c42d06, #ff7a55);
+      --ok: light-dark(#1a7f37, #3fb950); --warn: light-dark(#9a6700, #d29922); --bad: light-dark(#cf222e, #f85149);
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --head: "Sofia Sans Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
     }
-    * { box-sizing: border-box; }
-    body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.5; }
-    .container { max-width: 1120px; margin: 0 auto; display: grid; gap: 18px; }
-    .header, section { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; }
-    .top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
-    .meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; font-family: var(--mono); align-items: center; }
-    .badge { padding: 3px 8px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
-    .badge.mode { color: var(--accent); border-color: var(--accent); font-weight: 700; }
-    .trace-btn { padding: 4px 10px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); font-family: var(--mono); font-size: 11px; cursor: pointer; }
-    .trace-btn:hover { border-color: var(--accent); color: var(--text); }
-    html.show-trace .trace-btn { background: rgba(91, 156, 246, 0.16); border-color: var(--accent); color: var(--accent); font-weight: 700; }
-    .trace-id { display: none; align-items: center; padding: 2px 7px; border-radius: 4px; background: rgba(91, 156, 246, 0.16); border: 1px solid rgba(91, 156, 246, 0.45); color: var(--accent); font-family: var(--mono); font-size: 11px; font-weight: 700; cursor: pointer; }
-    .trace-id:hover { background: rgba(91, 156, 246, 0.28); }
+    * { box-sizing: border-box; min-width: 0; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--sans); }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 20px; display: grid; gap: 18px; }
+    .header { background: var(--accent); color: #ffffff; padding: 28px 0 26px; margin-bottom: 22px; }
+    .top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px; font: 600 12px var(--mono); align-items: center; }
+    .badge { padding: 3px 9px; border-radius: 99px; background: rgba(255,255,255,.18); color: #ffffff; }
+    .badge.mode { background: #ffffff; color: #c42d06; font-weight: 700; }
+    .trace-btn { padding: 6px 12px; border-radius: 8px; background: transparent; border: 1px solid rgba(255,255,255,.7); color: #ffffff; font: 600 12px var(--mono); cursor: pointer; }
+    html.show-trace .trace-btn { background: #ffffff; color: #c42d06; }
+    .trace-id { display: none; align-items: center; padding: 2px 8px; border-radius: 99px; background: transparent; border: 1.5px solid var(--accent); color: var(--accent-ink); font: 700 11px var(--mono); cursor: pointer; }
+    .header .trace-id { border-color: #ffffff; color: #ffffff; }
     html.show-trace .trace-id { display: inline-flex; }
+    h1 { margin: 0 0 16px; font: 800 clamp(34px, 5vw, 52px)/1.05 var(--head); }
+    .action-box { background: var(--bg); color: var(--ink); padding: 14px 16px; border-radius: 10px; max-width: 760px; }
+    .action-box strong { color: var(--accent-ink); display: block; font-size: 14px; margin-bottom: 2px; }
+    section { background: var(--card); border-radius: 12px; padding: 20px 24px; }
     .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-    h1 { margin: 0 0 12px; font-size: 20px; }
-    h2 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-    .action-box { background: rgba(91, 156, 246, 0.1); border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; }
-    .action-box strong { color: var(--accent); display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+    h2 { margin: 0; font: 800 26px/1.1 var(--head); }
     .mermaid { white-space: pre; }
-    .diagram-wrap { background: #ffffff; color: #111827; border-radius: 8px; padding: 16px; overflow-x: auto; }
-    html.mermaid-offline .diagram-wrap { background: var(--surface-2); color: var(--text); font-family: var(--mono); white-space: pre; font-size: 13px; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
-    .pill { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-family: var(--mono); font-weight: 600; }
-    .pill.ok { background: rgba(63,185,80,.15); color: var(--ok); }
-    .pill.warn { background: rgba(210,153,34,.15); color: var(--warn); }
-    .pill.bad { background: rgba(248,81,73,.15); color: var(--bad); }
-    .pill.rec { background: rgba(91,156,246,.2); color: var(--accent); }
+    .diagram-wrap { background: #ffffff; color: #111827; border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; }
+    html.mermaid-offline .diagram-wrap { background: var(--bg); color: var(--ink); font: 13px var(--mono); white-space: pre; }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-size: 13px; font-weight: 600; }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font: 700 11px var(--mono); }
+    .pill.ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+    .pill.warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+    .pill.bad { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+    .pill.rec { background: var(--accent); color: #ffffff; }
     .opt-grid { display: grid; gap: 10px; }
-    .opt-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: start; }
-    .opt-card.recommended { border-color: var(--accent); }
-    .opt-key { width: 28px; height: 28px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-weight: 700; color: var(--accent); }
-    pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 12px; overflow-x: auto; font-family: var(--mono); font-size: 13px; margin: 8px 0 0; }
+    .opt-card { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; }
+    .opt-card.recommended { border: 2px solid var(--accent); }
+    .opt-key { width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font: 800 16px var(--head); }
+    .opt-card p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+    pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-x: auto; font: 13px/1.5 var(--mono); margin: 8px 0 0; }
     @media print {
-      body { background: #ffffff; color: #111827; padding: 0; }
-      .header, section { background: #ffffff; border: 1px solid #d1d5db; break-inside: avoid; }
-      .badge, .opt-card, pre { background: #f3f4f6; color: #111827; border-color: #d1d5db; }
+      :root { color-scheme: light; }
+      .header { background: #ffffff; color: #111111; border-bottom: 4px solid var(--accent); }
+      .badge, .badge.mode { background: #f3f4f6; color: #111111; }
       .trace-btn { display: none; }
-      th, td { border-color: #d1d5db; }
+      section { break-inside: avoid; border: 1px solid #d1d5db; }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <!-- 5-SECOND SCAN HEADER -->
-    <div class="header">
-      <div class="top-row">
-        <div class="meta">
-          <button type="button" class="trace-id" data-id="H01" onclick="copyTraceId(this, 'H01')" title="Click to copy Trace ID">H01</button>
-          <span class="badge mode"><!-- MODE: PLAN | REVIEW | DEBUG | LANG-SPEC | LEARN --></span>
-          <span class="badge"><!-- REPO / PROJECT --></span>
-          <span class="badge"><!-- BRANCH / SCOPE --></span>
-          <span class="badge"><!-- STATUS --></span>
+  <!-- 5-SECOND SCAN HEADER: one vermilion band across the page -->
+  <div class="header">
+    <div class="container">
+      <div>
+        <div class="top-row">
+          <div class="meta">
+            <button type="button" class="trace-id" data-id="H01" onclick="copyTraceId(this, 'H01')" title="Click to copy Trace ID">H01</button>
+            <span class="badge mode"><!-- MODE: PLAN | REVIEW | DEBUG | LANG-SPEC | LEARN --></span>
+            <span class="badge"><!-- REPO / PROJECT --></span>
+            <span class="badge"><!-- BRANCH / SCOPE --></span>
+            <span class="badge"><!-- STATUS --></span>
+          </div>
+          <button type="button" id="trace-toggle" class="trace-btn" onclick="toggleTraceIds()" title="Toggle Trace IDs (Shortcut: I)">Trace IDs: OFF</button>
         </div>
-        <button type="button" id="trace-toggle" class="trace-btn" onclick="toggleTraceIds()" title="Toggle Trace IDs (Shortcut: I)">Trace IDs: OFF</button>
-      </div>
-      <h1><!-- Concise Title --></h1>
-      <div class="action-box">
-        <strong>Action / Decision Needed</strong>
-        <!-- Exact decision, approval, or verification step required from the user -->
+        <h1><!-- Concise Title --></h1>
+        <div class="action-box">
+          <strong>Action needed</strong>
+          <!-- Exact decision, approval, or verification step required from the user -->
+        </div>
       </div>
     </div>
+  </div>
 
+  <div class="container">
     <!-- SECTION 1: SHAPE & TOPOLOGY FIRST -->
     <section>
       <div class="sec-head">
-        <h2>1. System Shape &amp; Flow</h2>
+        <h2>1. System shape and flow</h2>
         <button type="button" class="trace-id" data-id="D01" onclick="copyTraceId(this, 'D01')" title="Click to copy Trace ID">D01</button>
       </div>
       <div class="diagram-wrap">
@@ -140,48 +151,52 @@ flowchart LR
     <!-- SECTION 2: CONTRACTS, INVARIANTS & DELTA -->
     <section>
       <div class="sec-head">
-        <h2>2. Structural Contracts &amp; Invariants</h2>
+        <h2>2. Contracts and invariants</h2>
         <button type="button" class="trace-id" data-id="C01" onclick="copyTraceId(this, 'C01')" title="Click to copy Trace ID">C01</button>
       </div>
-      <table>
-        <thead>
-          <tr><th>Boundary / Component</th><th>Contract / Invariant</th><th>Status</th></tr>
-        </thead>
-        <tbody>
-          <tr><td><!-- Component --></td><td><!-- Rule / Pre-Post Condition --></td><td><span class="pill ok">PRESERVED</span></td></tr>
-        </tbody>
-      </table>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Boundary or component</th><th>Contract or invariant</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><!-- Component --></td><td><!-- Rule / Pre-Post Condition --></td><td><span class="pill ok">PRESERVED</span></td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <!-- SECTION 3: TRADE-OFFS, RISKS & RULED-OUT PATHS -->
     <section>
       <div class="sec-head">
-        <h2>3. Trade-Offs, Risks &amp; Ruled-Out Paths</h2>
+        <h2>3. Trade-offs, risks, and ruled-out paths</h2>
         <button type="button" class="trace-id" data-id="R01" onclick="copyTraceId(this, 'R01')" title="Click to copy Trace ID">R01</button>
       </div>
-      <table>
-        <thead>
-          <tr><th>Item / Hypothesis</th><th>Assessment</th><th>Rationale / Mitigation</th></tr>
-        </thead>
-        <tbody>
-          <tr><td><!-- Option or Hypothesis --></td><td><span class="pill warn">RISK</span></td><td><!-- Concrete impact & mitigation --></td></tr>
-        </tbody>
-      </table>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Item or hypothesis</th><th>Assessment</th><th>Rationale or mitigation</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><!-- Option or Hypothesis --></td><td><span class="pill warn">RISK</span></td><td><!-- Concrete impact & mitigation --></td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <!-- OPTIONAL DECISION OPTIONS BLOCK (INCLUDE WHEN [DECIDE] APPLIES) -->
     <!--
     <section>
       <div class="sec-head">
-        <h2>4. Decision Options</h2>
+        <h2>4. Decision options</h2>
         <button type="button" class="trace-id" data-id="O01" onclick="copyTraceId(this, 'O01')" title="Click to copy Trace ID">O01</button>
       </div>
       <div class="opt-grid">
         <div class="opt-card recommended">
           <div class="opt-key">A</div>
           <div>
-            <strong>Option Title</strong> <span class="pill rec">RECOMMENDED</span>
-            <p style="margin:4px 0 0; color:var(--muted); font-size:14px;"><strong>Rationale:</strong> Concrete reason and trade-off.</p>
+            <strong>Option Title</strong> <span class="pill rec">Recommended</span>
+            <p><strong>Rationale:</strong> Concrete reason and trade-off.</p>
           </div>
         </div>
       </div>
@@ -192,12 +207,13 @@ flowchart LR
     <!--
     <section>
       <div class="sec-head">
-        <h2>5. Syntax, Examples &amp; Targeted Slices</h2>
+        <h2>5. Syntax, examples, and code slices</h2>
         <button type="button" class="trace-id" data-id="X01" onclick="copyTraceId(this, 'X01')" title="Click to copy Trace ID">X01</button>
       </div>
       <pre>// Targeted boundary slice or canonical valid vs. invalid syntax example</pre>
     </section>
     -->
+    <div></div>
   </div>
 </body>
 </html>

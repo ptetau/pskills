@@ -102,18 +102,20 @@ exactly this layout:
 **Question 1 of 3 · Tone**
 What tone should the welcome email have?
 
-- **A · Stoked [RECOMMENDED]**: matches how climbers talk to each other, since this is
-  a climbing gym, but it can read as try-hard to a quieter crowd.
-- **B · Warm**: friendly and personal, a safe fit for a mixed membership, but it has
-  less energy.
-- **C · Plain**: gives the facts first and is the quickest to read, but it can feel
-  like a receipt.
+**A. Stoked** (recommended): matches how climbers talk to each other, since this is
+a climbing gym, but it can read as try-hard to a quieter crowd.
+
+**B. Warm**: friendly and personal, a safe fit for a mixed membership, but it has
+less energy.
+
+**C. Plain**: gives the facts first and is the quickest to read, but it can feel
+like a receipt.
 
 Reply A, B, or C. You can add a note, for example `B, keep it short`.
 ````
 
 The fence above only shows the layout. Show the question as markdown, not in a code
-block. If there is no recommendation, remove `[RECOMMENDED]` from each option.
+block. If there is no recommendation, remove `(recommended)` from each option.
 
 **Ask one question in each message, always.** Do not put two questions in one message or
 in one picker call.

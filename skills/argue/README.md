@@ -22,12 +22,11 @@ No request may bypass fraud detection.
 **Output (excerpt)**
 
 ```
-CONTRADICTIONS  (proven UNSAT by Z3)
+**INFORM** 1 contradictions, 1 tensions, 1 ambiguities. A 200ms fraud check
+makes a 50ms response impossible.
 
-  !! C1 × C2 × C3  A synchronous fraud check of 200ms+ makes a 50ms
-                   API response impossible for any request
-                   logic: api_under_50ms ∧ all_requests_fraud
-                          ∧ fraud_takes_200ms_plus → UNSAT
-
-VERDICT   1 contradiction  ·  1 tension  ·  1 ambiguity
+- **Contradictions** (proven by Z3):
+  - C1 (under 50ms) × C2 (all requests checked) × C3 (check takes 200ms):
+    a synchronous check of 200ms or more makes a 50ms response impossible.
+    Logic: `api_under_50ms ∧ all_requests_fraud ∧ fraud_takes_200ms_plus → UNSAT`
 ```

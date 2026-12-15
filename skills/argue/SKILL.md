@@ -139,52 +139,32 @@ interpretation of the claim contradicts a different claim. Look for these signs:
 
 ### 5. Format the output
 
-Start the reply with one A2H `[INFORM]` sentence: the counts of contradictions, tensions,
-and ambiguities, and the most critical finding. If all three counts are zero, write "No
-issues found". If the A2H protocol is not in your context, read
-`references/a2h-protocol.md`.
+Write the reply in the A2H chat shape. If the A2H protocol is not in your context, read
+`references/a2h-protocol.md`. The layout is an A2H override: it can have more than 15
+lines, because it holds each claim and the full text. A claim ID (`C1`) is a skill ID,
+not a trace ID (rule G4). Give each claim ID a short description, for example
+`C1 (at most 15 lines)`. Write `none` as the only sub-item of an empty group.
 
-Then render this layout in a fenced code block, so that the layout stays monospace. The
-layout is an A2H override: it can have more than 15 lines, because it holds the full text.
-The claim IDs (`C1`) are skill IDs, not trace IDs (rule G4).
+```markdown
+<repo>/<branch> ▸ argue
 
-```
-ARGUE: <short title for the text — 3-6 words>
-══════════════════════════════════════════════════════════
+**INFORM** <N> contradictions, <N> tensions, <N> ambiguities. <the most critical finding>
 
-CLAIMS
-  [C1]  <claim text>
-  [C2]  <claim text>
-  ...
+- **Contradictions** (proven by Z3):
+  - C1 (<description>) × C3 (<description>): <one-line explanation>. Logic: `<encoding>`
+- **Tensions:**
+  - C2 (<description>) × C5 (<description>): <one-line explanation>
+- **Ambiguities:**
+  - C4 (<description>): <what is ambiguous, and why it matters here>
+- **Claims:**
+  - C1: <claim text>
 
-ANNOTATED TEXT
-  <the original text, word for word, with a [Cn] tag immediately
-   after each claim that you identified in the source text>
+**Action Needed:** None.
 
-──────────────────────────────────────────────────────────
-CONTRADICTIONS  (proven UNSAT by Z3)
-
-  !! C1 × C3  <one-line plain-English explanation>
-              logic: <the encoding that caused UNSAT>
-
-  none        (if Z3 returned sat)
-
-TENSIONS  (logically consistent but conflicting in practice)
-
-  ~~ C2 × C5  <one-line explanation>
-
-  none        (if you found no tensions)
-
-AMBIGUITIES  (underspecified — could mask contradictions)
-
-  ?? [C4]  <what is ambiguous and why it matters here>
-
-  none        (if you found no ambiguities)
-
-──────────────────────────────────────────────────────────
-VERDICT   <N> contradiction(s)  ·  <N> tension(s)  ·  <N> ambiguity(ies)
+> <the original text, word for word, with a [Cn] tag after each claim>
 ```
 
+If all three counts are zero, write "No issues found" as the finding.
 
 ## Rules
 

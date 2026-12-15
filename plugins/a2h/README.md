@@ -87,7 +87,7 @@ folder exists. Add `--claude` only if you use Claude Code without the plugin.
 The agent writes each chat reply to read well on a phone and in a terminal. A reply has
 these parts, in this order:
 
-1. The anchor: `[repository | branch | mode]`, in a maximum of 40 characters. The anchor
+1. The anchor: `repository/branch ▸ mode`, in a maximum of 40 characters. The anchor
    tells you which project the reply is about. The agent shortens a long name with `…`.
 2. The type of the turn in bold capitals, then one sentence that gives the answer.
 3. The details, for example the context, as a short list. Each item starts with a bold
@@ -98,15 +98,18 @@ these parts, in this order:
    trade-off. The options are not in the list, so they stand apart from the details.
 
 A reply has a maximum of 15 lines and 150 words. A reply of that length fills one screen
-of a phone. The agent does not use headings, nested lists, emoji, or tables of more than two
-columns, because these items break on a narrow screen. A long command or path goes in a
+of a phone. The agent does not use headings, emoji, or tables of more than two columns, because these
+items break on a narrow screen. A list can nest one level, for example the options of one
+group under its label.
+
+A long command or path goes in a
 code block, with short lines. A chat reply has no trace IDs. To answer, you type an option
 letter or quote the words.
 
 An example of a reply:
 
 ```
-[pskills | ccr-84a0…hwv6dd | build]
+pskills/ccr-84a0…hwv6dd ▸ build
 
 **DECIDE** The spec does not give the cache location.
 
@@ -114,7 +117,7 @@ An example of a reply:
 
 **Action Needed:** Reply A or B.
 
-**A. Memory** [RECOMMENDED]: no new service. A restart empties the cache.
+**A. Memory** (recommended): no new service. A restart empties the cache.
 
 **B. Redis:** the cache stays after a restart. You must operate one more service.
 ```
@@ -133,8 +136,8 @@ For all other turns, the agent replies in the chat. The agent saves each page to
 `.a2h-artifacts/` in the repository, or publishes the page as an artifact. Add
 `.a2h-artifacts/` to `.gitignore` if you do not want to commit the pages.
 
-Each page loads Mermaid from a CDN to draw the diagrams. Without a network, the page
-shows the diagram source as text.
+Each page loads Mermaid from a CDN to draw the diagrams, and its fonts from Google Fonts.
+Without a network, the page shows the diagram source as text, and uses system fonts.
 
 ## Trace IDs and feedback
 
@@ -173,7 +176,7 @@ skill keeps only the rules that are special to it, and labels each one as an A2H
 | G5 (autonomy) | In unattended work, a question continues on its recommended answer. An `[AUTHORIZE]` always waits for a yes. |
 | G6 (anchor mode) | The mode of the anchor is the skill and the stage, for example `pdlc:verify CH-0031`. |
 | G7 (stop) | "Stop and ask" means an `[ESCALATE]` turn. |
-| G8 (offline) | A page loads only Mermaid from the network. |
+| G8 (offline) | A page loads only Mermaid and its fonts from the network. |
 
 The A2H protocol sets the shape of a reply. The writing guidelines of a project set the
 words. In pskills, `WRITING-GUIDELINES.md` gives the order when the two apply.

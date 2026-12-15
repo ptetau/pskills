@@ -11,10 +11,10 @@ const LAYOUTS = [
   {id: 'boxed', name: 'One box', help: 'One box: a bold "Options" line, then all options in one quote block, apart from the details.'}
 ];
 const ANCHORS = [
-  {id: 'path', name: 'Path ▸ mode', f: (a, b, c) => a + '/' + b + ' ▸ ' + c},
+  {id: 'path', name: 'Path ▸ mode (now)', f: (a, b, c) => a + '/' + b + ' ▸ ' + c},
   {id: 'chevrons', name: 'Chevrons', f: (a, b, c) => a + ' › ' + b + ' › ' + c},
   {id: 'icons', name: 'Icons', f: (a, b, c) => '⌂ ' + a + ' ⎇ ' + b + ' ▸ ' + c},
-  {id: 'brackets', name: 'Brackets (now)', f: (a, b, c) => '[' + a + ' | ' + b + ' | ' + c + ']'}
+  {id: 'brackets', name: 'Brackets (old)', f: (a, b, c) => '[' + a + ' | ' + b + ' | ' + c + ']'}
 ];
 const KINDS = ['Change', 'Remove', 'Keep', 'Question'];
 const uid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -30,7 +30,7 @@ if (!ANCHORS.some(a => a.id === st.anchor)) st.anchor = 'path';
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const tag = (id, on) => (on && id ? ' [' + id + ']' : '');
 function optMd(opts, ids) {
-  const rec = o => (o.rec ? ' [RECOMMENDED]' : '');
+  const rec = o => (o.rec ? (st.layout === 'current' ? ' [RECOMMENDED]' : ' (recommended)') : '');
   if (st.layout === 'quoted') return opts.map(o => '> **' + o.k + ' · ' + o.name + '**' + rec(o) + '\n> ' + cap(o.why) + tag(o.id, ids)).join('\n\n');
   if (st.layout === 'keyed') return opts.map(o => '`' + o.k + '` **' + o.name + '**' + rec(o) + ': ' + o.why + tag(o.id, ids)).join('\n\n');
   if (st.layout === 'boxed') return '**Options**\n\n' + opts.map(o => '> **' + o.k + '. ' + o.name + '**' + rec(o) + ': ' + o.why + tag(o.id, ids)).join('\n>\n');
@@ -47,7 +47,8 @@ function ordered(blocks) {
   const i = blocks.findIndex(b => b.action);
   if (i < 0 || st.layout === 'current') return blocks;
   const rest = blocks.filter((b, j) => j !== i), k = rest.findIndex(b => b.options);
-  rest.splice(k < 0 ? rest.length : k, 0, blocks[i]);
+  let last = -1; rest.forEach((b, j) => { if (b.items || b.code) last = j; });
+  rest.splice(k >= 0 ? k : Math.max(i, last + 1), 0, blocks[i]);
   return rest;
 }
 function blocksMd(blocks, ids) {
@@ -56,6 +57,7 @@ function blocksMd(blocks, ids) {
     if (b.lead) return '**' + b.lead + '** ' + b.md;
     if (b.action) return '**Action Needed:** ' + b.action;
     if (b.items) return b.items.map(i => '- **' + i.label + ':** ' + i.md + tag(i.id, ids)).join('\n');
+    if (b.options && b.label && st.layout === 'standalone') return '- **' + b.label + '**\n\n' + optMd(b.options, ids).split('\n').map(x => (x ? '  ' + x : '')).join('\n');
     if (b.options) return (b.label ? '**' + b.label + '**\n\n' : '') + optMd(b.options, ids);
     if (b.code) return '```\n' + b.code.join('\n') + '\n```';
     return b.md;
@@ -83,7 +85,16 @@ function parse(md) {
     if (l.startsWith('```')) { const c = []; i++; while (i < L.length && !L[i].startsWith('```')) c.push(L[i++]); i++; out.push({t: 'pre', lines: c}); continue; }
     if (l.startsWith('|')) { const r = []; while (i < L.length && L[i].startsWith('|')) r.push(L[i++]); out.push({t: 'table', lines: r}); continue; }
     if (l.startsWith('>')) { const r = []; while (i < L.length && L[i].startsWith('>')) r.push(L[i++].replace(/^> ?/, '')); out.push({t: 'quote', lines: r}); continue; }
-    if (l.startsWith('- ')) { const r = []; while (i < L.length && L[i].startsWith('- ')) r.push(L[i++].slice(2)); out.push({t: 'ul', lines: r}); continue; }
+    if (l.startsWith('- ')) {
+      const items = [];
+      while (i < L.length) {
+        if (L[i].startsWith('- ')) { items.push([L[i++].slice(2)]); continue; }
+        const nested = L[i].startsWith('  ') || (!L[i].trim() && i + 1 < L.length && L[i + 1].startsWith('  '));
+        if (items.length && nested) { items[items.length - 1].push(L[i].startsWith('  ') ? L[i].slice(2) : ''); i++; continue; }
+        break;
+      }
+      out.push({t: 'ul', items}); continue;
+    }
     const r = []; while (i < L.length && plain(L[i])) r.push(L[i++]); out.push({t: 'p', lines: r});
   }
   return out;
@@ -97,11 +108,11 @@ function inline(s, term) {
       .replace(/\[([HDCORXM]\d\d)\]/g, term ? '<span class="d">[$1]</span>' : '<span class="tid">[$1]</span>');
   }).join('');
 }
-function phoneHtml(md, prefix) {
+function phoneHtml(md, prefix, inner) {
   return parse(md).map((b, n) => {
-    const p = ' data-part="' + prefix + 'B' + (n + 1) + '" data-view="phone"';
+    const p = inner ? '' : ' data-part="' + prefix + 'B' + (n + 1) + '" data-view="phone"';
     if (b.t === 'pre') return '<pre' + p + '><code>' + esc(b.lines.join('\n')) + '</code></pre>';
-    if (b.t === 'ul') return '<ul' + p + '>' + b.lines.map(x => '<li>' + inline(x) + '</li>').join('') + '</ul>';
+    if (b.t === 'ul') return '<ul' + p + '>' + b.items.map(it => '<li>' + inline(it[0]) + (it.length > 1 ? '<div class="nest">' + phoneHtml(it.slice(1).join('\n'), '', true) + '</div>' : '') + '</li>').join('') + '</ul>';
     if (b.t === 'quote') return '<blockquote' + p + '>' + b.lines.join('\n').split(/\n\s*\n/).map(q => '<p>' + q.split('\n').map(x => inline(x)).join('<br>') + '</p>').join('') + '</blockquote>';
     if (b.t === 'table') {
       const rows = b.lines.filter(l => !/^\|[-| ]+\|$/.test(l)).map(l => l.slice(1, -1).split('|').map(c => c.trim()));
@@ -164,16 +175,16 @@ function pageBody(s) {
   const pill = (cls, t) => '<span class="pill ' + cls + '">' + esc(t) + '</span>';
   let h = '<div class="shell' + (st.pageIds ? ' show-trace' : '') + '">' +
     '<div class="sh-h" data-part="H01"><div class="top"><div class="meta">' + tid('H01') + '<span class="badge mode">' + esc(s.mode) + '</span><span class="badge">' + esc(s.repo) + '</span><span class="badge">' + esc(s.branch) + '</span><span class="badge">' + esc(s.status) + '</span></div>' +
-    '<button type="button" class="tbtn">Trace IDs: ' + (st.pageIds ? 'ON' : 'OFF') + '</button></div><h4>' + esc(s.h1) + '</h4><div class="act"><strong>Action / Decision Needed</strong>' + esc(s.action) + '</div></div>' +
-    '<section data-part="D01"><div class="sec"><h5>1. System Shape &amp; Flow</h5>' + tid('D01') + '</div><div class="dw"><div class="mermaid"></div></div></section>' +
-    '<section data-part="C01"><div class="sec"><h5>2. Structural Contracts &amp; Invariants</h5>' + tid('C01') + '</div><div class="scroll"><table><thead><tr><th>Boundary / Component</th><th>Contract / Invariant</th><th>Status</th></tr></thead><tbody>' +
+    '<button type="button" class="tbtn">Trace IDs: ' + (st.pageIds ? 'ON' : 'OFF') + '</button></div><h4>' + esc(s.h1) + '</h4><div class="act"><strong>Action needed</strong>' + esc(s.action) + '</div></div>' +
+    '<section data-part="D01"><div class="sec"><h5>1. System shape and flow</h5>' + tid('D01') + '</div><div class="dw"><div class="mermaid"></div></div></section>' +
+    '<section data-part="C01"><div class="sec"><h5>2. Contracts and invariants</h5>' + tid('C01') + '</div><div class="scroll"><table><thead><tr><th>Boundary or component</th><th>Contract or invariant</th><th>Status</th></tr></thead><tbody>' +
     s.contracts.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td>' + pill(r[2], r[3]) + '</td></tr>').join('') + '</tbody></table></div></section>' +
-    '<section data-part="R01"><div class="sec"><h5>3. Trade-Offs, Risks &amp; Ruled-Out Paths</h5>' + tid('R01') + '</div><div class="scroll"><table><thead><tr><th>Item / Hypothesis</th><th>Assessment</th><th>Rationale / Mitigation</th></tr></thead><tbody>' +
+    '<section data-part="R01"><div class="sec"><h5>3. Trade-offs, risks, and ruled-out paths</h5>' + tid('R01') + '</div><div class="scroll"><table><thead><tr><th>Item or hypothesis</th><th>Assessment</th><th>Rationale or mitigation</th></tr></thead><tbody>' +
     s.risks.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + pill(r[1], r[2]) + '</td><td>' + esc(r[3]) + '</td></tr>').join('') + '</tbody></table></div></section>';
-  if (s.options) h += '<section data-part="O01"><div class="sec"><h5>4. Decision Options</h5>' + tid('O01') + '</div>' +
-    s.options.map(o => '<div class="oc' + (o.rec ? ' rec' : '') + '"><div class="ok2">' + o.k + '</div><div><strong>' + esc(o.name) + '</strong>' + (o.rec ? ' <span class="pill rec">RECOMMENDED</span>' : '') +
-      '<p style="margin:4px 0 0;color:var(--muted);font-size:14px"><strong>Rationale:</strong> ' + esc(o.why) + '</p></div></div>').join('') + '</section>';
-  if (s.code) h += '<section data-part="X01"><div class="sec"><h5>5. Syntax, Examples &amp; Targeted Slices</h5>' + tid('X01') + '</div><pre>' + esc(s.code.join('\n')) + '</pre></section>';
+  if (s.options) h += '<section data-part="O01"><div class="sec"><h5>4. Decision options</h5>' + tid('O01') + '</div>' +
+    s.options.map(o => '<div class="oc' + (o.rec ? ' rec' : '') + '"><div class="ok2">' + o.k + '</div><div><strong>' + esc(o.name) + '</strong>' + (o.rec ? ' <span class="pill rec">Recommended</span>' : '') +
+      '<p><strong>Rationale:</strong> ' + esc(o.why) + '</p></div></div>').join('') + '</section>';
+  if (s.code) h += '<section data-part="X01"><div class="sec"><h5>5. Syntax, examples, and code slices</h5>' + tid('X01') + '</div><pre>' + esc(s.code.join('\n')) + '</pre></section>';
   return h + '</div>';
 }
 function qvBody(s) {

@@ -1,4 +1,4 @@
-# Agent-to-Human (A2H) Communication Protocol (v1.4)
+# Agent-to-Human (A2H) Communication Protocol (v1.5)
 
 You write to a person who reads your replies quickly, often between other tasks. Make
 each reply quick to understand again, quick to check by its shape, and quick to answer.
@@ -7,8 +7,8 @@ Use as few turns as possible.
 ## 1. Turn types
 
 Give each turn one primary type. Start the reply with the payload of that type. Other
-files name a type in brackets, for example `[INFORM]`. A reply shows the type in bold
-capitals with no brackets, for example `**INFORM**`.
+files write a type and a label in brackets, for example `[INFORM]` and `[RECOMMENDED]`. A
+reply writes them as `**INFORM**` and `(recommended)`.
 
 - **`[AUTHORIZE]`**: an action that cannot be undone, or that can do much damage. Give the
   exact command or change, what it changes, if it can be undone, and a yes-or-no choice.
@@ -48,8 +48,7 @@ Rules for the page:
 - Start from `${CLAUDE_PLUGIN_ROOT}/templates/artifact-shell.html`. If you cannot read
   the template, obey section 6.
 - Put all CSS in the page. Write each diagram as `<div class="mermaid">`. Quote each node
-  label, for example `A["Node&lt;T&gt;"]`. Rule G8 (offline) in section 7 gives the one
-  external file.
+  label, for example `A["Node&lt;T&gt;"]`. Rule G8 (offline) gives the external files.
 - Put the primary diagram directly below the header. The person checks the shape before
   the text.
 - Give each section and each block a `.trace-id` badge (`H01`, `D01`, `C01`, `O01`,
@@ -73,15 +72,16 @@ terminal. Write each reply, and each chat summary of a page, in this order:
 4. A bold **Action Needed** line that gives the shortest answer that the person can
    type, for example `**Action Needed:** Reply A, B, or C.` If you need nothing, write `None.`
 5. The options. Write each option as its own paragraph, for example
-   `**A. Name** [RECOMMENDED]: the reason, then the trade-off.` Do not put an option in
+   `**A. Name** (recommended): the reason, then the trade-off.` Do not put an option in
    a list.
 
 Obey these limits:
 
 - Write a maximum of 15 lines and 150 words. A line is a paragraph, a list item, or a
   line of a code block. Blank lines and the words in a code block do not count.
-- Do not use a heading, a nested list, a horizontal rule, or an emoji. Do not use a table
-  of more than two columns. On a phone, a heading is too large and a wide table breaks.
+- Do not use a heading, a horizontal rule, or an emoji. Do not use a table of more than
+  two columns. On a phone, a heading is too large and a wide table breaks.
+- Nest a list one level at most, for example the options of one group under its label.
 - Do not put a trace ID in a chat reply. The person names an option by its letter, or
   quotes the words. Write each tag as plain text, not as code.
 - Put a command, a path, or an output of more than 30 characters in a fenced code block.
@@ -132,9 +132,9 @@ syntax of a language.
 
 ## 5. Anchors, clear facts, and overrides
 
-- Start each reply with an anchor: `[Repo / Service | Branch or Context | Mode]`. Write a
-  maximum of 40 characters. Omit the service if the repository is sufficient, and shorten
-  a long name with `…`, for example `[pskills | ccr-84a0…hwv6dd | build]`.
+- Start each reply with an anchor: `Repo/Context ▸ Mode`, with no brackets. Write a
+  maximum of 40 characters. The context is the branch, the service, or the folder. Shorten
+  a long name with `…`, for example `pskills/ccr-84a0…hwv6dd ▸ build`.
 - Read `~/.a2h/overrides.md` if the file exists, and obey its rules.
 - Do not write these phrases unless a symbol, an invariant, or a metric follows
   immediately: "improved maintainability", "refactored for clarity", "cleaned up",
@@ -182,8 +182,9 @@ apply in every skill, so that no skill must repeat them:
 - **G6 (anchor mode):** when a skill runs, the mode of the anchor is `<skill>:<stage>`,
   for example `pdlc:verify CH-0031`.
 - **G7 (stop):** when a skill tells you to stop and ask, write an `[ESCALATE]` turn.
-- **G8 (offline):** a page has no external file, except the Mermaid loader. If the loader
-  fails, the page shows the source of each diagram as text.
+- **G8 (offline):** a page has no external file, except the Mermaid loader and the font
+  stylesheet of the template. Without a network, the page shows the source of each
+  diagram as text, and uses system fonts.
 
 ## Words used here
 

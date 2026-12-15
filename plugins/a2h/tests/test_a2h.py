@@ -64,10 +64,11 @@ class Layout(unittest.TestCase):
         self.assertNotIn("\n#", chat[5:])                     # one heading only: the rules stay one list
         for rule in ("Write a maximum of 15 lines and 150 words.",
                      "Blank lines and the words in a code block do not count.",
-                     "Do not use a heading, a nested list, a horizontal rule, or an emoji.",
-                     "Do not use a table\n  of more than two columns.",
+                     "Do not use a heading, a horizontal rule, or an emoji.",
+                     "Do not use a table of more than\n  two columns.",
+                     "Nest a list one level at most",
                      "`**Action Needed:** Reply A, B, or C.`",
-                     "`**A. Name** [RECOMMENDED]: the reason, then the trade-off.`",
+                     "`**A. Name** (recommended): the reason, then the trade-off.`",
                      "Do not put a trace ID in a chat reply.",
                      "of more than 30 characters in a fenced code block",
                      "each line of the block to 40 characters"):
@@ -78,10 +79,11 @@ class Layout(unittest.TestCase):
 
     def test_protocol_anchor_fits_a_phone_line(self):
         text = (PLUGIN / "PROTOCOL.md").read_text()
-        self.assertIn("`[Repo / Service | Branch or Context | Mode]`. Write a\n  maximum of 40 characters.", text)
-        example = re.search(r"for example `(\[pskills \|[^`]+\])`", text).group(1)
+        self.assertIn("`Repo/Context ▸ Mode`, with no brackets. Write a\n  maximum of 40 characters.", text)
+        example = re.search(r"for example `(pskills/[^`]+)`", text).group(1)
         self.assertLessEqual(len(example), 40)
-        self.assertEqual(example.count("|"), 2)              # the repository, the context, and the mode
+        self.assertEqual(example.count("▸"), 1)              # the repository and context, then the mode
+        self.assertNotIn("[", example)
 
     def test_protocol_stays_short(self):
         self.assertLessEqual(len((PLUGIN / "PROTOCOL.md").read_text().splitlines()), 195)

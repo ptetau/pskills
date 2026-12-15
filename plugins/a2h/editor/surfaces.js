@@ -347,27 +347,25 @@ window.A2H_SURFACES = [
       {md: 'Open the page, pick an answer for each question, then press **Send answers to the agent**. Tell me when you are done.'}
     ]},
   {group: 'skills', id: 'skill-argue', title: '/argue', source: 'skills/argue/SKILL.md Step 5',
-    override: 'The layout can have more than 15 lines. C1 is a skill ID, not a trace ID (G4).',
-    what: 'One [INFORM] sentence, then a monospace layout of claims and findings.',
+    override: 'The reply can have more than 15 lines. C1 is a skill ID, not a trace ID (G4).',
+    what: 'The A2H chat shape: the counts and the worst finding, the findings and claims as nested lists, then the text with its claim tags.',
     type: 'chat', blocks: [
-      {lead: 'INFORM', md: '1 contradiction, 1 tension, 0 ambiguities. The 15-line limit conflicts with the full text of a gate.'},
-      {code: [
-        'ARGUE: A2H reply limits',
-        '══════════════════════════════════════',
-        'CLAIMS',
-        '  [C1]  A chat reply has at most 15 lines.',
-        '  [C2]  The vet gate is a chat reply.',
-        '  [C3]  The vet gate shows each rubric row.',
-        '──────────────────────────────────────',
-        'CONTRADICTIONS  (proven UNSAT by Z3)',
-        '  !! C1 × C3  a 20-row rubric is 20 lines',
-        'TENSIONS',
-        '  ~~ C1 × C2  limits pull against review',
-        'AMBIGUITIES',
-        '  none',
-        '──────────────────────────────────────',
-        'VERDICT   1 contradiction · 1 tension · 0 ambiguities'
-      ]}
+      {anchor: '[pskills | main | argue]'},
+      {lead: 'INFORM', md: '1 contradictions, 1 tensions, 0 ambiguities. A 20-row rubric cannot fit in 15 lines.'},
+      {md: [
+        '- **Contradictions** (proven by Z3):',
+        '  - C1 (at most 15 lines) × C3 (gate shows each row): a 20-row rubric is 20 lines. Logic: `max15 ∧ gate_is_chat ∧ all_rows → UNSAT`',
+        '- **Tensions:**',
+        '  - C1 (at most 15 lines) × C2 (gate is a chat reply): short replies pull against a full review.',
+        '- **Ambiguities:**',
+        '  - none',
+        '- **Claims:**',
+        '  - C1: a chat reply has at most 15 lines.',
+        '  - C2: the vet gate is a chat reply.',
+        '  - C3: the vet gate shows each rubric row.'
+      ].join('\n')},
+      {action: 'None.'},
+      {md: '> A chat reply has at most 15 lines [C1]. The vet gate is a chat reply [C2], and it shows each rubric row [C3].'}
     ]},
   {group: 'skills', id: 'skill-blueprint', title: '/blueprint', source: 'skills/blueprint/SKILL.md steps 3 and 4',
     override: 'The next-step [DECIDE] has 4 options (A2H gives 2 or 3).',

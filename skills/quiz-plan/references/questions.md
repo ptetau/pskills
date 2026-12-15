@@ -51,12 +51,14 @@ code and report what you find.
 **Question 3 · Location**
 Where does the rate-limit middleware live?
 
-- **A · internal/api/middleware/ [RECOMMENDED]**: sits next to the existing logging
-  middleware, so reviewers recognise the pattern and no new package is necessary, but it
-  ties the limiter to that folder's conventions.
-- **B · a new top-level package**: for example `pkg/ratelimit/`, which is good if the
-  limiter becomes a reusable module, but it adds an import path for a first version.
-- **C · not sure**: I will read the code and tell you what I find before I select a
-  location, but this costs one more round.
+**A. internal/api/middleware/** (recommended): sits next to the existing logging
+middleware, so reviewers recognise the pattern and no new package is necessary, but it
+ties the limiter to that folder's conventions.
+
+**B. a new top-level package**: for example `pkg/ratelimit/`, which is good if the
+limiter becomes a reusable module, but it adds an import path for a first version.
+
+**C. not sure**: I will read the code and tell you what I find before I select a
+location, but this costs one more round.
 
 Reply A, B, or C. You can add a note.
