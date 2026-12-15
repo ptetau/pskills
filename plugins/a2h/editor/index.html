@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A2H editor</title>
-<meta name="claude:search" content="An editor that shows every screen of the A2H agent-to-human reply protocol: chat turns on a phone and in a terminal, the app picker, the feedback flow, the HTML report pages, and the reply formats of each skill. A person switches option layouts and trace IDs on and off, clicks any block to write a note, and copies the notes as markdown. Looks like a style guide or a design review board.">
+<meta name="claude:search" content="An editor that shows every screen of the A2H agent-to-human reply protocol: chat turns on a phone and in a terminal, the app picker, the feedback flow, the HTML report pages, and the reply formats of each skill. A person switches option layouts and trace IDs on and off, and queues notes on any block by typing or by voice. In dictation mode, each click anchors the spoken note to that block. The queue copies as markdown. Looks like a style guide or a design review board.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&family=Sofia+Sans+Condensed:wght@800&display=swap">
 <style>
@@ -32,11 +32,11 @@ button:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid va
 <header class="hero">
   <div class="wrap">
     <h1>A2H editor</h1>
-    <p>Every screen of the A2H protocol in one place. Change the settings to compare layouts. Then turn on Annotate, click any block, and write what you want changed.</p>
+    <p>Every screen of the A2H protocol in one place. Change the settings to compare layouts. Then add notes to as many blocks as you like. Each note goes into a queue, so you send them all together.</p>
     <ol class="steps">
       <li>Pick an option layout</li>
-      <li>Turn on Annotate and click a block</li>
-      <li>Say "done" in the chat, or copy the notes</li>
+      <li>Annotate or dictate notes on any blocks</li>
+      <li>Say "done" one time. I read the whole queue</li>
     </ol>
   </div>
 </header>
@@ -66,7 +66,8 @@ button:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid va
     <div class="ctl"><span>Chat IDs</span><button class="tog" id="chatIds" aria-pressed="false">Off</button></div>
     <div class="ctl"><span>Page IDs</span><button class="tog" id="pageIds" aria-pressed="false">Off</button></div>
     <button class="tog main" id="annot" aria-pressed="false">Annotate: off</button>
-    <button class="notesbtn" id="openNotes">Notes (0)</button>
+    <button class="tog main dictate" id="dmode" aria-pressed="false" title="Talk, and click the block that each note is about"><span class="mic"></span><span id="dmodeLabel">Dictation mode</span> <small class="beta">beta</small></button>
+    <button class="notesbtn" id="openNotes">Queue (0)</button>
   </div>
   <div class="wrap"><p class="layout-help" id="layoutHelp"></p><nav class="nav scroll" id="nav"></nav></div>
 </div>
@@ -193,18 +194,40 @@ body.annot [data-part]{cursor:crosshair}
 .note .row .btn{padding:4px 10px;min-height:34px;font-size:13px}
 .kc{font:700 11px var(--sans);text-transform:none;background:var(--ink);color:var(--bg);padding:1px 7px;border-radius:99px;margin-right:6px}
 .empty{color:var(--mute)}
+.dictate{display:none!important}
+body.can-dictate .dictate{display:inline-flex!important}
+.mic{display:inline-block;width:18px;height:18px;margin-right:6px;vertical-align:-3px;background:currentColor;-webkit-mask:var(--mic) center/contain no-repeat;mask:var(--mic) center/contain no-repeat}
+:root{--mic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z'/%3E%3C/svg%3E")}
+#dmode,.micbtn{align-items:center}
+.beta{font-size:11px;opacity:.8;margin-left:4px}
+[aria-pressed=true] .mic{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.micbtn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.partial{margin:4px 0 0;min-height:1.2em;font-size:14px;color:var(--mute);font-style:italic}
+body.dmode [data-part],body.dmode .surf{cursor:crosshair}
+.cap{position:absolute;z-index:30;max-width:min(420px,calc(100vw - 24px));background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.18);pointer-events:none}
+.cap.on{border-color:var(--acc)}
+.cap b{display:block;font-size:11px;color:var(--acc-ink)}
+.cap i{color:var(--mute)}
+.floatcap{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:45;width:min(560px,calc(100vw - 24px));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;font-size:14px}
+.floatcap[hidden]{display:none}
+.floatcap b{color:var(--acc)}
+.via{font:700 11px var(--sans);color:var(--acc-ink);margin-left:6px}
 </style>
 
 <div class="pop" id="pop" hidden role="dialog" aria-label="Write a note">
   <p class="ctx" id="popCtx"></p>
   <div class="kinds" id="popKinds"></div>
   <textarea id="popText" placeholder="What should change here?"></textarea>
-  <div class="row"><span class="hint">Ctrl+Enter saves. Esc closes.</span><button class="btn" id="popCancel">Cancel</button><button class="btn p" id="popSave">Save note</button></div>
+  <p class="partial" id="popPartial"></p>
+  <div class="row"><button class="btn micbtn dictate" id="popMic" aria-pressed="false" title="Dictate this note"><span class="mic"></span><span>Dictate</span></button><span class="hint">Ctrl+Enter saves. Esc closes.</span><button class="btn" id="popCancel">Cancel</button><button class="btn p" id="popSave">Add to queue</button></div>
 </div>
+
+<div class="floatcap" id="floatcap" hidden aria-live="polite"></div>
 
 <aside class="drawer" id="drawer" hidden aria-label="Notes">
   <div class="dh">
-    <h2>Notes</h2>
+    <h2>Queue</h2>
     <p id="storeState">Loading notes…</p>
     <div class="row" style="justify-content:flex-start"><button class="btn p" id="copyMd">Copy as markdown</button><button class="btn" id="closeNotes">Close</button></div>
     <textarea id="copyBox" hidden readonly aria-label="Notes as markdown"></textarea>

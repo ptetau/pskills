@@ -206,9 +206,13 @@ phone and in a terminal. It also shows the feedback flow, the picker, the five p
 and the replies of each skill. You can compare option layouts, and show or hide the trace
 IDs.
 
-Click **Annotate**, then click a block to write a note. The published artifact saves the
-notes. A local copy saves the notes in your browser, and **Copy as markdown** gives them to
-the agent.
+Click **Annotate**, then click a block to write a note. Each note goes into a queue, so
+you send all the notes together. The published artifact saves the queue. A local copy saves
+the queue in your browser, and **Copy as markdown** gives the queue to the agent.
+
+In the published artifact, you can also speak a note. The **Dictate** button in the note
+box types what you say. In **Dictation mode**, you talk and click as you look. Each click
+starts a new note on the block that you clicked. Press Esc to stop.
 
 `editor/surfaces.js` holds each screen as data, with the file that defines it. When you
 change a prompt, change the matching surface in `surfaces.js`.

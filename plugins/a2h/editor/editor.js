@@ -181,7 +181,7 @@ function renderAll() {
 }
 function rerender(types) {
   for (const s of S.filter(s => types.includes(s.type))) $('#s-' + s.id + ' .body').innerHTML = BODY[s.type](s);
-  marks();
+  marks(); placeCaps();
 }
 async function drawDiagrams() {
   try {
@@ -203,7 +203,13 @@ function controls() {
   t('#annot', st.annotate, 'Annotate: on', 'Annotate: off');
   document.body.classList.toggle('annot', st.annotate);
   const open = st.notes.filter(n => n.status !== 'done').length;
-  $('#openNotes').textContent = 'Notes (' + open + ')';
+  $('#openNotes').textContent = 'Queue (' + open + ')';
+  document.body.classList.toggle('dmode', dm.on);
+  $('#dmode').setAttribute('aria-pressed', dm.on);
+  $('#dmodeLabel').textContent = dm.on ? 'Dictation mode: on' : 'Dictation mode';
+  $('#popMic').setAttribute('aria-pressed', dictFor === 'pop');
+  $('#popMic').lastChild.textContent = dictFor === 'pop' ? 'Stop' : 'Dictate';
+  $('#popMic').disabled = dm.on;
 }
 
 // ───────── notes: storage
@@ -212,9 +218,9 @@ function setNotes(list) {
   controls(); marks(); if (!$('#drawer').hidden) drawList();
 }
 function stateLine() {
-  $('#storeState').textContent = st.mode === 'db' ? 'Notes are saved in this artifact. Say "done" in the chat and I read them.'
+  $('#storeState').textContent = st.mode === 'db' ? 'Each note waits here, saved in this artifact. When you finish, say "done" in the chat one time. I read the whole queue and mark each note done.'
     : st.mode === 'wait' ? 'Connecting to the artifact store…'
-    : 'Notes are saved in this browser only. Use Copy as markdown, then paste the notes into the chat.';
+    : 'Each note waits here, saved in this browser only. When you finish, press Copy as markdown and paste the whole queue into the chat.';
 }
 async function save(n) {
   const i = st.notes.findIndex(x => x.id === n.id);
@@ -267,14 +273,16 @@ function openPop(n, x, y) {
   $('#popCtx').textContent = s.title + ' · ' + (n.part === 'whole' ? 'whole surface' : (n.view ? n.view + ' ' : '') + n.part) + (n.snippet ? ' · "' + n.snippet + '"' : '');
   $('#popKinds').innerHTML = KINDS.map(k => '<button data-kind="' + k + '" aria-pressed="' + (k === n.kind) + '">' + k + '</button>').join('');
   $('#popText').value = n.text || '';
+  $('#popPartial').textContent = '';
   const p = $('#pop'); p.hidden = false;
   const w = p.offsetWidth, h = p.offsetHeight;
   p.style.left = Math.max(12, Math.min(x - w / 2, innerWidth - w - 12)) + 'px';
   p.style.top = Math.max(12, Math.min(y + 14, innerHeight - h - 12)) + 'px';
   $('#popText').focus();
 }
-function closePop() { $('#pop').hidden = true; draft = null; }
-function commitPop() {
+function closePop() { if (dictFor === 'pop') dict.stop().catch(() => {}); $('#pop').hidden = true; $('#popPartial').textContent = ''; draft = null; }
+async function commitPop() {
+  if (dictFor === 'pop') { try { await dict.stop(); } catch (e) {} }
   const text = $('#popText').value.trim();
   if (!draft || !text) { $('#popText').focus(); return; }
   save(Object.assign({}, draft, {text, at: draft.at || new Date().toISOString(), edited: draft.at ? new Date().toISOString() : undefined}));
@@ -284,16 +292,16 @@ function commitPop() {
 // ───────── drawer
 const LNAME = id => LAYOUTS.find(l => l.id === id)?.name || id;
 function drawList() {
-  if (!st.notes.length) { $('#noteList').innerHTML = '<p class="empty">No notes yet. Turn on Annotate, then click any block.</p>'; return; }
+  if (!st.notes.length) { $('#noteList').innerHTML = '<p class="empty">The queue is empty. Turn on Annotate or Dictation mode, then click any block.</p>'; return; }
   $('#noteList').innerHTML = S.filter(s => st.notes.some(n => n.surface === s.id)).map(s => '<h3>' + esc(s.title) + ' <span class="src">' + esc(G.find(g => g.id === s.group).title) + '</span></h3>' +
-    st.notes.filter(n => n.surface === s.id).map(n => '<div class="note' + (n.status === 'done' ? ' done' : '') + '"><div class="nm"><span class="kc">' + esc(n.kind) + '</span>' +
+    st.notes.filter(n => n.surface === s.id).map(n => '<div class="note' + (n.status === 'done' ? ' done' : '') + '"><div class="nm"><span class="kc">' + esc(n.kind) + '</span>' + (n.via === 'dictation' ? '<span class="via">dictated</span> ' : '') +
       esc((n.part === 'whole' ? 'whole surface' : (n.view ? n.view + ' ' : '') + n.part) + (n.snippet ? ' · "' + n.snippet + '"' : '')) + '</div>' +
       '<p class="nt">' + esc(n.text) + '</p><div class="nm">Layout ' + esc(LNAME(n.layout)) + ' · chat IDs ' + (n.chatIds ? 'on' : 'off') + (n.status === 'done' ? ' · done' : '') + '</div>' +
       '<div class="row"><button class="btn" data-go="' + n.id + '">Show</button><button class="btn" data-edit="' + n.id + '">Edit</button><button class="btn" data-done="' + n.id + '">' + (n.status === 'done' ? 'Reopen' : 'Done') + '</button><button class="btn" data-del="' + n.id + '">Delete</button></div></div>').join('')).join('');
 }
 function asMarkdown() {
   const open = st.notes.filter(n => n.status !== 'done');
-  let out = '# A2H editor notes\n\n' + open.length + ' open notes. Settings now: option layout ' + LNAME(st.layout) + ', chat IDs ' + (st.chatIds ? 'on' : 'off') + '.\n';
+  let out = '# A2H editor queue\n\n' + open.length + ' open notes. Settings now: option layout ' + LNAME(st.layout) + ', chat IDs ' + (st.chatIds ? 'on' : 'off') + '.\n';
   for (const s of S) {
     const ns = open.filter(n => n.surface === s.id); if (!ns.length) continue;
     out += '\n## ' + s.title + ' (' + s.id + ')\nSource: ' + s.source + '\n\n';
@@ -303,10 +311,107 @@ function asMarkdown() {
   return out;
 }
 
+// ───────── dictation: a mic in the note box, and dictation mode
+let dict = null, dictFor = null;
+const dm = {on: false, note: null, el: null, buf: '', partial: '', timer: 0, caps: new Map()};
+function dictMsg(code) {
+  return code === 'not_granted' ? 'Dictation is off for this page. You can still type.'
+    : code === 'dismissed' ? 'Dictation needs your yes. Click the mic again to be asked.'
+    : code === 'rate_limited' ? 'Dictation is busy. Try again in a moment.'
+    : code === 'unavailable' ? 'Dictation is not available here. You can still type.'
+    : code === 'time_limit' ? 'Dictation stops after 60 minutes. Start it again to go on.'
+    : !code || code === 'stopped' || code === 'viewer_stopped' || code === 'hidden' ? '' : 'Dictation stopped because of an error.';
+}
+async function initDictation() {
+  if (!window.claude || !window.claude.use) return;
+  try { dict = await window.claude.use('dictation'); } catch (e) { dict = null; }
+  if (!dict) return;
+  document.body.classList.add('can-dictate');
+  dict.onPartial(({text}) => {
+    if (dictFor === 'pop') $('#popPartial').textContent = text;
+    else if (dictFor === 'mode') { dm.partial = text; drawCap(); }
+  });
+  dict.onFinal(({text}) => {
+    if (dictFor === 'pop') { const ta = $('#popText'); ta.value = ta.value ? ta.value + text : text.trimStart(); $('#popPartial').textContent = ''; }
+    else if (dictFor === 'mode') modeText(text);
+  });
+  dict.onState(({state, reason}) => {
+    if (state !== 'idle') return;
+    if (dictFor === 'mode' && dm.on) endMode(dictMsg(reason));
+    if (dictFor === 'pop' && reason && reason !== 'stopped') $('#popPartial').textContent = dictMsg(reason);
+    dictFor = null; controls();
+  });
+}
+function toggleMode() {
+  if (!dict) return;
+  if (dm.on) { dict.stop().catch(() => {}).then(() => endMode('')); return; }
+  if (dictFor === 'pop') dict.stop().catch(() => {});
+  if (!$('#pop').hidden) closePop();
+  dm.on = true; dictFor = 'mode'; dm.buf = ''; dm.partial = ''; dm.note = null; dm.el = null;
+  controls(); drawCap();
+  dict.start().catch(err => { endMode(dictMsg(err.code)); dictFor = null; controls(); });
+}
+function endMode(msg) {
+  if (!dm.on) return;
+  flushNote();
+  if (dm.buf.trim()) msg = (msg ? msg + ' ' : '') + 'These words had no block, so they were not saved: "' + dm.buf.trim().slice(0, 80) + '"';
+  dm.on = false; dm.note = null; dm.el = null; dm.buf = ''; dm.partial = '';
+  dm.caps.forEach(c => c.remove()); dm.caps.clear();
+  if (hov) { hov.classList.remove('hov'); hov = null; }
+  controls();
+  const f = $('#floatcap');
+  if (msg) { f.hidden = false; f.textContent = msg; setTimeout(() => { if (!dm.on) f.hidden = true; }, 6000); } else f.hidden = true;
+}
+function anchorTo(el) {
+  if (el === dm.el) return;
+  flushNote();
+  const surf = el.closest('.surf'), whole = el === surf;
+  dm.el = el;
+  dm.note = {id: uid(), surface: surf.dataset.sid, part: whole ? 'whole' : el.dataset.part, view: whole ? '' : (el.dataset.view || ''), snippet: whole ? '' : snippetOf(el),
+    kind: 'Change', via: 'dictation', text: dm.buf.trim(), layout: st.layout, chatIds: st.chatIds, status: 'open', at: new Date().toISOString()};
+  dm.buf = '';
+  if (dm.note.text) saveSoon();
+  drawCap();
+}
+function modeText(text) {
+  dm.partial = '';
+  if (dm.note) { dm.note.text = dm.note.text ? dm.note.text + text : text.trimStart(); saveSoon(); }
+  else dm.buf += text;
+  drawCap();
+}
+function saveSoon() { clearTimeout(dm.timer); const n = dm.note; dm.timer = setTimeout(() => { if (n.text.trim()) save(Object.assign({}, n)); }, 1200); }
+function flushNote() { clearTimeout(dm.timer); if (dm.note && dm.note.text.trim()) save(Object.assign({}, dm.note)); }
+function drawCap() {
+  const f = $('#floatcap');
+  if (!dm.on) return;
+  f.hidden = false;
+  if (!dm.note) {
+    f.innerHTML = '<b>Dictation mode.</b> Talk, then click the block that your words are about. Press Esc to stop. ' + esc(dm.buf.trim()) + (dm.partial ? ' <i>' + esc(dm.partial) + '</i>' : '');
+    return;
+  }
+  f.innerHTML = '<b>Listening.</b> Click a different block to start a new note. Press Esc to stop.';
+  let c = dm.caps.get(dm.note.id);
+  if (!c) { c = document.createElement('div'); c.className = 'cap'; document.body.appendChild(c); dm.caps.set(dm.note.id, c); }
+  dm.caps.forEach((x, id) => x.classList.toggle('on', id === dm.note.id));
+  c.innerHTML = '<b>Note ' + dm.caps.size + '</b>' + esc(dm.note.text) + (dm.partial ? ' <i>' + esc(dm.partial) + '</i>' : '') + (!dm.note.text && !dm.partial ? '<i>Talk now…</i>' : '');
+  placeCaps();
+}
+function placeCaps() {
+  dm.caps.forEach((c, id) => {
+    const n = dm.note && id === dm.note.id ? dm.note : st.notes.find(x => x.id === id);
+    const el = n && partEl(n);
+    if (!el) { c.hidden = true; return; }
+    c.hidden = false;
+    const r = el.getBoundingClientRect();
+    c.style.left = Math.max(scrollX + 12, Math.min(r.left + scrollX, scrollX + innerWidth - c.offsetWidth - 12)) + 'px';
+    c.style.top = (r.bottom + scrollY + 6) + 'px';
+  });
+}
+
 // ───────── events
 let hov = null;
 document.addEventListener('mouseover', e => {
-  if (!st.annotate) return;
+  if (!st.annotate && !dm.on) return;
   const el = e.target.closest('.surf [data-part]');
   if (el === hov) return;
   if (hov) hov.classList.remove('hov');
@@ -314,7 +419,12 @@ document.addEventListener('mouseover', e => {
 });
 document.addEventListener('click', e => {
   const t = e.target;
-  if (t.closest('#pop') || t.closest('#drawer') || t.closest('.bar')) return;
+  if (t.closest('#pop') || t.closest('#drawer') || t.closest('.bar') || t.closest('#floatcap')) return;
+  if (dm.on) {
+    const el = t.closest('.surf [data-part]') || t.closest('.surf');
+    if (el) { e.preventDefault(); e.stopPropagation(); anchorTo(el); }
+    return;
+  }
   const add = t.closest('[data-addnote]');
   if (add) { openPop({id: uid(), surface: add.dataset.addnote, part: 'whole', kind: 'Change', layout: st.layout, chatIds: st.chatIds, status: 'open'}, e.clientX, e.clientY); return; }
   if (st.annotate) {
@@ -339,6 +449,7 @@ $('.bar').addEventListener('click', e => {
   if (e.target.closest('#chatIds')) { st.chatIds = !st.chatIds; controls(); rerender(['chat', 'convo', 'qv']); return; }
   if (e.target.closest('#pageIds')) { st.pageIds = !st.pageIds; controls(); document.querySelectorAll('.shell').forEach(s => { s.classList.toggle('show-trace', st.pageIds); $('.tbtn', s).textContent = 'Trace IDs: ' + (st.pageIds ? 'ON' : 'OFF'); }); return; }
   if (e.target.closest('#annot')) { st.annotate = !st.annotate; if (!st.annotate && hov) { hov.classList.remove('hov'); hov = null; } controls(); return; }
+  if (e.target.closest('#dmode')) { toggleMode(); return; }
   if (e.target.closest('#openNotes')) { $('#drawer').hidden = false; drawList(); $('#closeNotes').focus(); }
 });
 $('#popKinds').addEventListener('click', e => {
@@ -347,6 +458,12 @@ $('#popKinds').addEventListener('click', e => {
   $('#popKinds').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === k));
 });
 $('#popSave').addEventListener('click', commitPop);
+$('#popMic').addEventListener('click', () => {
+  if (!dict || dm.on) return;
+  if (dictFor === 'pop') { dict.stop().catch(() => {}); return; }
+  dictFor = 'pop'; controls();
+  dict.start().catch(err => { dictFor = null; controls(); $('#popPartial').textContent = dictMsg(err.code); });
+});
 $('#popCancel').addEventListener('click', closePop);
 $('#popText').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) commitPop(); });
 $('#closeNotes').addEventListener('click', () => { $('#drawer').hidden = true; });
@@ -368,11 +485,13 @@ $('#noteList').addEventListener('click', e => {
   }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (!$('#pop').hidden) closePop(); else $('#drawer').hidden = true; }
+  if (e.key === 'Escape') { if (!$('#pop').hidden) closePop(); else if (dm.on) toggleMode(); else $('#drawer').hidden = true; }
 });
 
+addEventListener('resize', placeCaps);
 renderAll();
 controls();
+initDictation();
 stateLine();
 connect();
 drawDiagrams();
