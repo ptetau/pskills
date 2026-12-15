@@ -242,7 +242,7 @@ async function connect() {
   if (!c) { toLocal(); return; }
   const timer = setTimeout(() => { if (st.mode === 'wait') toLocal('The artifact store did not answer.'); }, 10000);
   let db = null;
-  try { db = await c.use('db'); } catch (e) { db = null; }
+  try { db = await c.use('db'); diag.store = db ? 'connected' : 'refused (null)'; } catch (e) { db = null; diag.store = 'error'; }
   if (!db) { clearTimeout(timer); toLocal(); return; }
   st.db = db;
   db.collection('notes').onSnapshot(snap => {
@@ -319,10 +319,20 @@ async function getClaude() {
   for (let i = 0; i < 50; i++) { if (window.claude && window.claude.use) return window.claude; await new Promise(r => setTimeout(r, 200)); }
   return null;
 }
+const diag = {claude: 'waiting', store: 'waiting', dictation: 'waiting', t0: performance.now()};
+function browserName() {
+  const b = (navigator.userAgentData && navigator.userAgentData.brands || []).map(x => x.brand + ' ' + x.version).filter(x => !/Not.?A.?Brand/i.test(x));
+  if (b.length) return b.join(', ');
+  const u = navigator.userAgent;
+  return /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) && !/Chrome\//.test(u) ? 'Safari' : u.slice(0, 60);
+}
+function diagLine() {
+  return ' Details: Claude runtime ' + diag.claude + ', store ' + diag.store + ', dictation ' + diag.dictation + ', browser ' + browserName() + (window.top !== window ? ', in a frame' : '') + '.';
+}
 function tellNA(where) {
-  const msg = dictNA || 'Dictation is still starting. Try again in a moment.';
+  const msg = (dictNA || 'Dictation is still starting. Try again in a moment.') + diagLine();
   if (where === 'pop') { $('#popPartial').textContent = msg; return; }
-  const f = $('#floatcap'); f.hidden = false; f.textContent = msg; setTimeout(() => { if (!dm.on) f.hidden = true; }, 7000);
+  const f = $('#floatcap'); f.hidden = false; f.textContent = msg; setTimeout(() => { if (!dm.on) f.hidden = true; }, 15000);
 }
 const dm = {on: false, note: null, el: null, buf: '', partial: '', timer: 0, caps: new Map()};
 function dictMsg(code) {
@@ -335,8 +345,9 @@ function dictMsg(code) {
 }
 async function initDictation() {
   const c = await getClaude();
+  diag.claude = c ? 'found after ' + Math.round(performance.now() - diag.t0) + ' ms' : 'not found in 10 s';
   if (!c) { dictNA = 'This copy of the page runs outside Claude, so dictation is off. Open the published artifact to use it.'; markNA(); return; }
-  try { dict = await c.use('dictation'); } catch (e) { dict = null; }
+  try { dict = await c.use('dictation'); diag.dictation = dict ? 'ready' : 'refused by Claude (null)'; } catch (e) { dict = null; diag.dictation = 'error ' + (e && e.message || e); }
   if (!dict) { dictNA = NA_VIEW; markNA(); return; }
   dict.onPartial(({text}) => {
     if (dictFor === 'pop') $('#popPartial').textContent = text;
