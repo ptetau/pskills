@@ -197,6 +197,21 @@ protocol.
 | `skills/` | The five skills |
 | `hooks/session_start.py` | The hook that loads the protocol and your preferences |
 | `bin/install.py` | The installer for other agents |
+| `editor/` | The editor page and the data of each screen |
+
+## The editor
+
+`editor/index.html` shows each A2H screen on one page. The page shows the chat turns on a
+phone and in a terminal. It also shows the feedback flow, the picker, the five page modes,
+and the replies of each skill. You can compare option layouts, and show or hide the trace
+IDs.
+
+Click **Annotate**, then click a block to write a note. The published artifact saves the
+notes. A local copy saves the notes in your browser, and **Copy as markdown** gives them to
+the agent.
+
+`editor/surfaces.js` holds each screen as data, with the file that defines it. When you
+change a prompt, change the matching surface in `surfaces.js`.
 
 ## Words used here
 

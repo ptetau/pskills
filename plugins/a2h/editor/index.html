@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A2H editor</title>
+<meta name="claude:search" content="An editor that shows every screen of the A2H agent-to-human reply protocol: chat turns on a phone and in a terminal, the app picker, the feedback flow, the HTML report pages, and the reply formats of each skill. A person switches option layouts and trace IDs on and off, clicks any block to write a note, and copies the notes as markdown. Looks like a style guide or a design review board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&family=Sofia+Sans+Condensed:wght@800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111111,#f3efed);--mute:light-dark(#5f5a57,#a9a19c);--line:light-dark(#e6e1de,#2e2623);--card:light-dark(#f7f4f2,#1b1513);--acc:#ff4a1c;--acc-ink:light-dark(#c42d06,#ff7a55);--ph-bg:light-dark(#ffffff,#262624);--ph-ink:light-dark(#1f1e1d,#ecebe8);--ph-soft:light-dark(#f0eeea,#33322f);--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:"Instrument Sans",system-ui,sans-serif;--head:"Sofia Sans Condensed","Arial Narrow",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:120px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--acc);color:#fff;padding:36px 0 30px}
+.hero h1{font:800 clamp(40px,7vw,64px)/1.0 var(--head);margin:0 0 10px;letter-spacing:-.01em}
+.hero p{margin:0;max-width:68ch;font-size:17px}
+.steps{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:18px;padding:0;list-style:none;font-weight:600}
+.steps li::before{content:counter(s);counter-increment:s;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#fff;color:var(--acc);margin-right:8px;font-size:13px}
+.steps{counter-reset:s}
+</style>
+<header class="hero">
+  <div class="wrap">
+    <h1>A2H editor</h1>
+    <p>Every screen of the A2H protocol in one place. Change the settings to compare layouts. Then turn on Annotate, click any block, and write what you want changed.</p>
+    <ol class="steps">
+      <li>Pick an option layout</li>
+      <li>Turn on Annotate and click a block</li>
+      <li>Say "done" in the chat, or copy the notes</li>
+    </ol>
+  </div>
+</header>
+
+<style>
+.bar{z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+@media(min-width:900px){.bar{position:sticky;top:0}}
+.bar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-block:10px}
+.ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ctl>span{font-size:13px;color:var(--mute);font-weight:600}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:none;padding:8px 12px;min-height:40px;font-size:14px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.tog{border:1px solid var(--line);background:none;border-radius:8px;padding:8px 12px;min-height:40px;font-size:14px}
+.tog[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.tog.main[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.notesbtn{margin-left:auto;border:2px solid var(--acc);background:none;color:var(--acc-ink);border-radius:8px;padding:7px 14px;min-height:40px;font-weight:700}
+.nav{display:flex;gap:4px;padding-block:0 8px;white-space:nowrap}
+.nav a{flex:none;color:var(--ink);text-decoration:none;padding:6px 10px;border-radius:6px;font-size:14px;font-weight:600}
+.nav a:hover{background:var(--card)}
+.layout-help{font-size:13px;color:var(--mute);padding-bottom:8px;margin:0}
+</style>
+<div class="bar">
+  <div class="wrap">
+    <div class="ctl"><span>Option layout</span><div class="seg" id="layout"></div></div>
+    <div class="ctl"><span>Chat IDs</span><button class="tog" id="chatIds" aria-pressed="false">Off</button></div>
+    <div class="ctl"><span>Page IDs</span><button class="tog" id="pageIds" aria-pressed="false">Off</button></div>
+    <button class="tog main" id="annot" aria-pressed="false">Annotate: off</button>
+    <button class="notesbtn" id="openNotes">Notes (0)</button>
+  </div>
+  <div class="wrap"><p class="layout-help" id="layoutHelp"></p><nav class="nav scroll" id="nav"></nav></div>
+</div>
+
+<style>
+.grp{padding:34px 0 10px;border-bottom:1px solid var(--line)}
+.grp>h2{font:800 clamp(30px,4.5vw,44px)/1.05 var(--head);margin:0 0 6px}
+.grp>p{margin:0 0 22px;color:var(--mute);max-width:70ch}
+.surf{margin:0 0 30px;padding:18px;border-radius:12px;background:var(--card)}
+.shead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.shead h3{margin:0;font:700 19px/1.2 var(--sans)}
+.src{font:12px/1.4 var(--mono);color:var(--mute)}
+.chip{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--ink);color:var(--bg)}
+.chip.new{background:var(--acc);color:#fff}
+.addnote{margin-left:auto;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 12px;min-height:36px;font-size:14px}
+.what{margin:6px 0 14px;color:var(--mute);max-width:80ch;font-size:15px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px;align-items:start}
+figure{margin:0}
+figcaption{font-size:12px;color:var(--mute);font-weight:600;margin-bottom:6px}
+.count{margin:10px 0 0;font:12px var(--mono);color:var(--mute)}
+.count b{color:var(--acc-ink)}
+</style>
+<main id="main" class="wrap"></main>
+
+<style>
+.phone{max-width:390px}
+.ph{background:var(--ph-bg);color:var(--ph-ink);border:1px solid var(--line);border-radius:22px;padding:18px 16px;font:15px/1.5 var(--sans)}
+.ph p{margin:0 0 .7em}.ph ul{margin:0 0 .7em;padding-left:1.2em}.ph li{margin:.2em 0}
+.ph blockquote{margin:0 0 .7em;padding:.1em 0 .1em .8em;border-left:3px solid light-dark(#cfcac4,#5c5853)}
+.ph blockquote p{margin:0 0 .4em}
+.ph code{font:13px var(--mono);background:var(--ph-soft);padding:1px 5px;border-radius:4px}
+.ph pre{background:var(--ph-soft);border-radius:8px;padding:10px;margin:0 0 .7em;font:12.5px/1.45 var(--mono)}
+.ph pre code{background:none;padding:0}
+.ph table{border-collapse:collapse;font-size:13px;margin:0 0 .7em;display:block;overflow-x:auto}
+.ph td,.ph th{border:1px solid light-dark(#dedad5,#4a4743);padding:4px 7px;text-align:left}
+.ph .tid{color:var(--mute);font-size:13px}
+.ph>*:last-child{margin-bottom:0}
+.ub{margin:0 0 12px auto;width:fit-content;max-width:85%;background:var(--ph-soft);padding:8px 12px;border-radius:14px}
+.turn+.turn{margin-top:12px}
+.term{background:#14161b;color:#d8dbe2;border-radius:10px;padding:14px;font:12.5px/1.5 var(--mono);white-space:pre-wrap;overflow-x:auto}
+.term div{min-height:1.5em}
+.term .c{color:#e5a76b}.term .d{color:#7d8597}.term .q{color:#9aa4b8}.term .u{color:#8fd3ff}.term b{color:#fff}
+.term .box{color:#c9d1d9;background:#1d2027;display:block;padding:0 8px}
+</style>
+
+<style>
+.pick{background:var(--ph-bg);color:var(--ph-ink);border:1px solid var(--line);border-radius:16px;padding:16px;max-width:520px}
+.pick .hd{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--ph-soft);margin-bottom:8px}
+.pick .qq{font-weight:600;margin:0 0 12px}
+.pick .op{display:grid;grid-template-columns:22px 1fr;gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
+.pick .op i{width:18px;height:18px;border:2px solid var(--mute);border-radius:50%;margin-top:3px}
+.pick .op small{display:block;color:var(--mute);font-size:13.5px;line-height:1.4}
+.file{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font:12.5px/1.55 var(--mono);white-space:pre-wrap;margin:0}
+.file div{min-height:1.55em}
+</style>
+
+<style>
+.shell{--bg:#0f1117;--surface:#171a23;--surface-2:#1f2430;--border:#2c3344;--text:#e6e9ef;--muted:#9aa4b8;--accent:#5b9cf6;--ok:#3fb950;--warn:#d29922;--bad:#f85149;background:var(--bg);color:var(--text);padding:16px;border-radius:12px;display:grid;gap:14px;line-height:1.5;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:15px}
+.shell .sh-h,.shell section{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px}
+.shell .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.shell .meta{display:flex;flex-wrap:wrap;gap:7px;font:12px var(--mono);align-items:center}
+.shell .badge{padding:3px 8px;border-radius:5px;background:var(--surface-2);border:1px solid var(--border);color:var(--muted)}
+.shell .badge.mode{color:var(--accent);border-color:var(--accent);font-weight:700}
+.shell .tbtn{padding:4px 10px;border-radius:6px;background:var(--surface-2);border:1px solid var(--border);color:var(--muted);font:11px var(--mono);min-height:32px}
+.shell.show-trace .tbtn{background:rgba(91,156,246,.16);border-color:var(--accent);color:var(--accent);font-weight:700}
+.shell .tid{display:none;align-items:center;padding:2px 7px;border-radius:4px;background:rgba(91,156,246,.16);border:1px solid rgba(91,156,246,.45);color:var(--accent);font:700 11px var(--mono)}
+.shell.show-trace .tid{display:inline-flex}
+.shell .sec{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.shell h4{margin:0 0 10px;font-size:19px}
+.shell h5{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.shell .act{background:rgba(91,156,246,.1);border-left:4px solid var(--accent);padding:10px 12px;border-radius:6px}
+.shell .act strong{color:var(--accent);display:block;font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
+.shell .dw{background:#fff;color:#111827;border-radius:8px;padding:14px;overflow-x:auto}
+.shell .mermaid{white-space:pre}
+.offline .shell .dw{background:var(--surface-2);color:var(--text);font:12.5px var(--mono)}
+.shell table{width:100%;border-collapse:collapse;font-size:14px}
+.shell th,.shell td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+.shell th{color:var(--muted);font-size:12px;text-transform:uppercase}
+.shell .pill{display:inline-block;padding:2px 7px;border-radius:4px;font:600 11px var(--mono)}
+.shell .pill.ok{background:rgba(63,185,80,.15);color:var(--ok)}.shell .pill.warn{background:rgba(210,153,34,.15);color:var(--warn)}.shell .pill.bad{background:rgba(248,81,73,.15);color:var(--bad)}.shell .pill.rec{background:rgba(91,156,246,.2);color:var(--accent)}
+.shell .oc{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:30px 1fr;gap:10px;margin-bottom:8px}
+.shell .oc.rec{border-color:var(--accent)}
+.shell .ok2{width:28px;height:28px;border-radius:6px;background:var(--surface);border:1px solid var(--border);display:grid;place-items:center;font:700 14px var(--mono);color:var(--accent)}
+.shell pre{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:10px;font:12.5px var(--mono);margin:0}
+.qv{background:#fbfaf8;color:#1d1b19;border-radius:12px;padding:16px;font:15px/1.5 var(--sans)}
+.qv .qopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin:10px 0}
+.qv .qo{border:2px solid #e2ded8;border-radius:10px;padding:10px;background:#fff}
+.qv .qo.rec{border-color:var(--acc)}
+.qv .qo .ph{border-radius:8px;padding:10px;font-size:13.5px;margin-top:6px;--ph-bg:#fff;--ph-ink:#1f1e1d;--ph-soft:#f0eeea;color-scheme:light}
+.qv .qbtns{display:flex;gap:8px;flex-wrap:wrap}
+.qv .qbtns span{border:1px solid #cfc9c2;border-radius:8px;padding:7px 12px;font-size:14px}
+.qv .qbtns span.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+</style>
+
+<style>
+body.annot [data-part]{cursor:crosshair}
+.hov{outline:2px dashed var(--acc)!important;outline-offset:2px}
+.has-note{position:relative;box-shadow:inset 3px 0 0 var(--acc)}
+.has-note::after{content:attr(data-n);position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--acc);color:#fff;font:700 11px/20px var(--sans);text-align:center;z-index:2}
+.flash{animation:fl 1.4s}
+@keyframes fl{0%,60%{outline:3px solid var(--acc);outline-offset:3px}100%{outline-color:transparent}}
+.pop{position:fixed;z-index:50;width:min(380px,calc(100vw - 24px));background:var(--bg);border:2px solid var(--acc);border-radius:12px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.pop[hidden],.drawer[hidden]{display:none}
+.pop .ctx{font:12px/1.4 var(--mono);color:var(--mute);margin:0 0 8px;overflow-wrap:anywhere}
+.kinds{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.kinds button{border:1px solid var(--line);background:none;border-radius:99px;padding:5px 12px;min-height:34px;font-size:13px}
+.kinds button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.pop textarea,.drawer textarea{width:100%;min-height:96px;font:16px/1.45 var(--sans);padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);resize:vertical}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--line);background:none;border-radius:8px;padding:8px 14px;min-height:40px;font-size:14px}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.hint{margin-right:auto;font-size:12px;color:var(--mute)}
+.drawer{position:fixed;z-index:40;top:0;right:0;bottom:0;width:min(460px,100vw);background:var(--bg);border-left:1px solid var(--line);box-shadow:-10px 0 40px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.dh{padding:16px;border-bottom:1px solid var(--line)}
+.dh h2{font:800 30px/1 var(--head);margin:0 0 6px}
+.dh p{margin:0 0 10px;font-size:13px;color:var(--mute)}
+.dl{overflow-y:auto;padding:12px 16px;flex:1}
+.dl h3{font-size:14px;margin:16px 0 6px}
+.note{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--card)}
+.note.done{opacity:.55}
+.note .nm{font:12px/1.4 var(--mono);color:var(--mute);overflow-wrap:anywhere}
+.note .nt{margin:6px 0;white-space:pre-wrap}
+.note .row{justify-content:flex-start;margin-top:4px}
+.note .row .btn{padding:4px 10px;min-height:34px;font-size:13px}
+.kc{font:700 11px var(--sans);text-transform:none;background:var(--ink);color:var(--bg);padding:1px 7px;border-radius:99px;margin-right:6px}
+.empty{color:var(--mute)}
+</style>
+
+<div class="pop" id="pop" hidden role="dialog" aria-label="Write a note">
+  <p class="ctx" id="popCtx"></p>
+  <div class="kinds" id="popKinds"></div>
+  <textarea id="popText" placeholder="What should change here?"></textarea>
+  <div class="row"><span class="hint">Ctrl+Enter saves. Esc closes.</span><button class="btn" id="popCancel">Cancel</button><button class="btn p" id="popSave">Save note</button></div>
+</div>
+
+<aside class="drawer" id="drawer" hidden aria-label="Notes">
+  <div class="dh">
+    <h2>Notes</h2>
+    <p id="storeState">Loading notes…</p>
+    <div class="row" style="justify-content:flex-start"><button class="btn p" id="copyMd">Copy as markdown</button><button class="btn" id="closeNotes">Close</button></div>
+    <textarea id="copyBox" hidden readonly aria-label="Notes as markdown"></textarea>
+  </div>
+  <div class="dl" id="noteList"></div>
+</aside>
+
+<script src="surfaces.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>
