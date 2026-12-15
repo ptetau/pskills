@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pskills/probe/findings.schema.json",
-  "title": "Probe findings",
-  "description": "Machine-readable output of the /probe exploratory-testing skill: the app under test, when the run happened, and every recorded finding.",
+  "$id": "https://pskills/explore-test/findings.schema.json",
+  "title": "Explore-test findings",
+  "description": "Machine-readable output of the /explore-test exploratory-testing skill: the app under test, when the run happened, and every recorded finding.",
   "type": "object",
   "additionalProperties": false,
   "required": ["app", "generatedAt", "findings"],

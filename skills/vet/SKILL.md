@@ -515,7 +515,7 @@ Judges on a different model or with a different batch setting give different sco
 - Run agents are Workflow subagents with an instruction to follow the SKILL.md. Run
   agents are not new `claude` sessions. Thus, a run is close to real use, but not
   identical to how the harness loads a skill.
-- Skills that start their own Workflow (for example `/probe` and `/vet`) cannot run in a
+- Skills that start their own Workflow (for example `/explore-test` and `/vet`) cannot run in a
   run agent, because workflows do not nest. The runs of these skills report the status
   `blocked`.
 - Skills that need a running app, a connector, or a binary that the environment does

@@ -22,7 +22,7 @@ and the answer first.
 | Turn a spec into code, with a light harness | `slice` | [plugins/slice/README.md](plugins/slice/README.md) |
 | Find contradictions in a text | `/argue` | [skills/argue/README.md](skills/argue/README.md) |
 | Rewrite a text to the writing guidelines | `/improve-writing` | [skills/improve-writing/README.md](skills/improve-writing/README.md) |
-| Hunt for bugs in a running app | `/probe` | [skills/probe/README.md](skills/probe/README.md) |
+| Hunt for bugs in a running app | `/explore-test` | [skills/explore-test/README.md](skills/explore-test/README.md) |
 | Find the functions that are hard to read, in a program or a change | `/codescore` | [skills/codescore/README.md](skills/codescore/README.md) |
 | Keep a short backlog of issues for the worst code of a repository | `/code-triage` | [skills/code-triage/README.md](skills/code-triage/README.md) |
 | Review a pull request by risk, and gate its merge | `/risk-review` | [skills/risk-review/README.md](skills/risk-review/README.md) |

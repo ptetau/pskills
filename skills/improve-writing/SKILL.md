@@ -179,7 +179,7 @@ compare the two results.
    Find the change in the text that caused the regression. Correct that text. Then run
    `/vet` on the rewrite again.
 
-`/vet` cannot run a skill that starts its own Workflow, for example `/probe` and `/vet`.
+`/vet` cannot run a skill that starts its own Workflow, for example `/explore-test` and `/vet`.
 For such a skill, the behaviour inventory is the only check. Write this limit in the
 report.
 

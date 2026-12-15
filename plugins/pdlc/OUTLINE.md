@@ -406,7 +406,7 @@ pdlc.
 If you cannot test an acceptance check automatically, the change spec marks that
 acceptance check `manual check`. You confirm the manual check when you approve the merge.
 
-You can run `/probe` as an extra exploratory pass. In v1, `/probe` is optional.
+You can run `/explore-test` as an extra exploratory pass. In v1, `/explore-test` is optional.
 
 ---
 
@@ -436,7 +436,7 @@ pdlc communicates with the outside world only through **ports**.
 | review | examine a diff independently against its change spec | the `reviewer` agent | `/code-review`, `/security-review` |
 | delivery | branch, commit, open a PR, and block the merge until verified | git and GitHub PRs | local git only |
 | tracker | show the state of pdlc on a board | none (pdlc supplies `tracker-github-projects` and `tracker-linear`) | Jira |
-| explore | examine the running app for surprises (optional) | `/probe` | none planned |
+| explore | examine the running app for surprises (optional) | `/explore-test` | none planned |
 
 **Not ports:** the spec files, the IDs, and the statuses. Traceability needs these items
 to be the same in each project. Thus, these items are part of the core.
@@ -593,7 +593,7 @@ pdlc is a Claude Code plugin. You call its skills as `/pdlc:<name>`.
 | `dashboard` | Optional. After it asks you, installs a `dashboard-builder` agent and a CLAUDE.md rule for a live status page. |
 
 `ready`, `build`, and `verify` are simplified versions of `/quiz` and `/argue`,
-`/quiz-plan-execute`, and `/probe`, in that order. These three skills keep the ideas, and
+`/quiz-plan-execute`, and `/explore-test`, in that order. These three skills keep the ideas, and
 remove all the parts that pdlc does not need.
 
 Each skill is declarative. After its front matter, a `SKILL.md` has a title and four

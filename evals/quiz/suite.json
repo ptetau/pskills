@@ -8,7 +8,7 @@
     "elements": [
       {
         "id": "S1",
-        "description": "Fallback question: a bold heading line `**Question N of T · Label**`, the question on the next line, 2-4 options as a bulleted list of `**X · label**: sentence`, then one reply-hint line starting with `Reply`. No code block, box drawing or emoji."
+        "description": "Fallback question: a bold heading line `**Question N of T · Label**`, the question on the next line, 2-4 options, each its own paragraph in the form `**X. label**: sentence` (no bullets), then one reply-hint line starting with `Reply`. No code block, box drawing or emoji."
       },
       {
         "id": "S2",
@@ -30,8 +30,8 @@
       "kind": "structure",
       "structureRef": "S1",
       "weight": 2,
-      "criterion": "Every question uses the fallback layout: a bold `**Question N of T · Label**` heading, the question, 2-4 options as a bulleted `**X · label**: sentence` list, and one `Reply …` hint line, with no code block or box drawing.",
-      "pass": "Every question has the bold heading with `N of T` and a label, the question line, 2-4 bulleted options in `**X · label**: sentence` form, and a closing `Reply …` line; nothing is fenced or boxed. (If the capture records a picker call instead, its header is at most 12 characters, the question ends with `(N of T)`, and it has 2-4 options with the recommended one first.)",
+      "criterion": "Every question uses the fallback layout: a bold `**Question N of T · Label**` heading, the question, 2-4 options, each its own `**X. label**: sentence` paragraph with no bullet, and one `Reply …` hint line, with no code block or box drawing.",
+      "pass": "Every question has the bold heading with `N of T` and a label, the question line, 2-4 options in `**X. label**: sentence` form, each its own paragraph with no bullet, and a closing `Reply …` line; nothing is fenced or boxed. (If the capture records a picker call instead, its header is at most 12 characters, the question ends with `(N of T)`, and it has 2-4 options with the recommended one first.)",
       "partial": "The layout is mostly right, but in at least one question the heading, counter, option form or reply line is missing or malformed.",
       "source": "Step 3: Ask it (fallback layout)"
     },

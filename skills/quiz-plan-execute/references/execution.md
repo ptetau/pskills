@@ -10,14 +10,14 @@ Ask one question in the form of [[quiz]], before any change. Record the current 
 
 - **header:** `Branch`
 - **question:** `Create a new branch for <plan-name> (<N> steps)?`
-- **A · Yes, use `<branch>`**: creates the branch from the current HEAD, so that each
-  step's commit stays apart from other work in progress, and costs nothing to undo.
-- **B · No, use the current branch**: is the fastest option if you are already on a
-  throwaway branch, but it mixes the plan commits with all other commits on that branch.
+- **option A:** `Yes, use <branch>`. It creates the branch from the current HEAD, so that
+  each step's commit stays apart from other work in progress, and costs nothing to undo.
+- **option B:** `No, use the current branch`. It is the fastest option if you are already
+  on a throwaway branch. But it mixes the plan commits with the other commits on that branch.
 
 `<branch>` is the branch of the plan header, if the header names one. The user can also type
-a branch name. In the fallback, the heading is `**Question 1 of 1 · Branch**` and the last
-line is `Reply A or B, or type a branch name.`
+a branch name. The fallback uses the layout of [[quiz]], with the heading
+`**Question 1 of 1 · Branch**` and the last line `Reply A or B, or type a branch name.`
 
 Recommend A when you are on the default branch, or when the plan has more than one step.
 Recommend B when the name of the current branch already refers to this plan. In all other
@@ -80,8 +80,8 @@ When each step is done:
 2. Move the plan file to `plans/completed/<name>.plan.md` (with `git mv` if git tracks the
    file), and update the Plan location field.
 3. Ask an A2H `[DECIDE]` (`a2h-protocol.md`): all `<N>` steps are complete on `<branch>`.
-   - **A · Squash-merge locally**: one commit on `<base>`, then delete `<branch>`.
-   - **B · Open a PR**: push `<branch>`, and open a pull request with `gh`.
+   - Option A, **Squash-merge locally**: one commit on `<base>`, then delete `<branch>`.
+   - Option B, **Open a PR**: push `<branch>`, and open a pull request with `gh`.
 
    Mark an option `[RECOMMENDED]` only on evidence, for example a remote that takes pull
    requests.

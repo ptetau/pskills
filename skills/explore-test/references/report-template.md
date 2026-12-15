@@ -1,6 +1,6 @@
-# Probe Report: [app]
+# Exploratory Test Report: [app]
 
-*(schema: `app`, `generatedAt` — from `probe-findings.json`)*
+*(schema: `app`, `generatedAt` — from `explore-test-findings.json`)*
 
 **App:** `[app — name or path of the application that was probed]`
 **Generated:** `[generatedAt — ISO-8601 timestamp of when this run completed]`
@@ -97,6 +97,6 @@ broken.")*
 
 ## Appendix: machine-readable findings
 
-The structured twin of this report is `probe-findings.json`. This file validates against
-`probe/references/findings.schema.json`. Each finding above corresponds 1:1 to an entry
-in the `findings` array of `probe-findings.json`.
+The structured twin of this report is `explore-test-findings.json`. This file validates against
+`explore-test/references/findings.schema.json`. Each finding above corresponds 1:1 to an entry
+in the `findings` array of `explore-test-findings.json`.

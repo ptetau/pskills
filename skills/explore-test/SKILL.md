@@ -1,5 +1,5 @@
 ---
-name: probe
+name: explore-test
 description: >
   Autonomous exploratory tester for a running application. Reads the docs and specs, the
   commit history, and the code modules, and makes an app map. Then identifies the
@@ -8,37 +8,37 @@ description: >
   running app live in a non-destructive way. The agent records surprises and bugs with
   repro steps and evidence. An adversarial verify pass removes the false positives.
   Then the skill writes a Markdown report, ranked by severity, and a machine-readable
-  JSON file of findings. Use when the user says "/probe", asks for an "exploratory
+  JSON file of findings. Use when the user says "/explore-test" or "/probe" (the old name), asks for an "exploratory
   test", wants to "hunt for bugs", or says "probe the app". Also use when the user wants
   an autonomous bug hunt against a running app instead of a manual code read.
 ---
 
-# Probe: Exploratory Tester
+# Explore-test: Exploratory Tester
 
 ## Purpose
 
-`/probe` is an autonomous exploratory tester. At this time, to find bugs in an
+`/explore-test` is an autonomous exploratory tester. At this time, to find bugs in an
 unfamiliar app, a person reads the code by hand. Then the person clicks around and hopes
-for luck. `probe` does these four steps instead:
+for luck. `explore-test` does these four steps instead:
 
-1. `probe` reads the docs and specs, the commit history, and the code. From these
-   sources, `probe` makes an app map and identifies the real user-facing feature flows.
-2. `probe` starts a **flow × dimension** matrix of probe agents (a fan-out), with one
+1. `explore-test` reads the docs and specs, the commit history, and the code. From these
+   sources, `explore-test` makes an app map and identifies the real user-facing feature flows.
+2. `explore-test` starts a **flow × dimension** matrix of probe agents (a fan-out), with one
    agent for each (flow, dimension) cell. Each agent first examines the related code
    statically. Then the agent drives the running app live to show that a hypothesis is
    true or false. All the work is **read-only**.
-3. `probe` examines each raw finding again, as an adversary, and drops the false
+3. `explore-test` examines each raw finding again, as an adversary, and drops the false
    positives.
-4. `probe` writes a human report, ranked by severity, and a machine-readable file of
+4. `explore-test` writes a human report, ranked by severity, and a machine-readable file of
    findings.
 
-`probe` uses the pattern of [[deep-research]]: fan-out, adversarial verify, and cited
-synthesis. But `probe` applies the pattern to the behaviour of an application, not to web
+`explore-test` uses the pattern of [[deep-research]]: fan-out, adversarial verify, and cited
+synthesis. But `explore-test` applies the pattern to the behaviour of an application, not to web
 sources. The pattern has these three parts:
 
 - Many narrow probes, each with a forced schema, instead of one broad pass.
 - An adversarial check of each result before the skill trusts the result.
-- One cited artifact at the end. In `probe`, `repro` and `evidence` replace the
+- One cited artifact at the end. In `explore-test`, `repro` and `evidence` replace the
   citations.
 
 ## Writing
@@ -48,9 +48,9 @@ user, each question, and each file that this skill writes.
 
 ## When to Use This Skill
 
-Use `/probe` in these conditions:
+Use `/explore-test` in these conditions:
 
-- The user says `/probe`, "exploratory test this", "hunt for bugs", or "probe the app".
+- The user says `/explore-test`, "exploratory test this", "hunt for bugs", or "probe the app".
 - There is a running or runnable application: a web app, an API, or a CLI. There are
   also specs, docs, or a code history that tell the intended behaviour of the
   application.
@@ -58,14 +58,14 @@ Use `/probe` in these conditions:
   dimensions (functional, robustness, security, perf, a11y, ux). The user does not want
   to examine one known issue deeply.
 
-Do **not** use `/probe` in these conditions:
+Do **not** use `/explore-test` in these conditions:
 
 - There is no way to run or drive the app (a pure static review). For a static review,
   read the code by hand, or use `/code-review`.
 - The user wants only a security audit. Prefer `security-review`. You can then use
-  `/probe` after `security-review` for broader coverage.
+  `/explore-test` after `security-review` for broader coverage.
 - To continue the work, the skill must do an action that is more than passive
-  observation. `probe` does not do a destructive action to get more coverage, at any
+  observation. `explore-test` does not do a destructive action to get more coverage, at any
   time. Read the guarantee below.
 
 ## The Read-Only Guarantee
@@ -140,7 +140,7 @@ only this fan-out shape:
 
 ```js
 export const meta = {
-  name: 'probe-run',
+  name: 'explore-test-run',
   description: 'Fan out a flow x dimension matrix of read-only probe agents',
   phases: [{ title: 'Probe', detail: 'one agent per flow x dimension cell' }],
 }
@@ -232,40 +232,40 @@ Goal: make one human report and one machine-readable file from the verified find
 1. Give each finding a stable `id` (`F-001`, `F-002`, …).
 2. Sort the findings by `severity` (`critical` → `high` → `medium` → `low`). In each
    tier, group the findings by `dimension`.
-3. Render `probe-report.md` from `references/report-template.md`. Write these parts:
+3. Render `explore-test-report.md` from `references/report-template.md`. Write these parts:
    - The App Summary, from Phase 1.
    - The Coverage Matrix: the flows × dimensions that the run actually probed.
    - Each finding block.
    - The "Surprises vs Docs/Specs" section. This section gives the findings where the
      observed behaviour contradicted the docs/specs that you read in Phase 1. These
      findings are different from ordinary bugs.
-4. Write `probe-findings.json` (`{ app, generatedAt, coverage, findings[] }`). Make
-   sure that `probe-findings.json` validates against `references/findings.schema.json`.
-   Each finding in the report must match an entry in `probe-findings.json`. Each entry
-   in `probe-findings.json` must match a finding in the report.
+4. Write `explore-test-findings.json` (`{ app, generatedAt, coverage, findings[] }`). Make
+   sure that `explore-test-findings.json` validates against `references/findings.schema.json`.
+   Each finding in the report must match an entry in `explore-test-findings.json`. Each entry
+   in `explore-test-findings.json` must match a finding in the report.
 5. Reply as an A2H `[INFORM]` of five lines or fewer (rule G1, contract files). Give the
    counts by severity and the worst finding. Also give the count that the verify pass
-   removed, and the path of `probe-report.md`. If the protocol is not in your context, read
+   removed, and the path of `explore-test-report.md`. If the protocol is not in your context, read
    `references/a2h-protocol.md`.
 
 ## References
 
 - `references/report-template.md`: the shape of the human report that Phase 4 completes.
-- `references/findings.schema.json`: the JSON Schema that `probe-findings.json` must
+- `references/findings.schema.json`: the JSON Schema that `explore-test-findings.json` must
   validate against. This schema is also the contract for the `schema` option of each
   probe agent.
 
 ## Example
 
 ```
-/probe the staging checkout flow at https://staging.example.com
+/explore-test the staging checkout flow at https://staging.example.com
 ```
 
-`probe` reads the docs and the recent commits of the repo. Then `probe` maps
-`checkout`, `sign-up`, and `apply-discount-code` as feature flows. `probe` starts 18
+`explore-test` reads the docs and the recent commits of the repo. Then `explore-test` maps
+`checkout`, `sign-up`, and `apply-discount-code` as feature flows. `explore-test` starts 18
 read-only probe agents (3 flows × 6 dimensions) against staging. The verify pass
-examines the 5 raw findings and keeps 3 confirmed findings. Then `probe` writes
-`probe-report.md` (3 ranked findings, with repro and evidence) and `probe-findings.json`
+examines the 5 raw findings and keeps 3 confirmed findings. Then `explore-test` writes
+`explore-test-report.md` (3 ranked findings, with repro and evidence) and `explore-test-findings.json`
 next to the report.
 
 ## Notes

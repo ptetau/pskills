@@ -9,7 +9,7 @@
       "name": "pskills",
       "source": "./",
       "strict": false,
-      "description": "The standalone pskills skills: quiz, quiz-visual, quiz-plan, quiz-plan-execute, decompose, blueprint, argue, improve-writing, probe, codescore, code-triage, risk-review, soft-ui, and vet.",
+      "description": "The standalone pskills skills: quiz, quiz-visual, quiz-plan, quiz-plan-execute, decompose, blueprint, argue, improve-writing, explore-test, codescore, code-triage, risk-review, soft-ui, and vet.",
       "skills": [
         "./skills/argue",
         "./skills/blueprint",
@@ -17,7 +17,7 @@
         "./skills/codescore",
         "./skills/decompose",
         "./skills/improve-writing",
-        "./skills/probe",
+        "./skills/explore-test",
         "./skills/quiz",
         "./skills/quiz-plan",
         "./skills/quiz-plan-execute",

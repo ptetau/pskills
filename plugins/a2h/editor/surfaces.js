@@ -431,14 +431,14 @@ window.A2H_SURFACES = [
         {label: 'Report', md: '`evals/quiz/report.md`'}
       ]}
     ]},
-  {group: 'skills', id: 'skill-probe', title: '/probe', source: 'skills/probe/SKILL.md Phase 4 step 5',
+  {group: 'skills', id: 'skill-probe', title: '/explore-test', source: 'skills/explore-test/SKILL.md Phase 4 step 5',
     what: 'An [INFORM] of five lines or fewer (G1). Counts by severity, the worst finding, and the path.',
     type: 'chat', blocks: [
-      {anchor: '[workshop-jj-portal | main | probe]'},
+      {anchor: '[workshop-jj-portal | main | explore-test]'},
       {lead: 'INFORM', md: '7 findings: 1 high, 3 medium, 3 low. The verify pass removed 2.'},
       {action: 'None.'},
       {md: 'Worst: a member can book a class after the cut-off time.'},
-      {code: ['probe-report.md']}
+      {code: ['explore-test-report.md']}
     ]},
   {group: 'skills', id: 'skill-improve-writing', title: '/improve-writing', source: 'skills/improve-writing/SKILL.md Phase 5',
     what: 'The report table of a rewrite. "not measured" when /vet did not run.',

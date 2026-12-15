@@ -21,12 +21,14 @@ when something that the user said points to that option.
 > **Question 1 of 3 · Audience**
 > Who is the primary audience for this dashboard?
 >
-> - **A · Engineers**: shows raw, dense metrics with no extra text, but it is hard for
->   anyone outside the team to read.
-> - **B · Managers**: shows trends and status instead of raw numbers, but it hides the
->   detail that on-call staff need.
-> - **C · Both**: gives an overview with a drill-down toggle, but it takes more work to
->   build.
+> **A. Engineers**: shows raw, dense metrics with no extra text, but it is hard for
+> anyone outside the team to read.
+>
+> **B. Managers**: shows trends and status instead of raw numbers, but it hides the
+> detail that on-call staff need.
+>
+> **C. Both**: gives an overview with a drill-down toggle, but it takes more work to
+> build.
 >
 > Reply A, B, or C. You can add a note, for example `B, keep it short`.
 
