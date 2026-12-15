@@ -237,11 +237,12 @@ async function drop(id) {
 function toLocal(why) { st.mode = 'local'; stateLine(); if (why) $('#storeState').textContent = why + ' ' + $('#storeState').textContent; store.set('notes', st.notes); }
 async function connect() {
   setNotes(store.get('notes', []));
-  if (!window.claude || !window.claude.use) { toLocal(); return; }
   st.mode = 'wait'; stateLine();
+  const c = await getClaude();
+  if (!c) { toLocal(); return; }
   const timer = setTimeout(() => { if (st.mode === 'wait') toLocal('The artifact store did not answer.'); }, 10000);
   let db = null;
-  try { db = await window.claude.use('db'); } catch (e) { db = null; }
+  try { db = await c.use('db'); } catch (e) { db = null; }
   if (!db) { clearTimeout(timer); toLocal(); return; }
   st.db = db;
   db.collection('notes').onSnapshot(snap => {
@@ -312,21 +313,31 @@ function asMarkdown() {
 }
 
 // ───────── dictation: a mic in the note box, and dictation mode
-let dict = null, dictFor = null;
+let dict = null, dictFor = null, dictNA = '';
+const NA_VIEW = 'Dictation is not offered in this view. It works on claude.ai in Chrome or Edge, and in the main window of the Claude desktop app. It does not work in Safari, Firefox, or the mobile apps.';
+async function getClaude() {
+  for (let i = 0; i < 50; i++) { if (window.claude && window.claude.use) return window.claude; await new Promise(r => setTimeout(r, 200)); }
+  return null;
+}
+function tellNA(where) {
+  const msg = dictNA || 'Dictation is still starting. Try again in a moment.';
+  if (where === 'pop') { $('#popPartial').textContent = msg; return; }
+  const f = $('#floatcap'); f.hidden = false; f.textContent = msg; setTimeout(() => { if (!dm.on) f.hidden = true; }, 7000);
+}
 const dm = {on: false, note: null, el: null, buf: '', partial: '', timer: 0, caps: new Map()};
 function dictMsg(code) {
   return code === 'not_granted' ? 'Dictation is off for this page. You can still type.'
     : code === 'dismissed' ? 'Dictation needs your yes. Click the mic again to be asked.'
     : code === 'rate_limited' ? 'Dictation is busy. Try again in a moment.'
-    : code === 'unavailable' ? 'Dictation is not available here. You can still type.'
+    : code === 'unavailable' ? NA_VIEW
     : code === 'time_limit' ? 'Dictation stops after 60 minutes. Start it again to go on.'
     : !code || code === 'stopped' || code === 'viewer_stopped' || code === 'hidden' ? '' : 'Dictation stopped because of an error.';
 }
 async function initDictation() {
-  if (!window.claude || !window.claude.use) return;
-  try { dict = await window.claude.use('dictation'); } catch (e) { dict = null; }
-  if (!dict) return;
-  document.body.classList.add('can-dictate');
+  const c = await getClaude();
+  if (!c) { dictNA = 'This copy of the page runs outside Claude, so dictation is off. Open the published artifact to use it.'; markNA(); return; }
+  try { dict = await c.use('dictation'); } catch (e) { dict = null; }
+  if (!dict) { dictNA = NA_VIEW; markNA(); return; }
   dict.onPartial(({text}) => {
     if (dictFor === 'pop') $('#popPartial').textContent = text;
     else if (dictFor === 'mode') { dm.partial = text; drawCap(); }
@@ -342,8 +353,9 @@ async function initDictation() {
     dictFor = null; controls();
   });
 }
+function markNA() { document.querySelectorAll('.dictate').forEach(b => { b.classList.add('na'); b.title = dictNA; }); }
 function toggleMode() {
-  if (!dict) return;
+  if (!dict) { tellNA('bar'); return; }
   if (dm.on) { dict.stop().catch(() => {}).then(() => endMode('')); return; }
   if (dictFor === 'pop') dict.stop().catch(() => {});
   if (!$('#pop').hidden) closePop();
@@ -459,7 +471,8 @@ $('#popKinds').addEventListener('click', e => {
 });
 $('#popSave').addEventListener('click', commitPop);
 $('#popMic').addEventListener('click', () => {
-  if (!dict || dm.on) return;
+  if (!dict) { tellNA('pop'); return; }
+  if (dm.on) return;
   if (dictFor === 'pop') { dict.stop().catch(() => {}); return; }
   dictFor = 'pop'; controls();
   dict.start().catch(err => { dictFor = null; controls(); $('#popPartial').textContent = dictMsg(err.code); });
