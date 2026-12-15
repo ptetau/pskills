@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A2H editor</title>
-<meta name="claude:search" content="An editor that shows every screen of the A2H agent-to-human reply protocol: chat turns on a phone and in a terminal, the app picker, the feedback flow, the HTML report pages, and the reply formats of each skill. A person switches option layouts and trace IDs on and off, and queues notes on any block by typing or by voice. In dictation mode, each click anchors the spoken note to that block. The queue copies as markdown. Looks like a style guide or a design review board.">
+<meta name="claude:search" content="An editor that shows every screen of the A2H agent-to-human reply protocol: chat turns on a phone and in a terminal, the app picker, the feedback flow, the HTML report pages, and the reply formats of each skill. A person switches option layouts, anchor styles and page trace IDs, and queues notes on any block by typing or by voice. In dictation mode, each click anchors the spoken note to that block. The queue copies as markdown. Looks like a style guide or a design review board.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&family=Sofia+Sans+Condensed:wght@800&display=swap">
 <style>
@@ -63,7 +63,7 @@ button:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid va
 <div class="bar">
   <div class="wrap">
     <div class="ctl"><span>Option layout</span><div class="seg" id="layout"></div></div>
-    <div class="ctl"><span>Chat IDs</span><button class="tog" id="chatIds" aria-pressed="false">Off</button></div>
+    <div class="ctl"><span>Anchor</span><div class="seg" id="anchor"></div></div>
     <div class="ctl"><span>Page IDs</span><button class="tog" id="pageIds" aria-pressed="false">Off</button></div>
     <button class="tog main" id="annot" aria-pressed="false">Annotate: off</button>
     <button class="tog main dictate" id="dmode" aria-pressed="false" title="Talk, and click the block that each note is about"><span class="mic"></span><span id="dmodeLabel">Dictation mode</span> <small class="beta">beta</small></button>

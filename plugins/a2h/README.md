@@ -2,7 +2,8 @@
 
 A2H (agent-to-human) is a protocol for how an agent talks to you. The protocol makes each
 reply quick to read, quick to check, and quick to answer. This plugin loads the protocol
-into each Claude Code session, and gives five skills that write HTML pages.
+into each Claude Code session. It gives five skills that write HTML pages, and an editor
+for the A2H screens.
 
 This page is for persons. The text for agents is [PROTOCOL.md](PROTOCOL.md).
 
@@ -18,7 +19,10 @@ This page is for persons. The text for agents is [PROTOCOL.md](PROTOCOL.md).
   text, so that you can check the shape first.
 - **The agent shows little code.** You see code only in a review (the changed interfaces)
   and in language work (the grammar and the examples).
-- **Each block has a trace ID.** To give feedback on a block, quote its ID in the chat.
+- **Each block of a page has a trace ID.** To give feedback on a block, quote its ID in the
+  chat. A chat reply has no IDs: you quote its words or an option letter.
+- **An editor shows each screen.** Run `/a2h:edit` to see each A2H screen, and to queue
+  notes that change the protocol.
 - **The agent learns.** The agent can save a change that you ask for as a rule for all
   later sessions.
 
@@ -50,7 +54,7 @@ person who opens the repository gets the plugin.
 ### Claude Cowork
 
 In Cowork, add the marketplace `ptetau/pskills`, then install `a2h`. If Cowork does not
-run the hook of the plugin, the five skills still work. Each skill reads `PROTOCOL.md`
+run the hook of the plugin, the skills still work. Each skill reads `PROTOCOL.md`
 when the protocol is not in the context.
 
 ### Other agents
@@ -85,29 +89,34 @@ these parts, in this order:
 
 1. The anchor: `[repository | branch | mode]`, in a maximum of 40 characters. The anchor
    tells you which project the reply is about. The agent shortens a long name with `…`.
-2. The type of the turn in bold, then one sentence that gives the answer.
-3. A bold **Action Needed** line with the shortest answer that you can type, for example
+2. The type of the turn in bold capitals, then one sentence that gives the answer.
+3. The details, for example the context, as a short list. Each item starts with a bold
+   label.
+4. A bold **Action Needed** line with the shortest answer that you can type, for example
    "Reply A, B, or C".
-4. The details, as a short list. Each item starts with a bold label. Each option is one
-   item, with its letter, its reason, and its trade-off.
+5. The options. Each option is its own paragraph, with its letter, its reason, and its
+   trade-off. The options are not in the list, so they stand apart from the details.
 
 A reply has a maximum of 15 lines and 150 words. A reply of that length fills one screen
 of a phone. The agent does not use headings, nested lists, emoji, or tables of more than two
 columns, because these items break on a narrow screen. A long command or path goes in a
-code block, with short lines. A trace ID, for example `[O01]` (the first option), comes at
-the end of its block.
+code block, with short lines. A chat reply has no trace IDs. To answer, you type an option
+letter or quote the words.
 
 An example of a reply:
 
 ```
 [pskills | ccr-84a0…hwv6dd | build]
 
-**[DECIDE]** The spec does not give the cache location.
+**DECIDE** The spec does not give the cache location.
+
+- **Context:** a restart happens about once a week.
 
 **Action Needed:** Reply A or B.
 
-- **A. Memory** [RECOMMENDED]: no new service. A restart empties the cache. [O01]
-- **B. Redis:** the cache stays after a restart. You must operate one more service. [O02]
+**A. Memory** [RECOMMENDED]: no new service. A restart empties the cache.
+
+**B. Redis:** the cache stays after a restart. You must operate one more service.
 ```
 
 ## When you get an HTML page
@@ -140,7 +149,6 @@ in the header, or press `I`. Then click an ID to copy the ID.
 | `O01` | A decision option |
 | `R01` | A risk, or a hypothesis that the agent ruled out |
 | `X01` | A code slice (review and language work only) |
-| `M01` | A block in a chat reply |
 
 To give feedback, quote the ID, for example `O01: option B costs too much`. The agent then
 does these steps:
@@ -186,6 +194,7 @@ protocol.
 | `/a2h:debug` | A root-cause report, with the causal chain and a table of the hypotheses that the agent ruled out |
 | `/a2h:lang` | A language or DSL spec, with the grammar, the AST shapes, and valid and invalid examples |
 | `/a2h:learn` | An explanation of a concept, compared to systems that you know |
+| `/a2h:edit` | Opens the editor, reads your queue of notes, and changes the protocol to match |
 
 ## Files
 
@@ -194,7 +203,7 @@ protocol.
 | `PROTOCOL.md` | The protocol, for agents. The hook loads this file into each session. |
 | `overrides.md` | The seed of your learned preferences |
 | `templates/artifact-shell.html` | The base of each HTML page |
-| `skills/` | The five skills |
+| `skills/` | The six skills |
 | `hooks/session_start.py` | The hook that loads the protocol and your preferences |
 | `bin/install.py` | The installer for other agents |
 | `editor/` | The editor page and the data of each screen |
@@ -203,8 +212,8 @@ protocol.
 
 `editor/index.html` shows each A2H screen on one page. The page shows the chat turns on a
 phone and in a terminal. It also shows the feedback flow, the picker, the five page modes,
-and the replies of each skill. You can compare option layouts, and show or hide the trace
-IDs.
+and the replies of each skill. You can compare option layouts and anchor styles, and show
+or hide the trace IDs of the pages.
 
 Click **Annotate**, then click a block to write a note. Each note goes into a queue, so
 you send all the notes together. The published artifact saves the queue. A local copy saves

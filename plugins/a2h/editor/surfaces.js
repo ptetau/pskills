@@ -10,7 +10,7 @@
 //   {md:'text'}                -> a paragraph or a raw markdown block (tables, echoes)
 window.A2H_GROUPS = [
   {id: 'chat', title: 'Chat turns', blurb: 'Tier A replies. Each turn type, as a phone shows it and as a terminal shows it.'},
-  {id: 'flow', title: 'Feedback and IDs', blurb: 'How you quote a block, how the agent saves a rule, and the proposed "ids on" switch.'},
+  {id: 'flow', title: 'Feedback', blurb: 'How you give feedback on one reply, and how the agent saves it as a rule. To change A2H for all replies, use this editor (/a2h:edit).'},
   {id: 'picker', title: 'Picker', blurb: 'Rule G3 (native picker): a [DECIDE] in the app picker.'},
   {id: 'pages', title: 'Pages', blurb: 'Tier B pages from the five /a2h skills, on the artifact shell. Press Trace IDs in a page header, or use the page ID switch at the top.'},
   {id: 'skills', title: 'Skills', blurb: 'The pskills skills that carry a copy of the protocol, and the A2H overrides that each skill adds.'}
@@ -18,92 +18,92 @@ window.A2H_GROUPS = [
 
 window.A2H_SURFACES = [
   // ───────────────────────── Chat turns
-  {group: 'chat', id: 'chat-authorize', title: '[AUTHORIZE]', source: 'PROTOCOL.md §1 Turn types, §2 Tier A',
+  {group: 'chat', id: 'chat-authorize', title: 'AUTHORIZE', source: 'PROTOCOL.md §1 Turn types, §2 Tier A',
     what: 'An action that cannot be undone. The exact command, what it changes, if it can be undone, and a yes or no.',
     type: 'chat', blocks: [
       {anchor: '[pskills | a2h-editor | build]'},
       {lead: 'AUTHORIZE', md: 'I want to force push 3 rewritten commits to a2h-editor.'},
       {action: 'Reply yes or no.'},
       {items: [
-        {label: 'Changes', md: 'The remote branch loses the 3 old commits.', id: 'M01'},
-        {label: 'Undo', md: 'Possible for 90 days, from the reflog on this machine.', id: 'M02'}
+        {label: 'Changes', md: 'The remote branch loses the 3 old commits.'},
+        {label: 'Undo', md: 'Possible for 90 days, from the reflog on this machine.'}
       ]},
       {code: ['git push --force-with-lease \\', '  origin a2h-editor']}
     ]},
-  {group: 'chat', id: 'chat-decide', title: '[DECIDE]', source: 'PROTOCOL.md §1 Turn types, §2 Tier A, §7 G2',
+  {group: 'chat', id: 'chat-decide', title: 'DECIDE', source: 'PROTOCOL.md §1 Turn types, §2 Tier A, §7 G2',
     what: 'A spec that is not clear, or a design with trade-offs. 2 or 3 lettered options, each with a reason, and [RECOMMENDED] only on evidence.',
     type: 'chat', blocks: [
       {anchor: '[pskills | a2h-editor | build]'},
       {lead: 'DECIDE', md: 'The spec does not give the cache location.'},
-      {action: 'Reply A or B.'},
       {items: [
-        {label: 'Context', md: 'The editor reloads notes on each visit, so a cache saves one read.', id: 'M01'}
+        {label: 'Context', md: 'The editor reloads notes on each visit, so a cache saves one read.'}
       ]},
+      {action: 'Reply A or B.'},
       {options: [
-        {k: 'A', name: 'Memory', rec: true, why: 'no new service. A restart empties the cache.', id: 'O01'},
-        {k: 'B', name: 'Redis', why: 'the cache stays after a restart. You must operate one more service.', id: 'O02'}
+        {k: 'A', name: 'Memory', rec: true, why: 'no new service. A restart empties the cache.'},
+        {k: 'B', name: 'Redis', why: 'the cache stays after a restart. You must operate one more service.'}
       ]}
     ]},
-  {group: 'chat', id: 'chat-collect', title: '[COLLECT]', source: 'PROTOCOL.md §1 Turn types, §2 Tier A',
+  {group: 'chat', id: 'chat-collect', title: 'COLLECT', source: 'PROTOCOL.md §1 Turn types, §2 Tier A',
     what: 'A missing input, key, or limit. Each missing input, and why the work cannot continue without it.',
     type: 'chat', blocks: [
       {anchor: '[ai-accounting | 1099-prep | build]'},
       {lead: 'COLLECT', md: 'I need two inputs before I can call the Xero API.'},
       {action: 'Paste the client ID, then name the org.'},
       {items: [
-        {label: 'Client ID', md: 'the OAuth app sends it with each token request.', id: 'M01'},
-        {label: 'Test org', md: 'the first sync writes contacts, so it must not be a live org.', id: 'M02'}
+        {label: 'Client ID', md: 'the OAuth app sends it with each token request.'},
+        {label: 'Test org', md: 'the first sync writes contacts, so it must not be a live org.'}
       ]}
     ]},
-  {group: 'chat', id: 'chat-inform', title: '[INFORM]', source: 'PROTOCOL.md §1 Turn types, §2 Tier A',
+  {group: 'chat', id: 'chat-inform', title: 'INFORM', source: 'PROTOCOL.md §1 Turn types, §2 Tier A',
     what: 'A status or a result. The result, the proof, and each open problem.',
     type: 'chat', blocks: [
       {anchor: '[pskills | a2h-editor | test]'},
       {lead: 'INFORM', md: 'All 23 A2H tests pass on a2h-editor.'},
       {action: 'None.'},
       {items: [
-        {label: 'Proof', md: 'the unittest run below.', id: 'M01'},
-        {label: 'Open', md: 'sync_shared.py --check fails on 2 old copies of the protocol.', id: 'M02'}
+        {label: 'Proof', md: 'the unittest run below.'},
+        {label: 'Open', md: 'sync_shared.py --check fails on 2 old copies of the protocol.'}
       ]},
       {code: ['$ python3 -m unittest discover -s tests', 'Ran 23 tests in 0.41s', 'OK']}
     ]},
-  {group: 'chat', id: 'chat-escalate', title: '[ESCALATE]', source: 'PROTOCOL.md §1 Turn types, §7 G7',
+  {group: 'chat', id: 'chat-escalate', title: 'ESCALATE', source: 'PROTOCOL.md §1 Turn types, §7 G7',
     what: 'The agent cannot continue, or two rules conflict. What it tried, what failed, the current state, and the decision that you must make.',
     type: 'chat', blocks: [
       {anchor: '[pskills | main | quiz]'},
       {lead: 'ESCALATE', md: 'Two rules give a different maximum for options.'},
       {action: 'Reply A or B.'},
       {items: [
-        {label: 'Tried', md: 'a quiz question with 4 options.', id: 'M01'},
-        {label: 'Conflict', md: 'A2H §1 gives 2 or 3 options. /quiz gives 2 to 4.', id: 'M02'},
-        {label: 'State', md: 'no question is sent yet.', id: 'M03'}
+        {label: 'Tried', md: 'a quiz question with 4 options.'},
+        {label: 'Conflict', md: 'A2H §1 gives 2 or 3 options. /quiz gives 2 to 4.'},
+        {label: 'State', md: 'no question is sent yet.'}
       ]},
       {options: [
-        {k: 'A', name: 'Keep the /quiz rule', rec: true, why: '/quiz labels it an A2H override, so the skill format wins (§7). One more option to read.', id: 'O01'},
-        {k: 'B', name: 'Cut to 3 options', why: 'obeys the protocol. The 4th choice moves to "Other".', id: 'O02'}
+        {k: 'A', name: 'Keep the /quiz rule', rec: true, why: '/quiz labels it an A2H override, so the skill format wins (§7). One more option to read.'},
+        {k: 'B', name: 'Cut to 3 options', why: 'obeys the protocol. The 4th choice moves to "Other".'}
       ]}
     ]},
   {group: 'chat', id: 'chat-page-summary', title: 'Page summary', source: 'PROTOCOL.md §2 Tier B (chat summary of a page), §7 G1',
     what: 'The chat part of a Tier B turn: five lines or fewer, with the path of the page and the decision.',
     type: 'chat', blocks: [
       {anchor: '[pskills | a2h-editor | a2h:plan]'},
-      {lead: 'DECIDE', md: 'The plan for opt-in trace IDs is ready.'},
+      {lead: 'DECIDE', md: 'The plan to bundle the editor is ready.'},
       {action: 'Reply A or B (options in the page).'},
-      {code: ['.a2h-artifacts/20261215-1340-ids.html']}
+      {code: ['.a2h-artifacts/20261215-1340-editor.html']}
     ]},
 
   // ───────────────────────── Feedback and IDs
-  {group: 'flow', id: 'flow-quote', title: 'Quote a trace ID', source: 'PROTOCOL.md §3 Trace IDs and feedback, §7 G4',
-    what: 'You quote an ID. The agent finds the block, asks only when more than one fix is possible, changes it, then asks: this task only, or a rule?',
+  {group: 'flow', id: 'flow-quote', title: 'Feedback on a reply', source: 'PROTOCOL.md §3 Trace IDs and feedback',
+    what: 'You name an option letter or quote the words. The agent finds the block, asks only when more than one fix is possible, changes it, then asks: this task only, or a rule?',
     type: 'convo', turns: [
-      {who: 'user', md: 'O02: Redis costs too much here'},
+      {who: 'user', md: 'B: Redis costs too much here'},
       {who: 'agent', blocks: [
         {anchor: '[pskills | a2h-editor | build]'},
         {lead: 'DECIDE', md: 'Two fixes are possible for option B (Redis).'},
         {action: 'Reply A or B.'},
         {options: [
-          {k: 'A', name: 'Remove Redis', rec: true, why: 'you said it costs too much. One option is left.', id: 'O01'},
-          {k: 'B', name: 'Add the cost', why: 'keeps the choice. The reply gets longer.', id: 'O02'}
+          {k: 'A', name: 'Remove Redis', rec: true, why: 'you said it costs too much. One option is left.'},
+          {k: 'B', name: 'Add the cost', why: 'keeps the choice. The reply gets longer.'}
         ]}
       ]},
       {who: 'user', md: 'A'},
@@ -112,22 +112,8 @@ window.A2H_SURFACES = [
         {lead: 'DECIDE', md: 'I removed Redis. Keep this for this task only, or for all sessions?'},
         {action: 'Reply A or B.'},
         {options: [
-          {k: 'A', name: 'This task', why: 'nothing is saved.', id: 'O01'},
-          {k: 'B', name: 'All sessions', why: 'adds a rule to ~/.a2h/overrides.md.', id: 'O02'}
-        ]}
-      ]}
-    ]},
-  {group: 'flow', id: 'flow-ids-on', title: '"ids on" switch', proposed: true,
-    source: 'Proposed for PROTOCOL.md §2 Tier A and §3. Not in the protocol yet.',
-    what: 'Chat IDs are off by default. You say "ids on" when you want to edit, and they stay on for the session. Set "Chat IDs" at the top to see each chat with and without them.',
-    type: 'convo', turns: [
-      {who: 'user', md: 'ids on'},
-      {who: 'agent', forceIds: true, blocks: [
-        {anchor: '[pskills | a2h-editor | build]'},
-        {lead: 'INFORM', md: 'Trace IDs are on for this session.'},
-        {action: 'Say "ids off" to hide them.'},
-        {items: [
-          {label: 'Where', md: 'at the end of each block that you can act on.', id: 'M01'}
+          {k: 'A', name: 'This task', why: 'nothing is saved.'},
+          {k: 'B', name: 'All sessions', why: 'adds a rule to ~/.a2h/overrides.md.'}
         ]}
       ]}
     ]},
@@ -136,13 +122,13 @@ window.A2H_SURFACES = [
     type: 'file', lang: 'markdown', text: [
       '# A2H learned preferences',
       '',
-      'This file holds the rules that you promoted from feedback on a trace ID. Agents obey these',
+      'This file holds the rules that you promoted from your feedback. Agents obey these',
       'rules in all modes, together with the A2H protocol (`PROTOCOL.md`). Edit the file when you',
       'want. The plugin makes this file one time, and does not change it after that.',
       '',
       '## Active overrides',
       '',
-      '- **[O01 / All decision blocks]:** Give the options with the capital letters `A`, `B`, and',
+      '- **All decision blocks:** Give the options with the capital letters `A`, `B`, and',
       '  `C`. In each option, write one **Rationale** sentence that gives the trade-off. Mark an',
       '  option `[RECOMMENDED]` only when evidence favours it (rule G2).'
     ]},
@@ -150,10 +136,9 @@ window.A2H_SURFACES = [
   // ───────────────────────── Picker
   {group: 'picker', id: 'picker-decide', title: 'Picker question', source: 'PROTOCOL.md §7 G3, skills/quiz/SKILL.md Step 3',
     what: 'A [DECIDE] in the app picker. "(Recommended)" stands for [RECOMMENDED]. You can always type "Other".',
-    type: 'picker', header: 'ID toggle', question: 'How do you want to turn the chat trace IDs on and off? (1 of 4)', options: [
-      {label: 'Chat phrase (Recommended)', desc: 'You say "ids on" or "ids off" and it holds for the session, since you want IDs only when you edit. Each new session starts with IDs off.'},
-      {label: 'Overrides file', desc: 'A line in ~/.a2h/overrides.md turns IDs on or off for all sessions. You must edit a file to change it.'},
-      {label: 'Both', desc: 'The overrides file sets the default and a chat phrase changes it for one session. The protocol gets one more rule to carry.'}
+    type: 'picker', header: 'Cache', question: 'Where should the note cache live? (1 of 2)', options: [
+      {label: 'Memory (Recommended)', desc: 'No new service, since you said that the editor must stay simple. A restart empties the cache.'},
+      {label: 'Redis', desc: 'The cache stays after a restart. You must operate one more service.'}
     ]},
   {group: 'picker', id: 'picker-confirm', title: 'Picker confirm', source: 'skills/quiz/SKILL.md Step 5',
     what: 'The last picker of a quiz. No recommendation, because nothing that you said selects one.',
@@ -166,32 +151,31 @@ window.A2H_SURFACES = [
   {group: 'pages', id: 'page-plan', title: 'PLAN', source: 'skills/plan/SKILL.md, templates/artifact-shell.html',
     what: 'A plan or an architecture review. Boundaries, invariants, risks, rollback, and lettered options.',
     type: 'page', mode: 'PLAN', repo: 'pskills', branch: 'a2h-editor', status: 'DRAFT',
-    h1: 'Make chat trace IDs opt-in',
-    action: 'Pick A or B in section 4. Then I change PROTOCOL.md and the 14 copies.',
+    h1: 'Bundle the editor with the A2H plugin',
+    action: 'Pick A or B in section 4. Then I add /a2h:edit and the editor files.',
     diagram: [
       'flowchart LR',
-      '  H["Session start hook"] --> P["PROTOCOL.md + overrides"]',
-      '  U["You say ids on"] --> F["Session flag: ids"]',
-      '  P --> R["Chat reply"]',
-      '  F --> R',
-      '  R --> T{"ids on?"}',
-      '  T -- "yes" --> W["Blocks end in [O01]"]',
-      '  T -- "no" --> N["No IDs"]'
+      '  U["You run /a2h:edit"] --> E["Editor: each A2H screen"]',
+      '  E --> Q["Queue of notes"]',
+      '  Q --> A["Agent reads the queue"]',
+      '  A --> P["PROTOCOL.md + surfaces.js"]',
+      '  P --> S["sync_shared.py"]',
+      '  S --> C["14 skill copies"]'
     ],
     contracts: [
-      ['Chat reply', 'With IDs off, no trace ID shows in a chat reply.', 'ok', 'NEW'],
-      ['Page', 'A page keeps its hidden badges and the Trace IDs button.', 'ok', 'PRESERVED'],
-      ['Feedback', 'A quoted ID still works for each ID that the agent wrote (G4).', 'ok', 'PRESERVED'],
+      ['surfaces.js', 'Each screen names the file that defines it.', 'ok', 'NEW'],
+      ['PROTOCOL.md', 'A change to the protocol changes surfaces.js in the same commit.', 'ok', 'NEW'],
+      ['Queue', 'A note stays open until the agent applies or answers it.', 'ok', 'NEW'],
       ['Protocol copies', 'sync_shared.py writes the same text to 14 skills.', 'warn', 'CHECK']
     ],
     risks: [
-      ['You quote an ID while IDs are off', 'warn', 'RISK', 'The agent reads the ID from its last reply. If no block matches, it asks.'],
-      ['An old session keeps IDs on', 'ok', 'LOW', 'The flag lives only in the session. A new session starts with IDs off.'],
-      ['Rollback', 'ok', 'STEP', 'Revert the protocol commit and run sync_shared.py.']
+      ['The editor and the protocol drift', 'warn', 'RISK', 'The /a2h:edit skill changes both in one step.'],
+      ['Dictation is not in every view', 'ok', 'LOW', 'Typed notes work in each view.'],
+      ['Rollback', 'ok', 'STEP', 'Remove skills/edit and editor/, then revert README.md.']
     ],
     options: [
-      {k: 'A', name: 'Session phrase', rec: true, why: 'You asked to turn IDs on only when you edit. Each new session starts with IDs off.'},
-      {k: 'B', name: 'Overrides line', why: 'One line in ~/.a2h/overrides.md. You must edit a file to change it.'}
+      {k: 'A', name: 'Publish as an artifact', rec: true, why: 'The queue is saved in the artifact, and dictation works. Needs the Artifact tool.'},
+      {k: 'B', name: 'Open the local file', why: 'Works with no Artifact tool. You copy the queue as markdown.'}
     ]},
   {group: 'pages', id: 'page-review', title: 'REVIEW', source: 'skills/review/SKILL.md, templates/artifact-shell.html',
     what: 'A code review. The changed modules, the contract checks, and only the code slices that matter. The chat gives the verdict.',
@@ -428,13 +412,11 @@ window.A2H_SURFACES = [
       {anchor: '[pskills | main | vet:models]'},
       {lead: 'DECIDE', md: 'Which models run this eval?'},
       {action: 'Reply with two letters, for example A A.'},
-      {md: '**1. The skill\'s model**'},
-      {options: [
+      {label: '1. The skill\'s model', options: [
         {k: 'A', name: 'Session model', rec: true, why: 'the skill usually runs on it.'},
         {k: 'B', name: 'Haiku', why: 'tests a smaller model. Results are not like your sessions.'}
       ]},
-      {md: '**2. The judges\' model**'},
-      {options: [
+      {label: '2. The judges\' model', options: [
         {k: 'A', name: 'Same as the runs', rec: true, why: 'a weaker judge adds noise.'},
         {k: 'B', name: 'Opus', why: 'a stronger judge. Costs more.'}
       ]}

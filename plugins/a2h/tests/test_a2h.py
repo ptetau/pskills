@@ -11,7 +11,7 @@ from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parent.parent
 REPO = PLUGIN.parent.parent
-SKILLS = ["debug", "lang", "learn", "plan", "review"]
+SKILLS = ["debug", "edit", "lang", "learn", "plan", "review"]
 
 
 def load(path):
@@ -67,13 +67,13 @@ class Layout(unittest.TestCase):
                      "Do not use a heading, a nested list, a horizontal rule, or an emoji.",
                      "Do not use a table\n  of more than two columns.",
                      "`**Action Needed:** Reply A, B, or C.`",
-                     "`- **A. Name** [RECOMMENDED]: the reason, then the trade-off. [O01]`",
-                     "at the end of each block",
+                     "`**A. Name** [RECOMMENDED]: the reason, then the trade-off.`",
+                     "Do not put a trace ID in a chat reply.",
                      "of more than 30 characters in a fenced code block",
                      "each line of the block to 40 characters"):
             self.assertIn(rule, chat)
-        order = [chat.index(part) for part in ("1. The anchor", "2. The turn type in bold",
-                                               "3. A bold **Action Needed** line", "4. The details")]
+        order = [chat.index(part) for part in ("1. The anchor", "2. The turn type in bold", "3. The details",
+                                               "4. A bold **Action Needed** line", "5. The options")]
         self.assertEqual(order, sorted(order))
 
     def test_protocol_anchor_fits_a_phone_line(self):

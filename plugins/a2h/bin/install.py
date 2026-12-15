@@ -48,7 +48,7 @@ AGENTS = [
 def render(text, kit_path):
     """Write the kit path in place of the plugin token, and the plain skill names."""
     text = text.replace(TOKEN, kit_path)
-    return re.sub(r"/a2h:(plan|review|debug|learn|lang)\b", r"/a2h-\1", text)
+    return re.sub(r"/a2h:(plan|review|debug|learn|lang|edit)\b", r"/a2h-\1", text)
 
 
 def skill_names():
@@ -59,6 +59,7 @@ def write_kit(dest, kit_path):
     dest.mkdir(parents=True, exist_ok=True)
     (dest / "PROTOCOL.md").write_text(render((KIT / "PROTOCOL.md").read_text(), kit_path))
     shutil.copytree(KIT / "templates", dest / "templates", dirs_exist_ok=True)
+    shutil.copytree(KIT / "editor", dest / "editor", dirs_exist_ok=True)
     if not (dest / "overrides.md").exists():
         shutil.copyfile(KIT / "overrides.md", dest / "overrides.md")
 

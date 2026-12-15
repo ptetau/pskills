@@ -4,10 +4,17 @@ const S = window.A2H_SURFACES, G = window.A2H_GROUPS;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const LAYOUTS = [
-  {id: 'current', name: 'Bullets (now)', help: 'Bullets (now): each option is an item of the details list, as PROTOCOL.md §2 says today.'},
+  {id: 'standalone', name: 'Letters (now)', help: 'Letters (now): each option is its own paragraph under Action Needed, apart from the list of details, as PROTOCOL.md §2 says.'},
+  {id: 'current', name: 'Bullets (old)', help: 'Bullets (old): each option is an item of the details list, as in protocol v1.3.'},
   {id: 'quoted', name: 'Quoted', help: 'Quoted: each option is its own quote block, with the reason on a second line. A phone shows a bar at the left.'},
   {id: 'keyed', name: 'Letter keys', help: 'Letter keys: no bullet. Each option is a paragraph that starts with its letter as a code chip.'},
   {id: 'boxed', name: 'One box', help: 'One box: a bold "Options" line, then all options in one quote block, apart from the details.'}
+];
+const ANCHORS = [
+  {id: 'path', name: 'Path ▸ mode', f: (a, b, c) => a + '/' + b + ' ▸ ' + c},
+  {id: 'chevrons', name: 'Chevrons', f: (a, b, c) => a + ' › ' + b + ' › ' + c},
+  {id: 'icons', name: 'Icons', f: (a, b, c) => '⌂ ' + a + ' ⎇ ' + b + ' ▸ ' + c},
+  {id: 'brackets', name: 'Brackets (now)', f: (a, b, c) => '[' + a + ' | ' + b + ' | ' + c + ']'}
 ];
 const KINDS = ['Change', 'Remove', 'Keep', 'Question'];
 const uid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -15,8 +22,9 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('a2h-editor:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('a2h-editor:' + k, JSON.stringify(v)); } catch (e) {} }
 };
-const st = {layout: store.get('layout', 'current'), chatIds: false, pageIds: false, annotate: false, notes: [], db: null, mode: 'local'};
-if (!LAYOUTS.some(l => l.id === st.layout)) st.layout = 'current';
+const st = {layout: store.get('layout2', 'standalone'), anchor: store.get('anchor', 'path'), pageIds: false, annotate: false, notes: [], db: null, mode: 'local'};
+if (!LAYOUTS.some(l => l.id === st.layout)) st.layout = 'standalone';
+if (!ANCHORS.some(a => a.id === st.anchor)) st.anchor = 'path';
 
 // ───────── markdown from chat blocks
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -26,15 +34,29 @@ function optMd(opts, ids) {
   if (st.layout === 'quoted') return opts.map(o => '> **' + o.k + ' · ' + o.name + '**' + rec(o) + '\n> ' + cap(o.why) + tag(o.id, ids)).join('\n\n');
   if (st.layout === 'keyed') return opts.map(o => '`' + o.k + '` **' + o.name + '**' + rec(o) + ': ' + o.why + tag(o.id, ids)).join('\n\n');
   if (st.layout === 'boxed') return '**Options**\n\n' + opts.map(o => '> **' + o.k + '. ' + o.name + '**' + rec(o) + ': ' + o.why + tag(o.id, ids)).join('\n>\n');
+  if (st.layout === 'standalone') return opts.map(o => '**' + o.k + '. ' + o.name + '**' + rec(o) + ': ' + o.why).join('\n\n');
   return opts.map(o => '- **' + o.k + '. ' + o.name + '**' + rec(o) + ': ' + o.why + tag(o.id, ids)).join('\n');
 }
+function anchorMd(text) {
+  const m = /^\[(.*)\]$/.exec(text); if (!m) return text;
+  const p = m[1].split(' | ');
+  return p.length === 3 ? ANCHORS.find(a => a.id === st.anchor).f(p[0], p[1], p[2]) : text;
+}
+// PROTOCOL.md §2: the details come before Action Needed, and the options after it.
+function ordered(blocks) {
+  const i = blocks.findIndex(b => b.action);
+  if (i < 0 || st.layout === 'current') return blocks;
+  const rest = blocks.filter((b, j) => j !== i), k = rest.findIndex(b => b.options);
+  rest.splice(k < 0 ? rest.length : k, 0, blocks[i]);
+  return rest;
+}
 function blocksMd(blocks, ids) {
-  return blocks.map(b => {
-    if (b.anchor) return b.anchor;
-    if (b.lead) return '**[' + b.lead + ']** ' + b.md;
+  return ordered(blocks).map(b => {
+    if (b.anchor) return anchorMd(b.anchor);
+    if (b.lead) return '**' + b.lead + '** ' + b.md;
     if (b.action) return '**Action Needed:** ' + b.action;
     if (b.items) return b.items.map(i => '- **' + i.label + ':** ' + i.md + tag(i.id, ids)).join('\n');
-    if (b.options) return optMd(b.options, ids);
+    if (b.options) return (b.label ? '**' + b.label + '**\n\n' : '') + optMd(b.options, ids);
     if (b.code) return '```\n' + b.code.join('\n') + '\n```';
     return b.md;
   }).join('\n\n');
@@ -109,7 +131,7 @@ function pair(phone, term, md) {
     (md ? '<p class="count">' + lw + ' of 15 lines · ' + ww + ' of 150 words</p>' : '');
 }
 function chatBody(s) {
-  const md = blocksMd(s.blocks, st.chatIds);
+  const md = blocksMd(s.blocks, false);
   return pair(phoneHtml(md, ''), termHtml(md, ''), md);
 }
 function convoBody(s) {
@@ -120,7 +142,7 @@ function convoBody(s) {
       ph += '<div class="turn"><p class="ub" data-part="' + pre + '" data-view="phone">' + esc(t.md) + '</p></div>';
       tm += '<div data-part="' + pre + '" data-view="term"><span class="u">&gt; ' + esc(t.md) + '</span></div><div></div>';
     } else {
-      const md = blocksMd(t.blocks, st.chatIds || t.forceIds);
+      const md = blocksMd(t.blocks, false);
       all.push(md);
       ph += '<div class="turn">' + phoneHtml(md, pre) + '</div>';
       tm += termHtml(md, pre) + '<div></div>';
@@ -159,7 +181,7 @@ function qvBody(s) {
     s.options.map((o, i) => '<div class="qo' + (o.rec ? ' rec' : '') + '" data-part="Q-option' + (i + 1) + '"><b>' + o.k + ' · ' + esc(o.name) + '</b>' + (o.rec ? ' <small>Recommended</small>' : '') +
       '<div class="ph">' + phoneHtml(o.sample, 'Q' + (i + 1)) + '</div></div>').join('') +
     '</div><div class="qbtns" data-part="Q-buttons"><span>Copy answers</span><span class="p">Send answers to the agent</span></div></div>';
-  const md = blocksMd(s.chat, st.chatIds);
+  const md = blocksMd(s.chat, false);
   return '<figcaption>The page</figcaption>' + q + '<div style="height:14px"></div>' + pair(phoneHtml(md, 'chat'), termHtml(md, 'chat'), md);
 }
 const BODY = {chat: chatBody, convo: convoBody, picker: pickerBody, file: fileBody, page: pageBody, qv: qvBody};
@@ -196,9 +218,9 @@ async function drawDiagrams() {
 // ───────── settings
 function controls() {
   $('#layout').innerHTML = LAYOUTS.map(l => '<button data-layout="' + l.id + '" aria-pressed="' + (l.id === st.layout) + '">' + esc(l.name) + '</button>').join('');
-  $('#layoutHelp').textContent = LAYOUTS.find(l => l.id === st.layout).help;
+  $('#anchor').innerHTML = ANCHORS.map(a => '<button data-anchor="' + a.id + '" aria-pressed="' + (a.id === st.anchor) + '">' + esc(a.name) + '</button>').join('');
+  $('#layoutHelp').textContent = LAYOUTS.find(l => l.id === st.layout).help + ' Anchor: ' + anchorMd('[pskills | a2h-editor | build]');
   const t = (id, on, a, b) => { const e = $(id); e.setAttribute('aria-pressed', on); e.textContent = on ? a : b; };
-  t('#chatIds', st.chatIds, 'On (after "ids on")', 'Off (default)');
   t('#pageIds', st.pageIds, 'On', 'Off');
   t('#annot', st.annotate, 'Annotate: on', 'Annotate: off');
   document.body.classList.toggle('annot', st.annotate);
@@ -292,22 +314,23 @@ async function commitPop() {
 
 // ───────── drawer
 const LNAME = id => LAYOUTS.find(l => l.id === id)?.name || id;
+const ANAME = id => ANCHORS.find(a => a.id === id)?.name || id;
 function drawList() {
   if (!st.notes.length) { $('#noteList').innerHTML = '<p class="empty">The queue is empty. Turn on Annotate or Dictation mode, then click any block.</p>'; return; }
   $('#noteList').innerHTML = S.filter(s => st.notes.some(n => n.surface === s.id)).map(s => '<h3>' + esc(s.title) + ' <span class="src">' + esc(G.find(g => g.id === s.group).title) + '</span></h3>' +
     st.notes.filter(n => n.surface === s.id).map(n => '<div class="note' + (n.status === 'done' ? ' done' : '') + '"><div class="nm"><span class="kc">' + esc(n.kind) + '</span>' + (n.via === 'dictation' ? '<span class="via">dictated</span> ' : '') +
       esc((n.part === 'whole' ? 'whole surface' : (n.view ? n.view + ' ' : '') + n.part) + (n.snippet ? ' · "' + n.snippet + '"' : '')) + '</div>' +
-      '<p class="nt">' + esc(n.text) + '</p><div class="nm">Layout ' + esc(LNAME(n.layout)) + ' · chat IDs ' + (n.chatIds ? 'on' : 'off') + (n.status === 'done' ? ' · done' : '') + '</div>' +
+      '<p class="nt">' + esc(n.text) + '</p><div class="nm">Layout ' + esc(LNAME(n.layout)) + (n.anchor ? ' · anchor ' + esc(ANAME(n.anchor)) : '') + (n.status === 'done' ? ' · done' : '') + '</div>' +
       '<div class="row"><button class="btn" data-go="' + n.id + '">Show</button><button class="btn" data-edit="' + n.id + '">Edit</button><button class="btn" data-done="' + n.id + '">' + (n.status === 'done' ? 'Reopen' : 'Done') + '</button><button class="btn" data-del="' + n.id + '">Delete</button></div></div>').join('')).join('');
 }
 function asMarkdown() {
   const open = st.notes.filter(n => n.status !== 'done');
-  let out = '# A2H editor queue\n\n' + open.length + ' open notes. Settings now: option layout ' + LNAME(st.layout) + ', chat IDs ' + (st.chatIds ? 'on' : 'off') + '.\n';
+  let out = '# A2H editor queue\n\n' + open.length + ' open notes. Settings now: option layout ' + LNAME(st.layout) + ', anchor ' + ANAME(st.anchor) + '.\n';
   for (const s of S) {
     const ns = open.filter(n => n.surface === s.id); if (!ns.length) continue;
     out += '\n## ' + s.title + ' (' + s.id + ')\nSource: ' + s.source + '\n\n';
     out += ns.map(n => '- **' + n.kind + '** on ' + (n.part === 'whole' ? 'the whole surface' : (n.view ? n.view + ' ' : '') + n.part + (n.snippet ? ' "' + n.snippet + '"' : '')) +
-      ' (layout ' + LNAME(n.layout) + ', chat IDs ' + (n.chatIds ? 'on' : 'off') + ')\n  ' + n.text.replace(/\n/g, '\n  ')).join('\n') + '\n';
+      ' (layout ' + LNAME(n.layout) + (n.anchor ? ', anchor ' + ANAME(n.anchor) : '') + ')\n  ' + n.text.replace(/\n/g, '\n  ')).join('\n') + '\n';
   }
   return out;
 }
@@ -391,7 +414,7 @@ function anchorTo(el) {
   const surf = el.closest('.surf'), whole = el === surf;
   dm.el = el;
   dm.note = {id: uid(), surface: surf.dataset.sid, part: whole ? 'whole' : el.dataset.part, view: whole ? '' : (el.dataset.view || ''), snippet: whole ? '' : snippetOf(el),
-    kind: 'Change', via: 'dictation', text: dm.buf.trim(), layout: st.layout, chatIds: st.chatIds, status: 'open', at: new Date().toISOString()};
+    kind: 'Change', via: 'dictation', text: dm.buf.trim(), layout: st.layout, anchor: st.anchor, status: 'open', at: new Date().toISOString()};
   dm.buf = '';
   if (dm.note.text) saveSoon();
   drawCap();
@@ -449,13 +472,13 @@ document.addEventListener('click', e => {
     return;
   }
   const add = t.closest('[data-addnote]');
-  if (add) { openPop({id: uid(), surface: add.dataset.addnote, part: 'whole', kind: 'Change', layout: st.layout, chatIds: st.chatIds, status: 'open'}, e.clientX, e.clientY); return; }
+  if (add) { openPop({id: uid(), surface: add.dataset.addnote, part: 'whole', kind: 'Change', layout: st.layout, anchor: st.anchor, status: 'open'}, e.clientX, e.clientY); return; }
   if (st.annotate) {
     const el = t.closest('.surf [data-part]');
     if (el) {
       e.preventDefault(); e.stopPropagation();
       openPop({id: uid(), surface: el.closest('.surf').dataset.sid, part: el.dataset.part, view: el.dataset.view || '', snippet: snippetOf(el),
-        kind: 'Change', layout: st.layout, chatIds: st.chatIds, status: 'open'}, e.clientX, e.clientY);
+        kind: 'Change', layout: st.layout, anchor: st.anchor, status: 'open'}, e.clientX, e.clientY);
       return;
     }
   }
@@ -468,8 +491,9 @@ document.addEventListener('click', e => {
 
 $('.bar').addEventListener('click', e => {
   const l = e.target.closest('[data-layout]');
-  if (l) { st.layout = l.dataset.layout; store.set('layout', st.layout); controls(); rerender(['chat', 'convo', 'qv']); return; }
-  if (e.target.closest('#chatIds')) { st.chatIds = !st.chatIds; controls(); rerender(['chat', 'convo', 'qv']); return; }
+  if (l) { st.layout = l.dataset.layout; store.set('layout2', st.layout); controls(); rerender(['chat', 'convo', 'qv']); return; }
+  const an = e.target.closest('[data-anchor]');
+  if (an) { st.anchor = an.dataset.anchor; store.set('anchor', st.anchor); controls(); rerender(['chat', 'convo', 'qv']); return; }
   if (e.target.closest('#pageIds')) { st.pageIds = !st.pageIds; controls(); document.querySelectorAll('.shell').forEach(s => { s.classList.toggle('show-trace', st.pageIds); $('.tbtn', s).textContent = 'Trace IDs: ' + (st.pageIds ? 'ON' : 'OFF'); }); return; }
   if (e.target.closest('#annot')) { st.annotate = !st.annotate; if (!st.annotate && hov) { hov.classList.remove('hov'); hov = null; } controls(); return; }
   if (e.target.closest('#dmode')) { toggleMode(); return; }

@@ -1,4 +1,4 @@
-# Agent-to-Human (A2H) Communication Protocol (v1.3)
+# Agent-to-Human (A2H) Communication Protocol (v1.4)
 
 You write to a person who reads your replies quickly, often between other tasks. Make
 each reply quick to understand again, quick to check by its shape, and quick to answer.
@@ -6,7 +6,9 @@ Use as few turns as possible.
 
 ## 1. Turn types
 
-Give each turn one primary type. Start the reply with the payload of that type:
+Give each turn one primary type. Start the reply with the payload of that type. Other
+files name a type in brackets, for example `[INFORM]`. A reply shows the type in bold
+capitals with no brackets, for example `**INFORM**`.
 
 - **`[AUTHORIZE]`**: an action that cannot be undone, or that can do much damage. Give the
   exact command or change, what it changes, if it can be undone, and a yes-or-no choice.
@@ -65,12 +67,14 @@ terminal. Write each reply, and each chat summary of a page, in this order:
 
 1. The anchor of section 5, alone on the first line, in plain text.
 2. The turn type in bold, then one sentence that gives the answer. An example is
-   `**[DECIDE]** The spec does not give the cache location.`
-3. A bold **Action Needed** line that gives the shortest answer that the person can
+   `**DECIDE** The spec does not give the cache location.`
+3. The details, for example the context, as a flat list. Start each item with a bold
+   label of one to three words.
+4. A bold **Action Needed** line that gives the shortest answer that the person can
    type, for example `**Action Needed:** Reply A, B, or C.` If you need nothing, write `None.`
-4. The details, as a flat list. Start each item with a bold label of one to three words.
-   Write each option as one item, for example
-   `- **A. Name** [RECOMMENDED]: the reason, then the trade-off. [O01]`
+5. The options. Write each option as its own paragraph, for example
+   `**A. Name** [RECOMMENDED]: the reason, then the trade-off.` Do not put an option in
+   a list.
 
 Obey these limits:
 
@@ -78,16 +82,15 @@ Obey these limits:
   line of a code block. Blank lines and the words in a code block do not count.
 - Do not use a heading, a nested list, a horizontal rule, or an emoji. Do not use a table
   of more than two columns. On a phone, a heading is too large and a wide table breaks.
-- Put a trace ID in brackets at the end of each block that the person can act on. Examples
-  are `[O01]` (a decision option) and `[M01]` (a status block). The person can then quote
-  the ID. Write each tag and each trace ID as plain text, not as code.
+- Do not put a trace ID in a chat reply. The person names an option by its letter, or
+  quotes the words. Write each tag as plain text, not as code.
 - Put a command, a path, or an output of more than 30 characters in a fenced code block.
   Try to keep each line of the block to 40 characters. Break a long command with `\`.
 
 ## 3. Trace IDs and feedback
 
-Give each block that a person can refer to a trace ID. Start the numbers again in each
-turn:
+On a page, give each block that a person can refer to a trace ID. Start the numbers again
+in each page:
 
 - `H01`: the header, with the context and the action that you need.
 - `D01` to `Dn`: the diagrams (Mermaid or SVG).
@@ -96,9 +99,9 @@ turn:
   recommendation of rule G2 (evidence).
 - `R01` to `Rn`: the risks, and the hypotheses that you ruled out.
 - `X01` to `Xn`: the syntax and the code slices (`LANG-SPEC` and `REVIEW` only).
-- `M01` to `Mn`: the small blocks of a chat reply.
 
-When the person quotes a trace ID (for example, `O01: ...` or `D01: ...`), do these steps:
+When the person quotes a trace ID of a page (for example, `D01: ...`), an option letter,
+or words of a reply, do these steps:
 
 1. Find the block. Decide if the feedback is about the presentation, the content, or the
    scope.
@@ -106,6 +109,10 @@ When the person quotes a trace ID (for example, `O01: ...` or `D01: ...`), do th
    Mark the default that you recommend. If only one fix is possible, do not ask.
 3. Change the page or the reply immediately. Then ask if the change is for this task only,
    or a rule for all later sessions in `~/.a2h/overrides.md`.
+
+To change how A2H looks in all replies, the person uses the editor
+(`${CLAUDE_PLUGIN_ROOT}/editor/index.html`, through `/a2h:edit`). The editor shows each
+screen of A2H, and keeps a queue of notes for the agent.
 
 ## 4. Code that you show
 
@@ -166,7 +173,7 @@ apply in every skill, so that no skill must repeat them:
   valid `[DECIDE]`. In the picker, the label suffix "(Recommended)" stands for
   `[RECOMMENDED]`.
 - **G4 (trace-ID scope):** a trace ID has two digits, for example `R01` (the first risk).
-  Do the steps of section 3 only for a trace ID that you wrote in the cited page or reply. A skill ID is not a trace ID,
+  Do the steps of section 3 only for a trace ID that you wrote in the cited page. A skill ID is not a trace ID,
   for example `R5` (a requirement) or `C1` (a claim). Read a skill ID as the skill
   defines it.
 - **G5 (autonomy):** when the person asks for unattended work, a `[DECIDE]` can continue
