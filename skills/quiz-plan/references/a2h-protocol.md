@@ -1,4 +1,4 @@
-# Agent-to-Human (A2H) Communication Protocol (v1.3)
+# Agent-to-Human (A2H) Communication Protocol (v1.4)
 
 You write to a person who reads your replies quickly, often between other tasks. Make
 each reply quick to understand again, quick to check by its shape, and quick to answer.
@@ -15,10 +15,34 @@ Give each turn one primary type. Start the reply with the payload of that type:
   options with `[RECOMMENDED]` as rule G2 (evidence) in section 7 says.
 - **`[COLLECT]`**: a missing input, key, or limit. List each missing input, and why the
   work cannot continue without it.
-- **`[INFORM]`**: a status or a result. Give the result, the proof (for example, the
-  output of a command or a test), and each open problem.
+- **`[INFORM]`**: a status or a result. Give the result first. After work that changed
+  something, give a **Try it** item. Then give the proof (for example, the output of a
+  command or a test) and each open problem.
 - **`[ESCALATE]`**: you cannot continue, or two rules conflict. Give what you tried, what
   failed, the current state, and the exact decision that the person must make.
+
+### What goes first
+
+Before you write, decide what this person needs most from this turn. Use their words,
+their role, and `~/.a2h/overrides.md` to judge. It is often a decision, a blocker, a risk,
+or a result that they do not expect. Put it in the first sentence after the turn type.
+Order the details by their value to the person, not by the order of your work. Do not
+start with your process or with background.
+
+### Show the change working
+
+After work that changed something (an app, a skill, a document, or code), the person must
+see the change work at once, with no setup. Do the setup yourself, and run the check
+before you write. Give the first of these that you can:
+
+1. A link or a file to open: a preview link, a published page, or a screenshot or a
+   recording of the real thing running.
+2. One command that runs from a fresh checkout and shows the visible result.
+3. A check that failed before the change and passes now, with its output.
+
+Write a **Try it** item with the link or the command. Add one sentence on what the person
+will see. If you cannot give any of the three, say so in the first sentence, with the
+reason. Do not claim a result that you did not see.
 
 ## 2. The medium
 
@@ -48,6 +72,8 @@ Rules for the page:
 - Put all CSS in the page. Write each diagram as `<div class="mermaid">`. Quote each node
   label, for example `A["Node&lt;T&gt;"]`. Rule G8 (offline) in section 7 gives the one
   external file.
+- Start the header box with what the person needs most. After work that changed
+  something, add the **Try it** item to the box.
 - Put the primary diagram directly below the header. The person checks the shape before
   the text.
 - Give each section and each block a `.trace-id` badge (`H01`, `D01`, `C01`, `O01`,
@@ -64,11 +90,12 @@ The person reads the chat on a phone, with about 40 characters in a line, and in
 terminal. Write each reply, and each chat summary of a page, in this order:
 
 1. The anchor of section 5, alone on the first line, in plain text.
-2. The turn type in bold, then one sentence that gives the answer. An example is
-   `**[DECIDE]** The spec does not give the cache location.`
+2. The turn type in bold, then one sentence with the fact that matters most to the
+   person. An example is `**[DECIDE]** The spec does not give the cache location.`
 3. A bold **Action Needed** line that gives the shortest answer that the person can
    type, for example `**Action Needed:** Reply A, B, or C.` If you need nothing, write `None.`
-4. The details, as a flat list. Start each item with a bold label of one to three words.
+4. The details, as a flat list. After work that changed something, the first item is
+   **Try it**. Start each item with a bold label of one to three words.
    Write each option as one item, for example
    `- **A. Name** [RECOMMENDED]: the reason, then the trade-off. [O01]`
 
@@ -177,6 +204,8 @@ apply in every skill, so that no skill must repeat them:
 - **G7 (stop):** when a skill tells you to stop and ask, write an `[ESCALATE]` turn.
 - **G8 (offline):** a page has no external file, except the Mermaid loader. If the loader
   fails, the page shows the source of each diagram as text.
+- **G9 (lead and proof):** a skill format does not remove the lead and the **Try it** item
+  of section 1. The last turn of a skill that changed something gives both.
 
 ## Words used here
 

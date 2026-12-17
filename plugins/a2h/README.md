@@ -8,6 +8,11 @@ This page is for persons. The text for agents is [PROTOCOL.md](PROTOCOL.md).
 
 ## What A2H does
 
+- **The most important fact comes first.** Before the agent writes, it decides what you
+  need most from the turn. That fact is the first sentence after the type.
+- **You can see a change work at once.** After the agent builds or changes something, the
+  reply has a **Try it** item. The item is a link or one command that shows the change
+  working, with no setup. The agent runs it first.
 - **Each turn has a type.** The agent gives one of five types at the start of each reply.
   The type tells you what the agent needs from you.
 - **The agent selects the medium.** A short question or status goes in the chat, in a
@@ -75,7 +80,7 @@ folder exists. Add `--claude` only if you use Claude Code without the plugin.
 | `[AUTHORIZE]` | An action cannot be undone, or can do much damage | The exact command, what it changes, and a yes-or-no choice |
 | `[DECIDE]` | The spec is not clear, or a design has trade-offs | Two or three options (`A`, `B`, `C`), each with a reason, and one `[RECOMMENDED]` |
 | `[COLLECT]` | The agent needs an input, a key, or a limit | Each missing input, and why the work cannot continue without it |
-| `[INFORM]` | The agent gives a status or a result | The result, the proof (for example, the test output), and each open problem |
+| `[INFORM]` | The agent gives a status or a result | The result, a **Try it** item (after work that changed something), the proof (for example, the test output), and each open problem |
 | `[ESCALATE]` | The agent cannot continue | What the agent tried, what failed, the current state, and the decision that you must make |
 
 ## How a chat reply looks
@@ -85,11 +90,13 @@ these parts, in this order:
 
 1. The anchor: `[repository | branch | mode]`, in a maximum of 40 characters. The anchor
    tells you which project the reply is about. The agent shortens a long name with `…`.
-2. The type of the turn in bold, then one sentence that gives the answer.
+2. The type of the turn in bold, then one sentence with the fact that matters most to
+   you.
 3. A bold **Action Needed** line with the shortest answer that you can type, for example
    "Reply A, B, or C".
-4. The details, as a short list. Each item starts with a bold label. Each option is one
-   item, with its letter, its reason, and its trade-off.
+4. The details, as a short list. After work that changed something, the first item is
+   **Try it**. Each item starts with a bold label. Each option is one item, with its
+   letter, its reason, and its trade-off.
 
 A reply has a maximum of 15 lines and 150 words. A reply of that length fills one screen
 of a phone. The agent does not use headings, nested lists, emoji, or tables of more than two
@@ -109,6 +116,30 @@ An example of a reply:
 - **A. Memory** [RECOMMENDED]: no new service. A restart empties the cache. [O01]
 - **B. Redis:** the cache stays after a restart. You must operate one more service. [O02]
 ```
+
+After work that changed something, the reply looks like this:
+
+```
+[pskills | ccr-84a0…hwv6dd | build]
+
+**[INFORM]** CSV export works. One risk: files above 100 MB.
+
+**Action Needed:** None.
+
+- **Try it:** open the preview and press Export. You get a CSV with 3 rows.
+  https://preview.example.test/42
+- **Proof:** 12 of 12 tests pass.
+- **Open problem:** the export reads the whole file into memory.
+```
+
+The **Try it** item is one of these, in this order of preference:
+
+1. A link or a file that you open: a preview, a published page, a screenshot, or a
+   recording of the real thing running.
+2. One command that runs from a fresh checkout.
+3. A check that failed before the change and passes now, with its output.
+
+If the agent cannot give one of the three, the first sentence says so, with the reason.
 
 ## When you get an HTML page
 
@@ -153,7 +184,7 @@ does these steps:
 
 ## The rules for skills
 
-The protocol has eight general rules for skills, so that no skill must repeat them. A
+The protocol has nine general rules for skills, so that no skill must repeat them. A
 skill keeps only the rules that are special to it, and labels each one as an A2H override.
 
 | Rule | What it says |
@@ -166,6 +197,7 @@ skill keeps only the rules that are special to it, and labels each one as an A2H
 | G6 (anchor mode) | The mode of the anchor is the skill and the stage, for example `pdlc:verify CH-0031`. |
 | G7 (stop) | "Stop and ask" means an `[ESCALATE]` turn. |
 | G8 (offline) | A page loads only Mermaid from the network. |
+| G9 (lead and proof) | A skill format does not remove the first-sentence lead or the **Try it** item. |
 
 The A2H protocol sets the shape of a reply. The writing guidelines of a project set the
 words. In pskills, `WRITING-GUIDELINES.md` gives the order when the two apply.
