@@ -14,6 +14,11 @@ REPO = PLUGIN.parent.parent
 SKILLS = ["debug", "lang", "learn", "plan", "review"]
 
 
+def squash(text):
+    """The text with each run of white space as one space, so that a test ignores line breaks."""
+    return " ".join(text.split())
+
+
 def load(path):
     spec = importlib.util.spec_from_file_location(path.stem, str(path))
     module = importlib.util.module_from_spec(spec)
@@ -55,7 +60,8 @@ class Layout(unittest.TestCase):
     def test_protocol_has_each_general_rule(self):
         text = (PLUGIN / "PROTOCOL.md").read_text()
         for rule in ("G1 (contract files)", "G2 (evidence)", "G3 (native picker)", "G4 (trace-ID scope)",
-                     "G5 (autonomy)", "G6 (anchor mode)", "G7 (stop)", "G8 (offline)"):
+                     "G5 (autonomy)", "G6 (anchor mode)", "G7 (stop)", "G8 (offline)",
+                     "G9 (lead and proof)"):
             self.assertIn("**%s:**" % rule, text)
 
     def test_protocol_pins_the_chat_layout(self):
@@ -84,7 +90,39 @@ class Layout(unittest.TestCase):
         self.assertEqual(example.count("|"), 2)              # the repository, the context, and the mode
 
     def test_protocol_stays_short(self):
-        self.assertLessEqual(len((PLUGIN / "PROTOCOL.md").read_text().splitlines()), 195)
+        self.assertLessEqual(len((PLUGIN / "PROTOCOL.md").read_text().splitlines()), 220)
+
+    def test_protocol_leads_with_what_matters(self):
+        text = squash((PLUGIN / "PROTOCOL.md").read_text())
+        lead = text[text.index("### What goes first"):text.index("### Show the change working")]
+        for rule in ("decide what this person needs most", "Put it in the first sentence after the turn type.",
+                     "not by the order of your work"):
+            self.assertIn(rule, lead)
+        chat = text[text.index("### Tier A: the chat"):text.index("## 3. Trace IDs and feedback")]
+        self.assertIn("one sentence with the fact that matters most to the person.", chat)
+
+    def test_protocol_shows_the_change_working(self):
+        text = squash((PLUGIN / "PROTOCOL.md").read_text())
+        proof = text[text.index("### Show the change working"):text.index("## 2. The medium")]
+        for rule in ("with no setup", "Do the setup yourself, and run the check before you write.",
+                     "A link or a file to open", "One command that runs from a fresh checkout",
+                     "A check that failed before the change and passes now",
+                     "Do not claim a result that you did not see."):
+            self.assertIn(rule, proof)
+        chat = text[text.index("### Tier A: the chat"):text.index("## 3. Trace IDs and feedback")]
+        self.assertIn("the first item is **Try it**", chat)               # first of the details
+        self.assertIn("**Try it**", text[text.index("- **`[INFORM]`**"):text.index("- **`[ESCALATE]`**")])
+
+    def test_protocol_and_plugin_versions_agree(self):
+        text = (PLUGIN / "PROTOCOL.md").read_text()
+        version = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())["version"]
+        self.assertIn("(v%s)" % ".".join(version.split(".")[:2]), text.splitlines()[0])
+
+    def test_readme_explains_the_lead_and_the_proof(self):
+        text = (PLUGIN / "README.md").read_text()
+        self.assertIn("The most important fact comes first.", text)
+        self.assertIn("**Try it**", text)
+        self.assertIn("nine general rules", text)
 
     def test_readme_gives_the_same_chat_limits(self):
         text = (PLUGIN / "README.md").read_text()
@@ -101,6 +139,13 @@ class Layout(unittest.TestCase):
         for tid in ("H01", "D01", "C01", "R01", "O01", "X01"):
             self.assertIn("data-id=\"%s\"" % tid, html)
 
+    def test_template_has_an_optional_try_it_box_in_the_header(self):
+        html = (PLUGIN / "templates/artifact-shell.html").read_text()
+        header = html[html.index('<div class="header">'):html.index("SECTION 1")]
+        self.assertIn('<div class="try-box">', header)
+        self.assertIn("INCLUDE ONLY AFTER WORK THAT CHANGED SOMETHING", header)
+        self.assertIsNone(re.search(r"<!--(?:(?!-->).)*<!--", html, re.S))   # a nested comment leaks "-->"
+
     def test_template_draws_mermaid_after_the_import(self):
         html = (PLUGIN / "templates/artifact-shell.html").read_text()
         self.assertIn("startOnLoad: false", html)   # the import ends after the load event
@@ -116,6 +161,7 @@ class Hook(unittest.TestCase):
             self.assertIn("Agent-to-Human (A2H) Communication Protocol", ctx)
             self.assertIn(str(PLUGIN / "templates/artifact-shell.html"), ctx)
             self.assertNotIn("${CLAUDE_PLUGIN_ROOT}", ctx)
+            self.assertIn("### Show the change working", ctx)
 
     def test_hook_seeds_overrides_once_and_then_reads_the_user_file(self):
         with tempfile.TemporaryDirectory() as home:

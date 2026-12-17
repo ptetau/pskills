@@ -76,6 +76,8 @@
     h2 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
     .action-box { background: rgba(91, 156, 246, 0.1); border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; }
     .action-box strong { color: var(--accent); display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+    .try-box { margin-top: 10px; background: rgba(63, 185, 80, 0.1); border-left: 4px solid var(--ok); padding: 12px 14px; border-radius: 6px; }
+    .try-box strong { color: var(--ok); display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
     .mermaid { white-space: pre; }
     .diagram-wrap { background: #ffffff; color: #111827; border-radius: 8px; padding: 16px; overflow-x: auto; }
     html.mermaid-offline .diagram-wrap { background: var(--surface-2); color: var(--text); font-family: var(--mono); white-space: pre; font-size: 13px; }
@@ -118,8 +120,15 @@
       <h1><!-- Concise Title --></h1>
       <div class="action-box">
         <strong>Action / Decision Needed</strong>
-        <!-- Exact decision, approval, or verification step required from the user -->
+        <!-- What the person needs most: the exact decision, approval, or verification step -->
       </div>
+      <!-- TRY IT (INCLUDE ONLY AFTER WORK THAT CHANGED SOMETHING; OMIT OTHERWISE) -->
+      <!--
+      <div class="try-box">
+        <strong>Try it</strong>
+        A link or a command that shows the change working with no setup, and what the person will see
+      </div>
+      -->
     </div>
 
     <!-- SECTION 1: SHAPE & TOPOLOGY FIRST -->
