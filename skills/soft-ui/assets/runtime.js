@@ -84,6 +84,7 @@
   const AUTO = { critical: "bad", blocker: "bad", high: "bad", severe: "bad", fail: "bad", failed: "bad", failing: "bad", error: "bad", broken: "bad", blocked: "bad", late: "bad", red: "bad", vulnerable: "bad", regressed: "bad", regression: "bad",
     medium: "warn", moderate: "warn", warn: "warn", warning: "warn", flaky: "warn", stuck: "warn", "at-risk": "warn", "at risk": "warn", skipped: "warn", pending: "warn", partial: "warn", amber: "warn", review: "warn",
     low: "info", minor: "info", info: "info", "in progress": "info", "in-progress": "info", building: "info", running: "info",
+    guess: "warn", evidence: "good",
     pass: "good", passed: "good", passing: "good", ok: "good", done: "good", success: "good", fixed: "good", green: "good", merged: "good", shipped: "good", improved: "good", resolved: "good", verified: "good" };
   const SEV = ["critical", "blocker", "high", "severe", "major", "error", "fail", "failed", "medium", "moderate", "warn", "warning", "low", "minor", "info", "none"];
   const sevRank = (v) => SEV.indexOf(String(v).toLowerCase());
@@ -1392,6 +1393,105 @@
     el.append(h("div", { class: "su-float-h" }, h("span", null, n.p.title || ""), btn), body);
     return el;
   };
+  // ---- ask: tap to pick, then Send (pick, send) -------------------------------------
+  // `pick` draws one folding card per row. `send` pins a bar to the bottom with Copy and Send.
+  // The picks live in ASK.sel (row key -> option index; 0 is the proposal, so it is not stored).
+  const ASK = { rows: [], sel: {}, subs: [] };
+  const askKey = "su-pick:" + (PLAN.title || "");
+  const askSave = () => { try { localStorage.setItem(askKey, JSON.stringify(ASK.sel)); } catch (e) { /* storage is optional */ } };
+  const askLoad = () => { try { return JSON.parse(localStorage.getItem(askKey) || "{}") || {}; } catch (e) { return {}; } };
+  const askTell = () => ASK.subs.forEach((f) => f());
+  const askChanged = () => ASK.rows.filter((r) => ASK.sel[r.key] > 0);
+  const askReply = (done) => askChanged().map((r) => r.id + r.opts[ASK.sel[r.key]].id).concat(done || []).join(" ");
+  const askPayload = (done) => ({
+    quiz: PLAN.title, generatedAt: new Date().toISOString(),
+    answers: ASK.rows.map((r) => {
+      const s = ASK.sel[r.key] || 0, o = r.opts[s] || {};
+      return { id: r.id, label: r.head, answer: s ? o.label : r.answer, choice: { id: o.id, label: o.label }, changed: s > 0, basis: r.basis || null };
+    }),
+    reply: askReply(done), summary: { total: ASK.rows.length, changed: askChanged().length },
+  });
+  window.__softui.ask = { rows: ASK.rows, sel: ASK.sel, payload: askPayload };
+
+  C.pick = (p, el) => {
+    const saved = askLoad(), list = h("div", { class: "su-pk" });
+    el.append(list);
+    rowsFor(p).forEach((r, i) => {
+      const id = r[p.id || "n"] ?? i + 1, key = String(id);
+      const opts = arr(r[p.options]).map((o, k) => {
+        const letter = String.fromCharCode(65 + k);
+        return o && typeof o === "object"
+          ? { id: String(o.id ?? letter), label: String(o.label ?? o.id ?? letter), text: String(o.text ?? ""), rec: !!(o.recommended ?? o.rec) }
+          : { id: letter, label: String(o), text: "", rec: false };
+      });
+      const row = { id, key, head: String(r[p.head] ?? ""), answer: String(r[p.answer] ?? ""), opts, basis: p.basis && r[p.basis] != null ? String(r[p.basis]) : "" };
+      ASK.rows.push(row);
+      if (Number.isInteger(saved[key]) && saved[key] > 0 && saved[key] < opts.length) ASK.sel[key] = saved[key];
+      const ans = h("span", { class: "su-pk-a" }), chg = h("span", { class: "su-badge su-t-info", hidden: true }, "changed");
+      const card = h("details", { class: "su-pk-c", open: p.open === true });
+      const btns = opts.map((o, k) => h("button", { class: "su-pk-o", type: "button", role: "radio", "aria-checked": "false",
+        onclick: () => {
+          if ((ASK.sel[key] || 0) === k) return;
+          if (k) ASK.sel[key] = k; else delete ASK.sel[key];
+          askSave(); paint(); askTell();
+        } },
+        h("span", { class: "su-pk-l", "aria-hidden": "true" }, o.id),
+        h("span", { class: "su-pk-x" }, h("b", null, o.label), o.text ? h("span", { html: inline(o.text) }) : null),
+        o.rec ? badge("Recommended", "good") : null,
+        h("i", { class: "su-pk-ck", "aria-hidden": "true" }, "✓")));
+      function paint() {
+        const s = ASK.sel[key] || 0;
+        ans.textContent = s ? opts[s].label : row.answer;
+        chg.hidden = !s; card.classList.toggle("su-changed", s > 0);
+        btns.forEach((b, k) => b.setAttribute("aria-checked", String(k === s)));
+      }
+      card.append(
+        h("summary", { class: "su-pk-h" },
+          h("span", { class: "su-pk-n", "aria-hidden": "true" }, key),
+          h("span", { class: "su-pk-m" }, h("b", { class: "su-pk-t" }, row.head), ans),
+          h("span", { class: "su-badges" }, row.basis ? badge(row.basis, cellTone(p, p.data, p.basis, row.basis), p.basis) : null, chg)),
+        h("div", { class: "su-pk-b" },
+          p.why && r[p.why] ? h("div", { class: "su-pk-w su-md", html: md(r[p.why]) }) : null,
+          h("div", { class: "su-pk-os", role: "radiogroup", "aria-label": row.head + ": options" }, btns)));
+      list.append(card); paint();
+    });
+  };
+
+  C.send = (p, el) => {
+    document.documentElement.classList.add("su-has-send");
+    const msg = h("span", { class: "su-send-s", role: "status", "aria-live": "polite" });
+    const copy = h("button", { class: "su-fab", type: "button" }, "Copy");
+    const send = h("button", { class: "su-fab su-fab-p", type: "button", hidden: true }, p.label || "Send");
+    let db = null, note = "";
+    const idle = () => {
+      const n = askChanged().length, tot = ASK.rows.length;
+      msg.textContent = note || (n ? `${n} changed of ${tot}: ${askReply("")}` : `All ${tot} as proposed`);
+      msg.classList.toggle("su-send-e", false);
+    };
+    const say = (s, bad) => { note = s; idle(); msg.classList.toggle("su-send-e", !!bad); };
+    ASK.subs.push(() => { note = ""; idle(); });
+    const prime = () => { send.hidden = !db; copy.classList.toggle("su-fab-p", !db); };
+    copy.addEventListener("click", () => {
+      const text = askReply(p.done || "go");
+      const fallback = () => {
+        const ta = h("textarea", { readonly: true, "aria-hidden": "true", style: { position: "fixed", left: "-9999px", opacity: "0" } }, text); document.body.append(ta); ta.select();
+        let ok = false; try { ok = document.execCommand("copy"); } catch (e) { /* no clipboard */ }
+        ta.remove(); say(ok ? `Copied “${text}”. Paste it in the chat.` : `Your browser blocked the copy. Type: ${text}`, !ok);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => say(`Copied “${text}”. Paste it in the chat.`), fallback);
+      else fallback();
+    });
+    send.addEventListener("click", () => {
+      if (!db) return;
+      say("Sending…");
+      db.doc(p.to || "quiz/answers").set(askPayload(p.done || "go")).then(() => say("Sent. Tell the agent that you are done."), () => say("The page could not send. Use Copy.", true));
+    });
+    if (window.claude && typeof window.claude.use === "function") window.claude.use("db").then((d) => { if (d) { db = d; prime(); } }).catch(() => {});
+    // The bar goes to <body>: `.su-body` has container-type, which would trap a fixed bar inside it.
+    document.body.append(h("div", { class: "su-send" }, h("div", { class: "su-send-in" }, msg, h("span", { class: "su-send-b" }, copy, send))));
+    prime(); idle();
+  };
+
   function noteEl(n, pad) { return n.p.note ? h("div", { class: "su-note su-md", style: pad ? { padding: "0 16px 12px" } : null, html: md(n.p.note) }) : null; }
   function titled(n, el) {
     if (!n.p.title && !n.p.note && !n.p.id) return el;

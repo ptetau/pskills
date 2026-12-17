@@ -51,6 +51,7 @@ THEMES = {
                   "fonts": ("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&"
                             "family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&"
                             "family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap")},
+    "android": {"css": "themes/android.css", "fonts": None},   # system fonts: nothing to load
 }
 
 
@@ -1833,9 +1834,10 @@ def emit(plan, libs, artifact, inline=False):
         scripts = "".join(f"<script>\n{lib_source(k)}\n</script>\n" for k in ("chart", "hljs", "mermaid") if k in libs)
     else:
         scripts = "".join(f'<script src="{LIBS[k]}"></script>\n' for k in ("chart", "hljs", "mermaid") if k in libs)
+    fonts = (f'<link rel="preconnect" href="https://fonts.googleapis.com">\n'
+             f'<link rel="stylesheet" href="{theme["fonts"]}">\n') if theme["fonts"] else ""
     body = (f'<title>{title}</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
-            f'<link rel="preconnect" href="https://fonts.googleapis.com">\n'
-            f'<link rel="stylesheet" href="{theme["fonts"]}">\n<style>\n{css}\n</style>\n'
+            f'{fonts}<style>\n{css}\n</style>\n'
             f'<div id="su-root" class="su-page su-w-{plan["width"]}" data-su-theme="{plan.get("theme") or "default"}"></div>\n'
             f'<script type="application/json" id="su-plan">{data}</script>\n{scripts}<script>\n{js}\n</script>\n')
     if artifact:
@@ -1912,7 +1914,7 @@ def browser_check(path, shot=None, artifact=False, offline=False):
 # ---- catalog / explain ------------------------------------------------------------------
 
 GROUPS = [("layout", "LAYOUT (hold other nodes)"), ("summary", "SUMMARY"), ("data", "DATA (data: name|rows|csv|file)"),
-          ("code", "CODE"), ("diagram", "DIAGRAM")]
+          ("code", "CODE"), ("diagram", "DIAGRAM"), ("ask", "ASK (tap, then send)")]
 
 
 DATA_HELP = """data — named datasets under the page key `data:`. Each node names one with `data: NAME`.

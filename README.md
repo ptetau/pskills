@@ -15,6 +15,7 @@ and the answer first.
 |---|---|---|
 | Clarify a request with a few questions | `/quiz` | [skills/quiz/README.md](skills/quiz/README.md) |
 | Clarify a request by approving proposed answers | `/quiz-propose` | [skills/quiz-propose/README.md](skills/quiz-propose/README.md) |
+| Approve proposed answers on a phone page | `/quiz-pick` | [skills/quiz-pick/README.md](skills/quiz-pick/README.md) |
 | Clarify a request with a visual page | `/quiz-visual` | [skills/quiz-visual/README.md](skills/quiz-visual/README.md) |
 | Plan a change, then run the plan | `/quiz-plan`, `/quiz-plan-execute` | [skills/quiz-plan/README.md](skills/quiz-plan/README.md), [skills/quiz-plan-execute/README.md](skills/quiz-plan-execute/README.md) |
 | Design a system | `/decompose` | [skills/decompose/README.md](skills/decompose/README.md) |
@@ -46,7 +47,7 @@ Add the marketplace one time. Then install what you want:
 
 ```
 /plugin marketplace add ptetau/pskills
-/plugin install pskills@pskills          # the 13 standalone skills
+/plugin install pskills@pskills          # the 16 standalone skills
 /plugin install a2h@pskills              # the agent-to-human protocol
 /plugin install pdlc@pskills             # the full lifecycle
 /plugin install slice@pskills            # the light harness

@@ -360,6 +360,79 @@ class Cli(unittest.TestCase):
 
 
 
+ASK_SPEC = """title: Quiz
+theme: android
+data:
+  q:
+  - {n: 1, head: Audience, answer: engineers, basis: evidence, options: [{id: A, label: Engineers, text: Dense., recommended: true}, {id: B, label: Managers, text: Trends.}]}
+  - {n: 2, head: Scope, answer: one page, basis: guess, options: [{id: A, label: One page, text: Quick.}, {id: B, label: Two pages, text: More room.}, {id: C, label: Site, text: Too much.}]}
+  - {n: 3, head: Tone, answer: warm, basis: guess, why: A guess., options: [{id: A, label: Warm, text: Friendly.}, {id: B, label: Plain, text: Brief.}, {id: C, label: Dry, text: Funny.}]}
+layout:
+- pick: {data: q, head: head, answer: answer, options: options, why: why, basis: basis}
+- send: {}
+"""
+
+
+class Ask(unittest.TestCase):
+    """The `pick` and `send` parts, and the `android` theme."""
+
+    def test_a_pick_and_send_page_compiles_and_keeps_the_option_lists(self):
+        ctx, plan = compile_yaml(ASK_SPEC.replace("why: why, ", ""))
+        self.assertEqual(ctx.errors, [])
+        self.assertEqual([n["c"] for n in plan["layout"]], ["pick", "send"])
+        self.assertEqual(plan["data"]["q"]["rows"][1]["options"][2]["id"], "C")
+
+    def test_pick_names_the_columns_when_options_is_missing(self):
+        ctx, _ = compile_yaml("title: T\ndata: {q: [{head: a, answer: b}]}\nlayout: [{pick: {data: q, head: head, answer: answer}}]")
+        self.assertTrue(any("needs `options`" in e and "Columns: head, answer" in e for e in ctx.errors), ctx.errors)
+
+    def test_the_android_theme_loads_no_web_font_and_sets_material_colours(self):
+        d = Path(tempfile.mkdtemp())
+        (d / "s.yaml").write_text(ASK_SPEC.replace("why: why, ", ""))
+        rc, out = run("render", str(d / "s.yaml"), "--fast")
+        self.assertEqual(rc, 0, out)
+        page = (d / "s.html").read_text()
+        self.assertNotIn("fonts.googleapis.com", page)
+        self.assertIn("--md-primary", page)
+        self.assertIn('data-su-theme="android"', page)
+        (d / "s.yaml").write_text(ASK_SPEC.replace("theme: android", "theme: quarterly").replace("why: why, ", ""))
+        rc, out = run("render", str(d / "s.yaml"), "--fast")
+        self.assertIn("fonts.googleapis.com", (d / "s.html").read_text())
+
+    def test_a_misspelt_theme_is_fixed(self):
+        ctx, plan = compile_yaml(ASK_SPEC.replace("theme: android", "theme: androd").replace("why: why, ", ""))
+        self.assertEqual(plan["theme"], "android")
+        self.assertTrue(any("androd" in f for f in ctx.fixes), ctx.fixes)
+
+    def test_taps_pick_copy_send_and_reload_on_a_phone(self):
+        import json
+        import shutil
+        import subprocess
+        if not shutil.which("node") or subprocess.run(["node", "-e", "require('playwright')"], capture_output=True).returncode:
+            self.skipTest("node or playwright is missing")
+        d = Path(tempfile.mkdtemp())
+        (d / "s.yaml").write_text(ASK_SPEC)
+        rc, out = run("render", str(d / "s.yaml"), "--fast")
+        self.assertEqual(rc, 0, out)
+        r = subprocess.run(["node", str(HERE / "test_ask_browser.js"), str(d / "s.html")], capture_output=True, text=True, timeout=120)
+        res = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(res["errs"], [], res)
+        self.assertEqual((res["cards"], res["closed"], res["opened"]), (3, 0, 1))
+        self.assertEqual(res["start"], "All 3 as proposed")
+        self.assertTrue(res["sendShown"])
+        self.assertEqual(res["afterPick"], "1 changed of 3: 2B")
+        self.assertEqual(res["checked"], ["false", "true", "false"])
+        self.assertEqual(res["afterTwo"], "2 changed of 3: 2B 3C")
+        self.assertEqual(res["afterBack"], "1 changed of 3: 3C")
+        self.assertGreaterEqual(res["minTarget"], 48)
+        self.assertEqual(res["clip"], "2B 3C go")
+        self.assertEqual(res["sent"]["path"], "quiz/answers")
+        self.assertEqual(res["sent"]["reply"], "2B 3C go")
+        self.assertEqual(res["sent"]["summary"], {"total": 3, "changed": 2})
+        self.assertEqual(res["afterReload"], "2 changed of 3: 2B 3C")
+        self.assertFalse(res["hscroll"])
+
+
 class Robustness(unittest.TestCase):
     """Odd specs that a fuzz of each component found. Each one is an error line, not a crash."""
 

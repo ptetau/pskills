@@ -42,6 +42,7 @@ problem. A page that took a long hand-written HTML file takes a spec of about 30
 | Structure and choices | `treemap`, `decision` (weighted options), `truth` (truth table from expressions) |
 | Code | `code`, `diff` (both take review `notes` that show under their line) |
 | Diagram | `diagram` (Mermaid source), `graph` (edges, with groups, tones, and + / − signs), `sankey`, `er`, `classes` |
+| Ask | `pick` (a folding card for each row: a proposal, reasons, and lettered options to tap), `send` (a bottom bar with Copy and Send) |
 
 A `filter` node filters every node on the same dataset. Tables and lists also have their
 own `group`, `filter`, and `search`. Values such as `high`, `fail`, and `done` get a tone
@@ -55,8 +56,27 @@ The page key `theme` sets the look, and `render --theme NAME` sets it from the c
 |---|---|
 | `default` | A calm engineering workbench: cool grey ground, rounded panels, and a sans face |
 | `quarterly` | An editorial print page that runs on a black-and-grey workstation. It has a serif masthead and standfirst, and a black title bar on each figure, with a red tag in the place of the close box. It also has bevelled grey tiles, square bars, condensed chart labels, and y labels on the right |
+| `android` | Material 3 for an Android phone. System fonts, so nothing loads. Each target is 48 dp or more, a tap answers at once (no tap delay), and the Send bar sits at the bottom, in reach of the thumb |
 
-Both themes have a light and a dark mode, and use colour-blind-safe series colours.
+All themes have a light and a dark mode, and use colour-blind-safe series colours.
+
+## Ask the user
+
+`pick` and `send` make a page that the user taps. The page does not only show results.
+
+- `pick` draws one folding card for each row of a dataset. A card shows the title, the
+  proposed answer, and an evidence or guess badge. When the user opens the card, they see
+  the reasons and the lettered options. A tap on an option changes the answer, and the
+  card says "changed". The first option is the proposal. A column of the dataset holds the
+  list of options: `{id, label, text, recommended}`.
+- `send` pins a bar to the bottom. The bar counts the changes and shows the reply, for
+  example `2 changed of 7: 2B 4C`. **Copy** puts the reply and a closing `go` in the
+  clipboard, for example `2B 4C go`. **Send** writes the full answers to the Artifact
+  `db`, at `quiz/answers`. Send shows only when the page runs as an Artifact.
+- The picks stay in the browser, so a reload keeps them.
+
+Use the `android` theme for a phone. `test_ask_browser.js` drives the page with touch and
+checks the picks, Copy, Send, and the 48 dp targets.
 
 ## Data
 

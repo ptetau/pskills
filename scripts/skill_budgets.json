@@ -26,7 +26,8 @@
     "risk-review",
     "quiz-plan",
     "quiz-plan-execute",
-    "quiz-propose"
+    "quiz-propose",
+    "quiz-pick"
   ],
   "acceptance": 200,
   "board": 200,
@@ -55,6 +56,7 @@
   "quiz-plan": 200,
   "quiz-plan-execute": 200,
   "quiz-propose": 200,
+  "quiz-pick": 200,
   "earned": {
     "ready": [
       {
