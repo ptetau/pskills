@@ -1,0 +1,161 @@
+[
+ {
+  "n": 1,
+  "head": "Alternatives",
+  "answer": "All on the page, folded, so one Send settles everything.",
+  "basis": "evidence",
+  "why": "You said you would **expand** the lines you doubt. A folded card does that with one tap, and it saves a round trip.",
+  "options": [
+   {
+    "id": "A",
+    "label": "Folded on the page",
+    "text": "One Send settles everything, but the agent writes every option up front.",
+    "recommended": true
+   },
+   {
+    "id": "B",
+    "label": "Expand in chat",
+    "text": "Cheaper to write, but each doubt costs one more turn."
+   },
+   {
+    "id": "C",
+    "label": "Only the guesses",
+    "text": "Folds options for guesses only, but a doubt about any other line needs a turn."
+   }
+  ]
+ },
+ {
+  "n": 2,
+  "head": "Reply path",
+  "answer": "New soft-ui buttons to pick options, then Send or Copy.",
+  "basis": "evidence",
+  "why": "You asked for **buttons and interactivity** in soft-ui. Quiz-visual already shows the Send and Copy pattern.",
+  "options": [
+   {
+    "id": "A",
+    "label": "Buttons, Send, Copy",
+    "text": "Taps on the page, then one Send, but soft-ui gains two parts.",
+    "recommended": true
+   },
+   {
+    "id": "B",
+    "label": "Buttons, Copy only",
+    "text": "Works in a plain file, but you must paste into the chat."
+   },
+   {
+    "id": "C",
+    "label": "Chat reply only",
+    "text": "No change to soft-ui, but you type letters on a phone."
+   }
+  ]
+ },
+ {
+  "n": 3,
+  "head": "Page",
+  "answer": "A ranked list. Tap a line to open its reasons and options.",
+  "basis": "evidence",
+  "why": "Soft-ui has a card that folds and a list with badges. The rank is the order of the cards.",
+  "options": [
+   {
+    "id": "A",
+    "label": "Ranked folding cards",
+    "text": "Fits a phone and shows the order, but you open each card to see options.",
+    "recommended": true
+   },
+   {
+    "id": "B",
+    "label": "Table with rows",
+    "text": "Shows all answers at once, but a table is hard to tap on a phone."
+   },
+   {
+    "id": "C",
+    "label": "Decision matrix",
+    "text": "Scores options against criteria, but the proposals have no weights."
+   }
+  ]
+ },
+ {
+  "n": 4,
+  "head": "Home",
+  "answer": "New skill quiz-pick that renders through /soft-ui.",
+  "basis": "guess",
+  "why": "A guess. You asked for a short name, and you named none. Quiz-visual set the pattern of a visual twin.",
+  "options": [
+   {
+    "id": "A",
+    "label": "quiz-pick",
+    "text": "Short, and it says what you do, but it does not say propose."
+   },
+   {
+    "id": "B",
+    "label": "qp",
+    "text": "The shortest, but nobody can guess what it means."
+   },
+   {
+    "id": "C",
+    "label": "propose-ui",
+    "text": "Says both words, but it is longer and less clear about the quiz."
+   }
+  ]
+ },
+ {
+  "n": 5,
+  "head": "Delivery",
+  "answer": "Publish as an Artifact, since you are on mobile.",
+  "basis": "evidence",
+  "why": "This session started in the **Android app**, which opens only an Artifact link or a file in the project.",
+  "options": [
+   {
+    "id": "A",
+    "label": "Artifact",
+    "text": "Opens in the app and can Send, but it needs the Artifact tool.",
+    "recommended": true
+   },
+   {
+    "id": "B",
+    "label": "File in the project",
+    "text": "Works anywhere, but it has Copy only."
+   }
+  ]
+ },
+ {
+  "n": 6,
+  "head": "After a change",
+  "answer": "The page marks changed lines live. Send is the go.",
+  "basis": "evidence",
+  "why": "On the page you see the full list change as you tap, so a second list in chat adds a turn and no information.",
+  "options": [
+   {
+    "id": "A",
+    "label": "Live marks, Send is go",
+    "text": "Saves a turn, but you get no second look from the agent.",
+    "recommended": true
+   },
+   {
+    "id": "B",
+    "label": "Chat list after Send",
+    "text": "Gives a second look, but it costs one more turn."
+   }
+  ]
+ },
+ {
+  "n": 7,
+  "head": "Look",
+  "answer": "Material 3 on Android: 48dp targets, bottom Send bar, system fonts, instant taps.",
+  "basis": "evidence",
+  "why": "You asked for the **fastest Android UI guidelines**. I read this as quick to load and quick to tap.",
+  "options": [
+   {
+    "id": "A",
+    "label": "Material 3, fast",
+    "text": "Matches the Android app, but it differs from the soft-ui default.",
+    "recommended": true
+   },
+   {
+    "id": "B",
+    "label": "Soft-ui default",
+    "text": "No new theme, but it loads web fonts and has small targets."
+   }
+  ]
+ }
+]

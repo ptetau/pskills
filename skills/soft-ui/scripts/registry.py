@@ -472,6 +472,29 @@ comp("classes", "diagram", "class / type diagram from rows (name, fields, method
 - classes: {data: contracts, name: type, fields: fields}
 """)
 
+# ---- ask: the user taps, then sends ------------------------------------------------------
+
+comp("pick", "ask", "tap-to-pick cards: proposal, reasons, options",
+     {"data": P("data", req=True), "head": P("col", req=True, doc="column for the title of each card"),
+      "answer": P("col", req=True, doc="column with the proposed answer, shown under the title"),
+      "options": P("col", req=True, doc="column holding a list of {id, label, text, recommended}; the first option is the proposal"),
+      "id": P("col", doc="column with the number or id of each row (default n, else the row number)"),
+      "why": P("col", doc="column with the reasons (markdown), shown above the options"),
+      "basis": P("col", doc="column shown as a badge: evidence is green, guess is amber"),
+      "open": P("bool", default=False, doc="open each card at the start")},
+     aliases=["ask", "questions", "choices", "proposals", "options-pick"], data=True, example="""
+- pick: {data: proposals, head: head, answer: answer, options: options, why: why, basis: basis}
+- send: {}
+""")
+
+comp("send", "ask", "bottom bar: Copy the picks, or Send them",
+     {"label": P("str", default="Send", doc="text of the Send button"),
+      "to": P("str", default="quiz/answers", doc="Artifact db document that Send writes, as collection/doc"),
+      "done": P("str", default="go", doc="word that Copy adds to the end of the reply")},
+     aliases=["submit", "answer-bar", "reply-bar"], example="""
+- send: {label: Send, done: go}
+""")
+
 PAGE_KEYS = {
     "title": P("str", req=True), "subtitle": P("str"), "meta": P("any", doc="list of badges, or a map"),
     "data": P("map", doc="named datasets"), "layout": P("nodes", req=True),
@@ -479,8 +502,8 @@ PAGE_KEYS = {
     "accent": P("str", doc="CSS colour for the accent"),
     "currency": P("str", doc="for fmt money: NZD, USD, EUR, GBP or a symbol"),
     "base": P("str", doc="folder that data paths start from, e.g. ../../reports/R1"),
-    "theme": P("enum", enum=["default", "quarterly"], default="default",
-               doc="look: default, or quarterly (editorial print on a black-and-grey workstation)"),
+    "theme": P("enum", enum=["default", "quarterly", "android"], default="default",
+               doc="look: default, quarterly (editorial print on a black-and-grey workstation), or android (Material 3, system fonts, 48 dp touch targets)"),
 }
 
 # Common wrong prop names, mapped to the right one. Fuzzy matching catches the rest.

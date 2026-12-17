@@ -1,0 +1,10 @@
+title: Visual quiz-propose
+subtitle: Tap a line to see why and its options. Press Send when you agree.
+theme: android
+width: narrow
+data:
+  p: visual-quiz-propose.proposals.json
+layout:
+- stats: {data: p, by: basis}
+- pick: {data: p, head: head, answer: answer, options: options, why: why, basis: basis}
+- send: {}
