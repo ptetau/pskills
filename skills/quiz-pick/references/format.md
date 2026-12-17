@@ -48,8 +48,11 @@ layout:
 1. Run `python3 <soft-ui>/scripts/softui.py render <name>.page.yaml --shot <name>.png`. Make
    sure that the last line says `check ok` and `fits phone`. The screenshot has desktop width.
    Look at it one time.
-2. With the Artifact tool, add `--artifact` and `-o <name>.page.artifact.html`. Publish that
-   file with `capabilities: {"db": {}}` and the icon `quiz`. The page then shows **Send**.
+2. With the Artifact tool, publish the page file with the icon `quiz`. Follow the rules of
+   the tool. The claude-artifacts server needs a full document with a doctype. Thus, render
+   without `--artifact`. Add its `claude:search` meta tag after the title. Then declare `db`
+   for the page, because **Send** needs it. A tool that takes a page with no `html` element
+   can take the `--artifact` form.
 3. Without the Artifact tool, add `--inline` and `-o <name>.page.html`. Give the user the
    path of the file, in a fenced block. The page shows only **Copy**.
 
