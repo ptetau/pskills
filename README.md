@@ -14,6 +14,7 @@ and the answer first.
 | You want to | Use | Page |
 |---|---|---|
 | Clarify a request with a few questions | `/quiz` | [skills/quiz/README.md](skills/quiz/README.md) |
+| Clarify a request by approving proposed answers | `/quiz-propose` | [skills/quiz-propose/README.md](skills/quiz-propose/README.md) |
 | Clarify a request with a visual page | `/quiz-visual` | [skills/quiz-visual/README.md](skills/quiz-visual/README.md) |
 | Plan a change, then run the plan | `/quiz-plan`, `/quiz-plan-execute` | [skills/quiz-plan/README.md](skills/quiz-plan/README.md), [skills/quiz-plan-execute/README.md](skills/quiz-plan-execute/README.md) |
 | Design a system | `/decompose` | [skills/decompose/README.md](skills/decompose/README.md) |
